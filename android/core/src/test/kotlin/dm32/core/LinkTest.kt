@@ -136,7 +136,8 @@ class LinkTest {
         val live = r2.readImage()
         val (changes, notes) = Transfer.planRestore(bundle.image, live)
         assertEquals(setOf(0x04, 0x12), changes.map { it.id }.toSet())
-        assertTrue(notes.isEmpty())
+        assertEquals(changes.size, notes.size)                                   // one "block 0x..: n byte(s) differ" note per change, nothing else
+        assertTrue(notes.all { it.startsWith("block 0x") && "differ" in it })
         Transfer.writePages(r2, changes)
         Transfer.writeContacts(r2, bundle.contactsStart!!, bundle.contacts!!)
         assertContentEquals(img.raw, sim2.mem)

@@ -143,7 +143,7 @@ object Transfer {
     internal fun describeDiff(pid: Int, live: ByteArray, backup: ByteArray): String {
         val at = (0 until minOf(live.size, backup.size)).filter { live[it] != backup[it] }
         val shown = at.take(6).joinToString(", ") { "0x%03X".format(it) } + if (at.size > 6) ", …" else ""
-        return "block 0x${Codec.hex2(pid)}: ${at.size} byte(s) differ (offsets $shown)"
+        return "block 0x${"%02X".format(pid)}: ${at.size} byte(s) differ (offsets $shown)"
     }
 
     fun planRestore(backup: Image, live: Image, includeCalibration: Boolean = false): Pair<List<Image.Change>, List<String>> {
