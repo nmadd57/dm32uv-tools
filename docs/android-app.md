@@ -96,8 +96,8 @@ menus, one-key/Fun+), DTMF, emergency systems, encryption keys, boot image.
 
 - The picture is 240 x 320 raw 16-bit colour at `0x150000` (V-frame 0x0E, 153,600 bytes, no header). It is read as 37 full 4 KB
   blocks plus one 2 KB block; writing replaces exactly those bytes and never touches the last 2 KB of the region. The layout
-  is documented as derived (not captured from the vendor software), so the byte order is detected from the picture already on
-  the radio, and the colour order and byte order can be flipped in the app (or `--order` / `--endian` on the CLI) until the
+  is documented as derived, and one real DM-32UV (firmware DM32.NRF.01.049) confirmed it: little-endian RGB565 (red in the top
+  5 bits). The byte order is still detected from the picture already on the radio, and the colour order and byte order can be flipped in the app (or `--order` / `--endian` on the CLI) until the
   preview of the current picture looks right. A flat or blank picture can't be used to detect anything; the app says so.
 - Every read keeps a copy inside the app (`filesDir/splash-backups`), and an upload first reads the radio again and saves that
   as a backup, writes, then reads the picture back and compares it. Restoring is uploading a backup.

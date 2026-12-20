@@ -614,7 +614,7 @@ def main(argv=None):
     sp = sub.add_parser("splash", help="the start-up picture: read, convert, replace")
     spx = sp.add_subparsers(dest="splash_cmd", required=True)
     def _layout(x):
-        x.add_argument("--order", choices=("bgr", "rgb"), default="bgr", help="colour order of the 16-bit value (default %(default)s)")
+        x.add_argument("--order", choices=("bgr", "rgb"), default="rgb", help="colour order of the 16-bit value (default %(default)s)")
         x.add_argument("--endian", choices=("le", "be"), help="byte order (default: detected from the picture on the radio)")
     x = spx.add_parser("read", help="read the picture (read-only)"); x.add_argument("-o", "--out", required=True); x.add_argument("--png"); _layout(x); x.set_defaults(f=cmd_splash_read)
     x = spx.add_parser("show", help="turn a saved picture file into a PNG"); x.add_argument("file"); x.add_argument("png"); _layout(x); x.set_defaults(f=cmd_splash_show)

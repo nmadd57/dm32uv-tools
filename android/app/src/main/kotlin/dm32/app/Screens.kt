@@ -735,7 +735,7 @@ fun SplashScreen(m: AppModel) {
                     Text("The preview of the picture on the radio should look right. If the colours are off, change these until it does; the replacement is written the same way.", style = MaterialTheme.typography.bodySmall)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Swap red and blue", Modifier.weight(1f))
-                        Switch(checked = !layout.bgr, onCheckedChange = { m.changeSplashLayout(!it, layout.littleEndian) })
+                        Switch(checked = layout.bgr, onCheckedChange = { m.changeSplashLayout(it, layout.littleEndian) })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Swap byte order", Modifier.weight(1f))

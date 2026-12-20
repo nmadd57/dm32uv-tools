@@ -17,8 +17,8 @@ object Splash {
     private const val FULL = IMAGE_BYTES / BLOCK  // 37
     private const val TAIL = IMAGE_BYTES - FULL * BLOCK   // 2048
 
-    /** Colour order of the 16-bit value from its top bits ("bgr": blue first) and its byte order. */
-    data class Layout(val bgr: Boolean = true, val littleEndian: Boolean = true)
+    /** Colour order of the 16-bit value from its top bits ("bgr": blue first) and its byte order. Confirmed on a real DM-32UV: red first ("rgb"), so that is the default. */
+    data class Layout(val bgr: Boolean = false, val littleEndian: Boolean = true)
 
     private fun word(raw: ByteArray, i: Int, le: Boolean): Int {
         val a = raw[i].toInt() and 0xFF; val b = raw[i + 1].toInt() and 0xFF

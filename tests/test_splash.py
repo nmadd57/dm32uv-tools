@@ -95,3 +95,9 @@ def test_region_is_asked_during_the_handshake_and_not_after_program():
     r, s = _radio()
     assert r.vframes[0xE] == bytes.fromhex("00001500ff5f1700")
     assert r.vframe(0xE) == b""          # after PROGRAM the radio answers V-frames with nothing, as the real one does
+
+
+def test_default_layout_is_the_one_confirmed_on_a_real_radio():
+    # red in the top 5 bits: a radio picture of blue text looked yellow when read the other way round
+    assert splash.pack(bytes([255, 0, 0])) == (0xF800).to_bytes(2, "little")
+    assert splash.unpack((0xF800).to_bytes(2, "little"))[:3] == bytes([255, 0, 0])

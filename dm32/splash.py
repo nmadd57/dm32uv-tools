@@ -23,7 +23,7 @@ def _words(raw, endian):
     return struct.unpack(fmt % (len(raw) // 2), raw)
 
 
-def unpack(raw, layout=("bgr", "le")):
+def unpack(raw, layout=("rgb", "le")):
     """Raw bytes -> RGB bytes (3 per pixel). `layout` = (colour order of the 565 value from its top bits, byte order)."""
     order, endian = layout
     out = bytearray()
@@ -34,7 +34,7 @@ def unpack(raw, layout=("bgr", "le")):
     return bytes(out)
 
 
-def pack(rgb, layout=("bgr", "le")):
+def pack(rgb, layout=("rgb", "le")):
     order, endian = layout
     out = bytearray()
     for i in range(0, len(rgb), 3):

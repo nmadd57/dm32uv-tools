@@ -78,4 +78,9 @@ class SplashTest {
         assertTrue("not touching" in (e.message ?: ""), e.message)
         assertEquals(0, sim.writes.count { it.second == "boot" })
     }
+
+    @Test fun defaultLayoutIsTheOneConfirmedOnARealRadio() {
+        // red in the top 5 bits (read the other way round, a radio picture of blue text looked yellow)
+        assertContentEquals(byteArrayOf(0x00, 0xF8.toByte()), Splash.pack(intArrayOf(0xFF0000)))
+    }
 }
