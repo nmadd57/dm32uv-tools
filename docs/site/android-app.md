@@ -1,0 +1,35 @@
+---
+title: Android app guide
+section: Using the tools
+order: 2
+---
+# Android app guide
+
+The Android app reads and programs the radio through a **USB-OTG adapter** and the radio's programming cable. It needs no account and no network. Builds are published as release files; install them by allowing installs from your browser or file manager (sideloading). Each build is signed with the same project key, so a newer build installs over an older one.
+
+## Connecting
+
+Plug the cable into the radio and, through the adapter, into the phone. Android asks for permission to use the USB device the first time. The Radio tab shows whether a cable is detected and updates when you plug or unplug it.
+
+Keep the app open and the screen on while a read or write is running (about 80 seconds for a full read).
+
+## What the app adds over the web app
+
+- **Live update mode**: holds one connection open and writes each edit as you make it, verified. Useful when tuning a channel while listening on the radio.
+- **Presets**: named copies of a configuration built from a backup, from a live radio, from the data currently loaded, or from scratch. Presets are always editable offline and can be applied to a radio.
+- **Compare**: any source against any other, item by item (the loaded data, a backup file, a preset, or the radio), with an **Undo** per item.
+- **Crossed-out deletions**: deleting a channel, talk group, zone or contact leaves it visible, crossed out, with an **Undo** instead of a delete button, until you write.
+- **Camera scanning** of QR codes.
+- **Info buttons** beside titles and settings.
+
+## Safety rules the app follows
+
+- It keeps a safety backup of every read.
+- It never writes calibration and never offers to restore it.
+- Anything imported (QR codes, backups, CSV files) is treated as untrusted: sizes are capped, checksums are verified and everything passes the same validation as a manual edit before it can reach the radio.
+- A write is refused if the radio no longer matches what the app read.
+
+## Limitations
+
+- The app is a regular app, not a foreground service: keep it in front while transferring.
+- Writing from data that came from a file isn't possible; apply it to a freshly read radio.

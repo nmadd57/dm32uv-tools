@@ -11,12 +11,19 @@
 !/vectors/
 !/docs/
 !/tools/
+!/web/
+!/LICENSE
+!/SECURITY.md
+!/CONTRIBUTING.md
 
 /docs/*
 !/docs/share-format.md
 !/docs/android-app.md
+!/docs/security-assessment.md
+!/docs/site/
 
 /tools/*
+!/tools/gen_help_ts.py
 !/tools/make_synthetic.py
 !/tools/make_vectors.py
 !/tools/check_private.sh
@@ -43,3 +50,11 @@ __pycache__/
 *.dm32bak
 *.newpages
 .private-terms
+
+# web app: build output, dependencies and generated files
+node_modules/
+dist/
+web/e2e/shots/
+web/src/docs.generated.json
+web/public/demo.img
+*.tsbuildinfo

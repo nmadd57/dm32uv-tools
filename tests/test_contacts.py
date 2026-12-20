@@ -171,3 +171,12 @@ def test_a_radio_with_a_blank_contact_region_reads_as_no_contacts():
     r.connect(); r.program()
     start, data = transfer.read_contacts(r)
     assert start == 0x278000 and C.decode(data) == []
+
+
+def test_csv_export_defuses_spreadsheet_formulas_and_round_trips():
+    cs = [C._clean({"name": "-Dash", "dmr_id": "7", "callsign": "", "city": "@here", "state": "", "country": "", "remark": "=1+1"})]
+    text = C.export_csv(cs)
+    assert ",'-Dash," in text and ",'@here," in text and ",'=1+1" in text     # no cell starts with a formula character
+    back, rep = C.import_csv([], text)
+    assert (back[0]["name"], back[0]["city"], back[0]["remark"]) == ("-Dash", "@here", "=1+1")
+    assert C.import_csv(back, text)[1]["unchanged"] == 1

@@ -66,6 +66,15 @@ class ContactsTest {
     }
 
     @Test
+    fun csvExportDefusesFormulasAndImportsBackUnchanged() {
+        val (cs, _) = Contacts.importCsv(emptyList(), "Radio ID,Name,City,Remarks\n7,'-Dash,'@here,'=1+1\n")
+        assertEquals(listOf("-Dash", "@here", "=1+1"), listOf(cs[0].name, cs[0].city, cs[0].remark))
+        val text = Contacts.exportCsv(cs)
+        assertTrue(text.contains(",'-Dash,") && text.contains(",'@here,") && text.contains(",'=1+1"), text)
+        assertEquals(1, Contacts.importCsv(cs, text).second.unchanged)
+    }
+
+    @Test
     fun writeChangesOrdersBlockZeroLastAndVerifies() {
         val old = inputs.getValue("hundred")
         val sim = SimSerial(Vectors.image().raw, contacts = old)

@@ -1,0 +1,46 @@
+---
+title: Web app guide
+section: Using the tools
+order: 1
+---
+# Web app guide
+
+The web app has the same screens as the Android app, laid out for a larger display. It stores nothing: reload the page and the loaded data is gone, which is why **Save backup** matters.
+
+## Radio
+
+**Read radio** reads the whole configuration and the contact list. **Open backup…** loads a `.dm32bak` (or a raw 800 KB configuration image). **Save backup** downloads everything that was read, exactly as read.
+
+Under **More**: the demo radio, scanning a QR code, restoring a backup to the radio, and clearing the loaded data (asks first).
+
+Data opened from a file can be browsed, edited and saved as a new backup, but can't be written to a radio directly. To apply it to a radio, read that radio first.
+
+## Channels
+
+Channels are grouped by zone. Every zone starts collapsed; opening one lists its channels. A channel that is in no zone appears under *Not in any zone*. Tap a channel to edit it; **+ Analog** and **+ DMR** add new ones; **+ New zone** and **Edit zone** manage zones and which channels they hold.
+
+Deleting a channel removes it from every zone and scan list and renumbers the rest. All edits can be undone with **Undo** in the header until you write.
+
+## Talk groups
+
+A talk group is who a DMR call is addressed to. Each has a name, a DMR ID and a call type (group, private or all). A talk group that a channel still transmits to can't be deleted until the channel is changed.
+
+## Contacts
+
+Search, add, edit and delete contacts; select several to delete them or share them as a QR code; import and export CSV. Contact edits are written separately from the rest and only the blocks that changed are sent. See [Contacts](#/docs/contacts).
+
+## Settings
+
+Radio settings in collapsible sections. Each setting has an **i** button that explains what it does and lists its choices.
+
+## Review
+
+The **Review** button in the header (it shows how many edits you have) lists every change item by item and is where you write. A renamed channel is shown as one changed row rather than a removal and an addition.
+
+## Start-up picture
+
+See [Start-up picture](#/docs/startup-picture).
+
+## Privacy
+
+Everything happens locally. The page's content-security policy forbids loading anything from other sites, and it has no network code beyond fetching its own files.

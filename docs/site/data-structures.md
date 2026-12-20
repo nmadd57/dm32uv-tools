@@ -1,0 +1,74 @@
+---
+title: Data structures
+section: Radio reference
+order: 4
+---
+# Data structures
+
+How each kind of configuration data is laid out inside the logical blocks (see the [memory map](#/docs/memory-map)). Offsets are in bytes from the start of a record unless stated. Where a detail is only taken from public documentation and not confirmed on a real radio it is marked **derived**.
+
+## Channels (blocks `0x12`–`0x41`)
+
+- The channel count is a 16-bit little-endian value at the start of block `0x12`; `FFFF` means none. Up to 4000 channels are supported.
+- A record is **48 bytes**. In the first block the records start at offset `0x10` (84 fit); in each following block they start at `0` (85 per block).
+- Channels are numbered from 1.
+
+| Offset | Size | Field |
+|---|---|---|
+| `0x00` | 16 | Name (ASCII; a full 16-character name has no terminator) |
+| `0x10` | 4 | Receive frequency (BCD, see [encodings](#/docs/encodings)) |
+| `0x14` | 4 | Transmit frequency (`FF FF FF FF` = receive only) |
+| `0x18` | 1 | High nibble: mode (0 analog, 1 digital, 2 fixed analog, 3 fixed digital). Low bits: power (0 low, 1 mid, 2 high), transmit inhibit, lone worker |
+| `0x19` | 1 | Bandwidth (bit 7: 0 = 12.5 kHz, 1 = 25 kHz, **derived**), include-in-scan flag, scan list number |
+| `0x1A`–`0x1C` | | Talkaround inhibit, APRS receive, emergency options, squelch level, APRS report mode |
+| `0x1D` | 1 | Analog: VOX, scramble, compander, talkback. Digital: encryption, short-data confirm, direct TDMA, time slot, colour code |
+| `0x1F` | 1 | Analog: PTT-ID display and ID number. Digital: private-call confirm and receive group number |
+| `0x21` | 2 | Receive tone |
+| `0x23` | 2 | Transmit tone |
+| `0x26`–`0x27` | | Receive squelch mode, tuning step, signalling type |
+| `0x29` | 1 | PTT-ID type |
+| `0x2A` | 1 | Encryption key number (digital) |
+| `0x2B` | 1 | Which of the radio's own DMR IDs this channel uses. On the firmware tested the numbering starts at **0**, although public documentation left that open. `FF` = none |
+
+Some options exist twice in the record (compander and PTT-ID display); the radio expects both copies to agree, so writers must update both.
+
+### Transmit contact table (blocks `0x42`, `0x43`)
+
+A digital channel's transmit talk group is **not** in the channel record. Blocks `0x42` and `0x43` hold a two-byte entry per channel (channels 1 to 2047 in `0x42`, the rest in `0x43`): a 12-bit index into the talk-group list, with the top nibble of the first byte as the high bits.
+
+## Talk groups (block `0x44`)
+
+Fixed 24-byte entries; the first begins at offset 1 and the others at `25 + (n−2) × 24`. Each holds a name (16 bytes at +1), a 24-bit little-endian DMR ID (+`0x12`) and a call type (+`0x15`): 3 private, 4 group, 5 all call. Free slots start with `00` or `FF`.
+
+## Receive groups (block `0x0F`)
+
+A receive group is a named list of DMR IDs the radio will accept in addition to the channel's transmit talk group. A channel refers to one by number (0 = none).
+
+## Scan lists (block `0x11`)
+
+Up to 71 lists in the block (the tools write 32), each **57 bytes** starting at `57 × n − 56`: an 11-byte name and up to 15 channel numbers (16-bit, little-endian) starting 26 bytes in. A list ends at the first `0000` or `FFFF`.
+
+## Zones (blocks `0x5C`–`0x64`)
+
+- The zone count is the first byte of block `0x5C`.
+- A zone record is **145 bytes**: an 11-byte name, then at +`0x10` the member count (at most 64) and 16-bit channel numbers from +`0x11`.
+- 28 zones fit in a block (the first block starts at offset `0x10`). Up to 250 zones are supported.
+
+## The radio's own DMR IDs (block `0x67`)
+
+A count byte, then 16-byte records from offset `0x10`: a 24-bit ID, a 12-byte name and padding.
+
+## Settings (block `0x04`)
+
+About 40 options are decoded: power-on message and picture, display brightness and colours, key assignments, GPS options, auto power-off, and so on. They are bit fields at fixed offsets. The **i** buttons in the apps explain each one, and the key assignment values are listed there. Bytes not yet understood are carried through unchanged, which is what makes read-edit-write safe.
+
+The radio also stores state in this block (one byte at `0xA4`) that changes while it runs.
+
+## Contacts
+
+See [Contacts](#/docs/contacts) for the user-facing rules and the [memory map](#/docs/memory-map) for where they live. Entries are 92 bytes; 44 fit in each 4 KB block after a 16-byte header; the first block's header holds the entry count.
+
+## Unknown and derived
+
+- Bandwidth polarity, the DMR ID index base and several settings were written down from public documentation and later checked against what a real radio displays; anything unverified is carried through untouched.
+- Rarely used areas (APRS tables, menu configuration, the other key maps) are not decoded.

@@ -1,0 +1,62 @@
+---
+title: Command-line reference
+section: Using the tools
+order: 3
+---
+# Command-line reference
+
+The command-line tool (`dm32`) is the reference implementation. It needs Python 3.10 or newer and `pyserial`. The default port is `/dev/ttyUSB0`; pass `--port` for another, or `--port sim:<image>` to run any live command against a simulated radio.
+
+Commands that touch the radio are **read-only unless they say otherwise**, and every write command is a dry run unless you pass `--yes`.
+
+## Reading
+
+| Command | What it does |
+|---|---|
+| `dm32 info` | Identity of the connected radio (model, firmware, build date). Read-only. |
+| `dm32 read -o radio.img` | Read the 800 KB configuration region to a file. Read-only. |
+| `dm32 backup -o radio.dm32bak [--contacts]` | One bundle with the configuration, optionally the contact list, a manifest and checksums. Read-only. |
+| `dm32 bundle-info radio.dm32bak` | Show a bundle's manifest. |
+
+## Editing offline
+
+| Command | What it does |
+|---|---|
+| `dm32 export radio.img -o cp.yaml` | Decode an image to an editable YAML document. |
+| `dm32 channels radio.img` | A table of channels. |
+| `dm32 apply radio.img cp.yaml -o new.img` | Patch an image from the edited YAML. Offline. Refuses anything invalid. |
+| `dm32 diff a.img b.img` | What differs, field by field. |
+| `dm32 check new.img` | Cross-reference problems (zones, scan lists, talk groups, receive groups). |
+| `dm32 ch list\|add\|rm`, `dm32 dmr add\|rm`, `dm32 tg add\|rm`, `dm32 zone add\|rm\|addch` | Higher-level edits on an image (`-o` names the output), with zone, scan-list and talk-group references kept consistent. |
+
+## Writing
+
+| Command | What it does |
+|---|---|
+| `dm32 write new.img --base radio.img [--yes]` | Write only the pages that differ from the base. Dry run without `--yes`. Each page is verified by reading it back. |
+| `dm32 restore radio.dm32bak [--yes] [--contacts]` | Restore a bundle. Dry run without `--yes`. `--include-calibration` exists and is marked dangerous. |
+
+## Contacts
+
+`dm32 contacts read -o contacts.bin` reads the list from the radio; `ls`, `add` and `rm` work on that file; `import contacts.bin --csv list.csv -o new.bin [--replace] [--skip-invalid]` merges a CSV; `write new.bin [--yes]` sends only the changed blocks to the radio. See [Contacts](#/docs/contacts).
+
+## Start-up picture
+
+`dm32 splash read -o picture.bin --png picture.png` saves the picture (and a preview); `dm32 splash show picture.bin out.png` renders a saved file; `dm32 splash write FILE [--fit cover|contain|stretch] [--backup old.bin] [--yes]` replaces it, where FILE is a raw 153,600-byte picture or any image (image files need Pillow). The colour order defaults to the layout confirmed on a real radio (`--order rgb`); `--endian` is detected from the picture already on the radio. See [Start-up picture](#/docs/startup-picture).
+
+## Sharing
+
+`dm32 share export radio.img -c 1,3-5 --tg NAME --zones NAME --png codes` writes QR images (or `--terminal` prints them); contacts come from `--contacts-file` with `--contact`. `dm32 share import radio.img --code CODE… -o new.img` (or `--file`) adds a share to an image, optionally into a `--zone`, merging shared contacts into `--contacts`. See [QR sharing](#/docs/sharing).
+
+## A typical session
+
+```
+dm32 backup -o before.dm32bak --contacts
+dm32 read -o radio.img
+dm32 export radio.img -o cp.yaml        # edit cp.yaml
+dm32 apply radio.img cp.yaml -o new.img
+dm32 diff radio.img new.img
+dm32 check new.img
+dm32 write new.img --base radio.img            # dry run
+dm32 write new.img --base radio.img --yes
+```

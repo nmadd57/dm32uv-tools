@@ -1,0 +1,69 @@
+// Browser smoke test: loads the built site, uses the demo radio, edits, reviews and "writes" to the simulator,
+// and fails on any console error or Content-Security-Policy violation. Screenshots go to e2e/shots/.
+import { chromium } from "playwright-core";
+import { mkdirSync } from "node:fs";
+const base = "http://127.0.0.1:4173/";
+mkdirSync("e2e/shots", { recursive: true });
+const problems = [];
+const check = (c, m) => { if (!c) { problems.push(m); console.log("FAIL:", m); } else console.log("ok:  ", m); };
+
+const browser = await chromium.launch();
+for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 800 }, "light"], ["desktop-dark", { width: 1200, height: 800 }, "dark"]]) {
+  const ctx = await browser.newContext({ viewport, colorScheme: scheme, acceptDownloads: true });
+  const page = await ctx.newPage();
+  page.on("console", (m) => { if (m.type() === "error" || /Content Security Policy/i.test(m.text())) problems.push(`[${name}] console: ${m.text()}`); });
+  page.on("pageerror", (e) => problems.push(`[${name}] page error: ${e.message}`));
+  await page.goto(base);
+  check(await page.locator("text=Nothing loaded").count() === 1, `${name}: starts empty`);
+  await page.screenshot({ path: `e2e/shots/${name}-1-empty.png` });
+
+  await page.click("text=More"); await page.click("text=Load the demo radio");
+  await page.waitForSelector("text=Demo radio (fictional data)");
+  check(true, `${name}: demo radio loads`);
+
+  await page.click("a[href='#/channels']");
+  check(await page.locator("details.grp[open]").count() === 0, `${name}: zones start collapsed`);
+  await page.locator("details.grp > summary").first().click();
+  await page.locator("details.grp[open] li.btnrow").first().click();
+  const nameBox = page.locator(".dlg input").first();
+  await nameBox.fill("EDITED NAME");
+  await page.screenshot({ path: `e2e/shots/${name}-2-channel.png` });
+  await page.click("button:has-text('Save')");
+  await page.waitForSelector("text=Channel changed.");
+
+  await page.click("a[href='#/review']");
+  await page.waitForSelector("text=1 change");
+  check(await page.locator("text=EDITED NAME").count() > 0, `${name}: review shows the edit`);
+  await page.screenshot({ path: `e2e/shots/${name}-3-review.png` });
+  await page.click("button:has-text('Write to the radio')");
+  await page.click(".dlg button:has-text('Write')");
+  await page.waitForSelector("text=Written to the radio and verified", { timeout: 60000 });
+  check(true, `${name}: write to the simulator is verified`);
+
+  await page.click("a[href='#/settings']");
+  await page.locator("details.grp > summary").first().click();
+  check(await page.locator("button.info").count() > 0, `${name}: settings have info buttons`);
+  await page.locator("button.info").first().click();
+  check(await page.locator(".dlg").count() === 1, `${name}: info dialog opens`);
+  await page.screenshot({ path: `e2e/shots/${name}-4-settings.png` });
+  await page.keyboard.press("Escape");
+
+  await page.click("a[href='#/talk']");
+  check(await page.locator("ul.list li").count() > 0, `${name}: talk groups listed`);
+  await page.click("a[href='#/contacts']");
+  check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
+  await page.locator("ul.list input[type=checkbox]").first().check();
+  await page.click("button:has-text('Share via QR')");
+  await page.waitForSelector("canvas[aria-label='QR code']");
+  check(true, `${name}: QR code renders`);
+  await page.screenshot({ path: `e2e/shots/${name}-5-qr.png` });
+  await page.keyboard.press("Escape");
+
+  await page.click("a[href='#/docs']");
+  check(await page.locator("article.prose h1").count() === 1, `${name}: docs render`);
+  await page.screenshot({ path: `e2e/shots/${name}-6-docs.png` });
+  await ctx.close();
+}
+await browser.close();
+if (problems.length) { console.log("\nPROBLEMS:\n" + problems.join("\n")); process.exit(1); }
+console.log("\nsmoke test passed");

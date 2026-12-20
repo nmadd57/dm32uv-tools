@@ -220,6 +220,11 @@ object Contacts {
         return rows
     }
 
+    private const val FORMULA = "=+-@\t\r"
+    /** A spreadsheet would run a cell starting with = + - @ as a formula: it gets a leading quote on export. */
+    private fun defuse(v: String) = if (v.isNotEmpty() && v[0] in FORMULA) "'$v" else v
+    private fun undefuse(v: String) = if (v.length > 1 && v[0] == '\'' && v[1] in FORMULA) v.substring(1) else v
+
     fun importCsv(contacts: List<Contact>, text: String, replace: Boolean = false): Pair<List<Contact>, CsvReport> {
         val rows = parseCsv(text.trimStart('\uFEFF'))
         if (rows.isEmpty()) throw ContactError("the CSV is empty")
@@ -236,7 +241,7 @@ object Contacts {
         for ((k, row) in rows.drop(1).withIndex()) {
             val ln = k + 2
             if (row.none { it.isNotBlank() }) continue
-            fun g(key: String) = idx[key]?.let { if (it < row.size) row[it].trim() else "" } ?: ""
+            fun g(key: String) = idx[key]?.let { if (it < row.size) undefuse(row[it].trim()) else "" } ?: ""
             try {
                 val cs = g("callsign"); val nm = g("name")
                 val joined = if (cs.isNotEmpty() && nm.isNotEmpty()) "$cs $nm".trim() else cs.ifEmpty { nm }
@@ -256,7 +261,7 @@ object Contacts {
         val sb = StringBuilder("Radio ID,Callsign,Name,City,State,Country,Remarks\n")
         for (c in contacts) {
             val nm = if (c.callsign.isNotEmpty() && c.name.startsWith(c.callsign + " ")) c.name.substring(c.callsign.length + 1) else c.name
-            sb.append(listOf(c.dmrId.toString(), c.callsign, nm, c.city, c.state, c.country, c.remark).joinToString(",") { q(it) }).append('\n')
+            sb.append((listOf(c.dmrId.toString()) + listOf(c.callsign, nm, c.city, c.state, c.country, c.remark).map { defuse(it) }).joinToString(",") { q(it) }).append('\n')
         }
         return sb.toString()
     }

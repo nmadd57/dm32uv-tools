@@ -229,6 +229,18 @@ _ALIASES = {
 }
 
 
+_FORMULA = "=+-@\t\r"
+
+
+def _defuse(v):
+    """A spreadsheet would run a cell that starts with = + - @ as a formula: prefix it with a quote on export."""
+    return "'" + v if v and v[0] in _FORMULA else v
+
+
+def _undefuse(v):
+    return v[1:] if len(v) > 1 and v[0] == "'" and v[1] in _FORMULA else v
+
+
 def _columns(header):
     idx = {}
     low = [h.strip().lower() for h in header]
@@ -256,7 +268,7 @@ def import_csv(contacts, text, replace=False):
     for ln, row in enumerate(rows[1:], 2):
         if not any(x.strip() for x in row):
             continue
-        g = lambda k: row[idx[k]].strip() if k in idx and idx[k] < len(row) else ""
+        g = lambda k: _undefuse(row[idx[k]].strip()) if k in idx and idx[k] < len(row) else ""
         try:
             cs = g("callsign")
             nm = g("name")
@@ -290,7 +302,7 @@ def export_csv(contacts):
         nm = c["name"]
         if c["callsign"] and nm.startswith(c["callsign"] + " "):      # import joins them as "CALL Name"
             nm = nm[len(c["callsign"]) + 1:]
-        w.writerow([c["dmr_id"], c["callsign"], nm, c["city"], c["state"], c["country"], c["remark"]])
+        w.writerow([c["dmr_id"]] + [_defuse(v) for v in (c["callsign"], nm, c["city"], c["state"], c["country"], c["remark"])])
     return buf.getvalue()
 
 

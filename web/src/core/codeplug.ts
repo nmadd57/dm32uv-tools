@@ -1,0 +1,762 @@
+import { Page, checkAscii, decodeStr, decodeFreq, decodeTone, encodeFreq, encodeStr, encodeTone, getBits, setBits, shiftOf } from "./codec";
+import { Image, PAGE } from "./image";
+import { CodecError, Doc, PlanError, arr, asInt, has, isInt, le, numEq, obj, same, unhex, hex } from "./util";
+
+type EnumKind = { t: "enum"; map: Map<number, string>; rev: Map<string, number> };
+type Kind = { t: "bool" } | { t: "int" } | EnumKind;
+const BOOL: Kind = { t: "bool" };
+const INT: Kind = { t: "int" };
+const en = (entries: Record<number, string> | string[]): EnumKind => {
+  const map = new Map<number, string>(Array.isArray(entries) ? entries.map((v, i) => [i, v] as [number, string]) : Object.entries(entries).map(([k, v]) => [Number(k), v] as [number, string]));
+  return { t: "enum", map, rev: new Map([...map].map(([k, v]) => [v, k])) };
+};
+
+interface ChField { key: string; off: number; mask: number; kind: Kind; family: "analog" | "digital" | null; dups?: [number, number][] }
+interface SetField { key: string; off: number; mask: number; kind: Kind; add: number }
+
+export const CH_FIRST = 0x12, CH_LAST = 0x41, CH_SIZE = 48, MAX_CHANNELS = 4000;
+export const TXC_A = 0x42, TXC_B = 0x43, TG_BLOCK = 0x44, RXG_BLOCK = 0x0f, SCAN_BLOCK = 0x11;
+export const ZONE_FIRST = 0x5c, ZONE_LAST = 0x64, ZONE_SIZE = 145, ZONES_PER_BLOCK = 28, MAX_ZONES = 250;
+export const RID_BLOCK = 0x67, SET_BLOCK = 0x04, SCAN_MAX = 32, SCAN_SLOTS = 15;
+
+const MODES = en(["analog", "digital", "fixed_analog", "fixed_digital"]);
+const POWER = en(["low", "mid", "high"]);
+const BANDWIDTH = en(["12.5k", "25k"]);
+const APRS = en(["off", "digital", "analog"]);
+const RXSQL = en(["carrier/ctc", "optional", "ctc&optional", "ctc|optional"]);
+const STEP = en(["2.5k", "5k", "6.25k", "10k", "12.5k", "25k", "50k", "100k"]);
+const SIGNALING = en(["none", "dtmf", "two_tone", "five_tone", "mdc1200"]);
+const PTTID = en(["off", "bot", "eot", "both"]);
+const SLOT = en(["TS1", "TS2"]);
+const CALLTYPE = new Map<number, string>([[3, "private"], [4, "group"], [5, "all"]]);
+const CALLTYPE_REV = new Map([...CALLTYPE].map(([k, v]) => [v, k]));
+const COLOURS = en(["white", "black", "orange", "red", "yellow", "green", "cyan", "blue"]);
+const POWER_ON = en(["picture", "message", "battery"]);
+const APO = en(["off", "30min", "60min", "120min", "240min", "480min"]);
+const GPSMODE = en(["gps", "bds", "gps+bds"]);
+const SPEEDU = en(["kph", "mph", "kts"]);
+export const BUTTON_NAMES = [
+  "none", "power_select", "volt", "talkaround", "digital_encrypt", "call", "vox", "vfo_mem", "alarm",
+  "one_touch_call_1", "one_touch_call_2", "one_touch_call_3", "one_touch_call_4", "one_touch_call_5",
+  "sms", "csv_contacts", "zone_up", "zone_down", "scan", "record_switch", "previous_record",
+  "next_record", "fm_radio", "fm_search", "gps_information", "monitor", "switch_main_channel",
+  "lone_work", "keypad_lock", "nuisance_channel_delete", "tbst_send", "aprs_send", "channel_type",
+  "display_mode", "ctc_scan", "ctc_setting", "silent_tone", "roaming", "sub_ptt",
+  "analog_scramble_switch", "one_key_scan_freq", "flashlight", "man_down_alarm",
+];
+const BUTTONS = en(BUTTON_NAMES);
+
+const sf = (key: string, off: number, mask: number, kind: Kind, add = 0): SetField => ({ key, off, mask, kind, add });
+const SET_FIELDS: SetField[] = [
+  sf("power_on_interface", 0x000, 0xff, POWER_ON), sf("allow_reset", 0x01d, 0x01, BOOL), sf("auto_power_off", 0x01e, 0xff, APO),
+  sf("backlight_brightness", 0x030, 0xff, INT, 1), sf("backlight_duration_raw", 0x031, 0xff, INT),
+  sf("callsign_colour", 0x034, 0x0f, COLOURS), sf("standby_text_colour", 0x035, 0x0f, COLOURS), sf("menu_exit_time", 0x036, 0xff, INT),
+  sf("channel_a_colour", 0x038, 0x0f, COLOURS), sf("channel_b_colour", 0x039, 0x0f, COLOURS),
+  sf("zone_a_colour", 0x03a, 0x0f, COLOURS), sf("zone_b_colour", 0x03b, 0x0f, COLOURS),
+  sf("gps_enabled", 0x040, 0x01, BOOL), sf("gps_distance_imperial", 0x040, 0x02, BOOL), sf("gps_mode", 0x040, 0x0c, GPSMODE),
+  sf("gps_speed_unit", 0x040, 0x30, SPEEDU), sf("gps_display_dms", 0x040, 0x40, BOOL), sf("utc_offset", 0x041, 0xff, INT, -12),
+  sf("gps_report_interval_s", 0x042, 0xff, INT), sf("private_call_match", 0x060, 0x01, BOOL), sf("group_call_match", 0x060, 0x02, BOOL),
+  sf("call_hold_time_s", 0x061, 0xff, INT), sf("active_retries", 0x063, 0xff, INT),
+  sf("auto_key_lock", 0x085, 0x01, BOOL), sf("knob_lock", 0x085, 0x02, BOOL), sf("side_key_lock", 0x085, 0x04, BOOL),
+  sf("auto_lock_delay_s", 0x086, 0xff, INT),
+  sf("sk1_short", 0x087, 0xff, BUTTONS), sf("sk1_long", 0x088, 0xff, BUTTONS), sf("sk2_short", 0x089, 0xff, BUTTONS), sf("sk2_long", 0x08a, 0xff, BUTTONS),
+  sf("p1_short", 0x08d, 0xff, BUTTONS), sf("p1_long", 0x08e, 0xff, BUTTONS), sf("p2_short", 0x08f, 0xff, BUTTONS), sf("p2_long", 0x090, 0xff, BUTTONS),
+  sf("long_press_time", 0x093, 0xff, INT, 1),
+];
+const SET_KEYS = new Set([...SET_FIELDS.map((f) => f.key), "power_on_line1", "power_on_line2"]);
+const SET_RANGE: Record<string, [number, number]> = {
+  backlight_brightness: [1, 6], utc_offset: [-12, 13], long_press_time: [1, 5], menu_exit_time: [1, 30],
+  gps_report_interval_s: [5, 255], auto_lock_delay_s: [5, 60], call_hold_time_s: [0, 61], active_retries: [1, 8],
+};
+
+const cf = (key: string, off: number, mask: number, kind: Kind, family: "analog" | "digital" | null = null, dups?: [number, number][]): ChField => ({ key, off, mask, kind, family, dups });
+const CH_FIELDS: ChField[] = [
+  cf("forbid_tx", 0x18, 0x08, BOOL), cf("power", 0x18, 0x06, POWER), cf("lone_worker", 0x18, 0x01, BOOL),
+  cf("bandwidth", 0x19, 0x80, BANDWIDTH), cf("scan_add", 0x19, 0x40, BOOL), cf("scan_list", 0x19, 0x3c, INT),
+  cf("forbid_talkaround", 0x1a, 0x80, BOOL), cf("aprs_rx", 0x1a, 0x04, BOOL),
+  cf("emergency_indicator", 0x1b, 0x80, BOOL), cf("emergency_ack", 0x1b, 0x40, BOOL), cf("emergency_system", 0x1b, 0x1f, INT),
+  cf("squelch", 0x1c, 0xf0, INT), cf("aprs_report", 0x1c, 0x0c, APRS), cf("rx_squelch_mode", 0x26, 0x70, RXSQL),
+  cf("step", 0x27, 0xf0, STEP), cf("signaling", 0x27, 0x0f, SIGNALING), cf("ptt_id_type", 0x29, 0xf0, PTTID), cf("radio_id_index", 0x2b, 0xff, INT),
+  cf("vox", 0x1d, 0x80, BOOL, "analog"), cf("scramble", 0x1d, 0x40, BOOL, "analog"), cf("compander", 0x1d, 0x20, BOOL, "analog", [[0x25, 0x20]]),
+  cf("talkback", 0x1d, 0x10, BOOL, "analog"), cf("ptt_id_display", 0x1f, 0x40, BOOL, "analog", [[0x26, 0x80]]), cf("ptt_id", 0x1f, 0x3f, INT, "analog"),
+  cf("encryption", 0x1d, 0x80, BOOL, "digital"), cf("short_data_confirm", 0x1d, 0x40, BOOL, "digital"), cf("tdma_direct", 0x1d, 0x20, BOOL, "digital"),
+  cf("timeslot", 0x1d, 0x10, SLOT, "digital"), cf("color_code", 0x1d, 0x0f, INT, "digital"), cf("private_confirm", 0x1f, 0x40, BOOL, "digital"),
+  cf("rx_group", 0x1f, 0x3f, INT, "digital"), cf("encryption_key", 0x2a, 0xff, INT, "digital"),
+];
+const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
+const REF_KEYS = new Set(["rx_group", "scan_list"]);
+export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
+export const SECTIONS = ["settings", "radio_ids", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+
+/** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
+export function channelChoices(key: string): string[] | null {
+  if (key === "mode") return [...MODES.map.values()];
+  const f = CH_FIELDS.find((x) => x.key === key);
+  return f && f.kind.t === "enum" ? [...f.kind.map.values()] : null;
+}
+export interface ChannelFieldInfo { key: string; kind: "bool" | "int" | "enum"; choices: string[] | null; family: "analog" | "digital" | null; max: number }
+/** Every editable channel field with its type, for generic editors. */
+export function channelFieldInfo(): ChannelFieldInfo[] {
+  return CH_FIELDS.map((f) => ({ key: f.key, kind: f.kind.t, choices: f.kind.t === "enum" ? [...f.kind.map.values()] : null, family: f.family, max: f.mask >> shiftOf(f.mask) }));
+}
+export function settingKind(key: string): "bool" | "enum" | "int" | "text" | null {
+  const f = SET_FIELDS.find((x) => x.key === key);
+  if (f) return f.kind.t;
+  return key === "power_on_line1" || key === "power_on_line2" ? "text" : null;
+}
+export function settingChoices(key: string): string[] | null {
+  const f = SET_FIELDS.find((x) => x.key === key);
+  return f && f.kind.t === "enum" ? [...f.kind.map.values()] : null;
+}
+export function settingRange(key: string): [number, number] | null {
+  const f = SET_FIELDS.find((x) => x.key === key);
+  if (!f || f.kind.t !== "int") return null;
+  return SET_RANGE[key] ?? [f.add, (f.mask >> shiftOf(f.mask)) + f.add];
+}
+export const settingKeys = () => SET_FIELDS.map((f) => f.key);
+
+const family = (modeRaw: number) => (modeRaw === 0 || modeRaw === 2 ? "analog" : "digital");
+const isDigitalMode = (m: unknown) => m === "digital" || m === "fixed_digital";
+
+/** name for idx if it is unique among `names`, else idx. */
+function uniqueRef(names: Map<number, string>, idx: number): string | number {
+  const n = names.get(idx);
+  if (n && [...names.values()].filter((x) => x === n).length === 1) return n;
+  return idx;
+}
+
+/** Resolve a reference given as number or name; names are looked up in the pre-edit state first. */
+function resolveRef(v: unknown, names: Map<number, string>, what: string, old?: Map<number, string>): number {
+  const i = asInt(v);
+  if (i !== null) return i;
+  for (const table of [old ?? new Map<number, string>(), names]) {
+    const hits = [...table].filter(([, n]) => n === v).map(([k]) => k);
+    if (hits.length === 1) return hits[0];
+    if (hits.length > 1) throw new PlanError(`${what} '${v}': ambiguous name, use the number`);
+  }
+  throw new PlanError(`${what} '${v}': no such name`);
+}
+
+const le24 = (p: Page, o: number) => p.get(o) | (p.get(o + 1) << 8) | (p.get(o + 2) << 16);
+const u16 = (p: Page, o: number) => p.get(o) | (p.get(o + 1) << 8);
+const isBlank = (p: Page, from: number, len: number) => { for (let i = 0; i < len; i++) { const x = p.get(from + i); if (x !== 0 && x !== 0xff) return false; } return true; };
+const repr = (v: unknown) => (typeof v === "string" ? `'${v}'` : String(v));
+
+export class Names {
+  constructor(readonly tables: Record<string, Map<number, string>> = {}) {}
+  get(k: string) { return this.tables[k] ?? new Map<number, string>(); }
+  has(k: string) { return has(this.tables, k); }
+  old(k: string) { return this.tables[k + "_old"]; }
+}
+
+function decodeValue(raw: number, kind: Kind): unknown {
+  if (kind.t === "bool") return raw !== 0;
+  if (kind.t === "enum") return kind.map.get(raw) ?? raw;
+  return raw;
+}
+
+/**
+ * Decode / patch the DM-32UV codeplug. Design rule: patch, never regenerate. Every encoder starts from
+ * the bytes the radio already holds and changes only the fields whose decoded value differs from what
+ * the caller supplied, so unknown bytes survive and an unedited export -> apply is byte-identical.
+ */
+export class Codeplug {
+  constructor(readonly img: Image) {}
+
+  // ================================================================ channels
+  channelCount(): number {
+    if (!this.img.has(CH_FIRST)) return 0;
+    const p = this.img.page(CH_FIRST);
+    const n = p.get(0) | (p.get(1) << 8);
+    return n === 0xffff ? 0 : n;
+  }
+  private chLoc(n: number): [number, number] {
+    return n <= 84 ? [CH_FIRST, 0x10 + (n - 1) * CH_SIZE] : [CH_FIRST + 1 + Math.floor((n - 85) / 85), ((n - 85) % 85) * CH_SIZE];
+  }
+  private chRec(n: number, create = false): Page {
+    const [pid, off] = this.chLoc(n);
+    if (pid > CH_LAST) throw new PlanError(`channel ${n} is out of range`);
+    return this.img.page(pid, create).sub(off, CH_SIZE);
+  }
+  private txcLoc(n: number): [number, number] { return n <= 2047 ? [TXC_A, (n - 1) * 2] : [TXC_B, (n & 0x7ff) * 2]; }
+  private txIndex(n: number): number {
+    const [pid, off] = this.txcLoc(n);
+    if (!this.img.has(pid)) return 0;
+    const p = this.img.page(pid);
+    return ((p.get(off) >> 4) << 8) | p.get(off + 1);
+  }
+
+  decodeChannel(rec: Page, n = 0, names = new Names()): Doc {
+    const modeRaw = rec.get(0x18) >> 4;
+    const fam = family(modeRaw);
+    const d: Doc = {};
+    d.number = n;
+    d.name = decodeStr(rec.bytes(0, 16));
+    d.mode = MODES.map.get(modeRaw) ?? modeRaw;
+    d.rx = this.freqOrRaw(rec, 0x10);
+    d.tx = this.freqOrRaw(rec, 0x14);
+    d.rx_tone = decodeTone(rec.bytes(0x21, 2));
+    d.tx_tone = decodeTone(rec.bytes(0x23, 2));
+    for (const f of CH_FIELDS) {
+      if (f.family && f.family !== fam) continue;
+      const raw = getBits(rec, f.off, f.mask);
+      let v: unknown = decodeValue(raw, f.kind);
+      if (f.key === "radio_id_index" && raw === 0xff) v = null;
+      else if (f.key === "rx_group" && names.has("rx_groups")) v = raw !== 0 ? uniqueRef(names.get("rx_groups"), raw) : 0;
+      else if (f.key === "scan_list" && names.has("scan_lists")) v = raw !== 0 ? uniqueRef(names.get("scan_lists"), raw) : 0;
+      d[f.key] = v;
+    }
+    return d;
+  }
+  private freqOrRaw(rec: Page, off: number): number | string | null {
+    try { return decodeFreq(rec.bytes(off, 4)); } catch (e) {
+      if (e instanceof CodecError) return "raw:" + hex(rec.bytes(off, 4));
+      throw e;
+    }
+  }
+
+  decodeChannels(names = new Names()): Doc[] {
+    const out: Doc[] = [];
+    for (let n = 1; n <= this.channelCount(); n++) {
+      const d = this.decodeChannel(this.chRec(n), n, names);
+      if (this.img.has(TXC_A) || this.img.has(TXC_B)) {
+        if (isDigitalMode(d.mode)) {
+          const idx = this.txIndex(n);
+          d.tx_contact = idx !== 0 ? uniqueRef(names.get("talk_groups"), idx) : 0;
+        }
+      }
+      out.push(d);
+    }
+    return out;
+  }
+
+  private applyChannel(rec: Page, d: Doc, n: number, names: Names) {
+    let cur = this.decodeChannel(rec, n, names);
+    const unknown = Object.keys(d).filter((k) => !CH_ALLOWED.has(k));
+    if (unknown.length) throw new PlanError(`channel ${n}: unknown field(s) ${JSON.stringify(unknown.sort())}`);
+    // mode first: it redefines bytes 0x1D / 0x1F
+    if (has(d, "mode") && d.mode !== cur.mode) {
+      const m = d.mode;
+      let raw: number | undefined = typeof m === "string" ? MODES.rev.get(m) : undefined;
+      if (raw === undefined) { const i = asInt(m); if (i !== null && MODES.map.has(i)) raw = i; }
+      if (raw === undefined) throw new PlanError(`channel ${n}: bad mode '${m}'`);
+      if (family(raw) !== family(rec.get(0x18) >> 4)) {
+        rec.set(0x1d, 0);
+        rec.set(0x1f, rec.get(0x1f) & 0x80);
+        if (family(raw) === "digital") rec.set(0x1d, 0x01);        // color code 1, TS1
+      }
+      rec.set(0x18, (rec.get(0x18) & 0x0f) | (raw << 4));
+      cur = this.decodeChannel(rec, n, names);
+    }
+    const fam = family(rec.get(0x18) >> 4);
+    if (has(d, "name") && d.name !== cur.name) {
+      if (typeof d.name !== "string") throw new PlanError(`channel ${n}: name must be text`);
+      checkAscii(d.name, 16, `channel ${n} name`);
+      rec.put(0, encodeStr(d.name, 16, 0x00, false));
+    }
+    for (const [k, off] of [["rx", 0x10], ["tx", 0x14]] as const) {
+      if (has(d, k) && !numEq(d[k], cur[k])) {
+        const v = d[k];
+        if (typeof v === "string" && v.startsWith("raw:")) rec.put(off, unhex(v.slice(4)));
+        else rec.put(off, encodeFreq(v));
+      }
+    }
+    for (const [k, off] of [["rx_tone", 0x21], ["tx_tone", 0x23]] as const) {
+      if (has(d, k) && d[k] !== cur[k]) rec.put(off, encodeTone(d[k]));
+    }
+    for (const f of CH_FIELDS) {
+      if (!has(d, f.key)) continue;
+      if (f.family && f.family !== fam) {
+        const x = d[f.key];
+        if (!(x === null || x === false || (isInt(x) && x === 0))) throw new PlanError(`channel ${n}: '${f.key}' only applies to ${f.family} channels`);
+        continue;
+      }
+      let v = d[f.key];
+      if (REF_KEYS.has(f.key) && !isInt(v)) {
+        const tkey = f.key === "rx_group" ? "rx_groups" : "scan_lists";
+        v = resolveRef(v, names.get(tkey), `channel ${n} ${f.key}`, names.old(tkey));
+      }
+      if (f.kind.t === "bool" && typeof v !== "boolean") throw new PlanError(`channel ${n}: '${f.key}' must be true/false`);
+      if (same(v, cur[f.key])) continue;
+      let raw: number;
+      if (f.key === "radio_id_index" && v === null) raw = 0xff;
+      else if (f.kind.t === "bool") raw = v ? 1 : 0;
+      else if (f.kind.t === "enum") {
+        const iv = asInt(v);
+        const r = iv !== null && f.kind.map.has(iv) ? iv : typeof v === "string" ? f.kind.rev.get(v) : undefined;
+        if (r === undefined) throw new PlanError(`channel ${n}: '${f.key}' must be one of ${JSON.stringify([...f.kind.map.values()])}, got ${repr(v)}`);
+        raw = r;
+      } else {
+        const iv = asInt(v);
+        if (iv === null) throw new PlanError(`channel ${n}: '${f.key}' must be an integer`);
+        raw = iv;
+      }
+      try {
+        setBits(rec, f.off, f.mask, raw);
+        for (const [doff, dmask] of f.dups ?? []) setBits(rec, doff, dmask, raw);
+      } catch (e) {
+        if (e instanceof CodecError) throw new PlanError(`channel ${n}: '${f.key}': ${e.message}`);
+        throw e;
+      }
+    }
+  }
+
+  applyChannels(chans: unknown[], names: Names) {
+    if (chans.length > MAX_CHANNELS) throw new PlanError(`too many channels (${chans.length} > ${MAX_CHANNELS})`);
+    const old = this.channelCount();
+    chans.forEach((c, i0) => {
+      const i = i0 + 1, o = obj(c);
+      if (has(o, "number") && !(isInt(o.number) && o.number === i))
+        throw new PlanError(`channel list position ${i} has number ${o.number}: renumbering is not supported (zones/scan lists refer to channels by number). Keep numbers equal to list position.`);
+    });
+    chans.forEach((c, i0) => {
+      const i = i0 + 1;
+      const d: Doc = { ...obj(c) };
+      const txC = d.tx_contact;
+      delete d.tx_contact;
+      let rec: Page;
+      if (i > old) {                                        // new channel: clone previous record as template
+        rec = this.chRec(i, true);
+        if (i > 1) rec.put(0, this.chRec(i - 1).bytes()); else { rec.fill(0, CH_SIZE, 0); rec.set(0x18, 0); }
+        if (!has(d, "name") || !has(d, "rx")) throw new PlanError(`new channel ${i} needs at least 'name' and 'rx'`);
+        if (!has(d, "tx")) d.tx = d.rx;
+      } else rec = this.chRec(i);
+      const famBefore = family(rec.get(0x18) >> 4);
+      this.applyChannel(rec, d, i, names);
+      this.applyTxContact(i, rec, txC, names, i > old, family(rec.get(0x18) >> 4) !== famBefore);
+    });
+    for (let i = chans.length + 1; i <= old; i++) this.chRec(i).fill(0, CH_SIZE, 0xff);     // removed channels
+    if (chans.length !== old) {
+      const p = this.img.page(CH_FIRST, true);
+      p.set(0, chans.length & 0xff);
+      p.set(1, chans.length >> 8);
+    }
+  }
+
+  /** Update the per-channel TX contact entry (blocks 0x42/0x43), only when the index or the analog/digital flag changes. */
+  private applyTxContact(n: number, rec: Page, value: unknown, names: Names, isNew: boolean, modeChanged: boolean) {
+    const digital = family(rec.get(0x18) >> 4) === "digital";
+    const [pid, off] = this.txcLoc(n);
+    const have = this.img.has(pid);
+    const curIdx = have ? this.txIndex(n) : 0;
+    let idx: number;
+    if (value === null || value === undefined) {
+      if (!isNew && !modeChanged) return;
+      idx = !isNew ? curIdx : 0;
+    } else if (isInt(value) && value === 0) idx = 0;
+    else idx = resolveRef(value, names.get("talk_groups"), `channel ${n} tx_contact`, names.old("talk_groups"));
+    if (idx < 0 || idx > 4095) throw new PlanError(`channel ${n}: tx_contact ${idx} out of range`);
+    if (have && idx === curIdx && !(isNew || modeChanged)) return;
+    const p = this.img.page(pid, true);
+    const b0 = (p.get(off) & 0x0e) | ((idx >> 8) << 4) | (digital ? 1 : 0);
+    const b1 = idx & 0xff;
+    if (p.get(off) !== b0 || p.get(off + 1) !== b1) { p.set(off, b0); p.set(off + 1, b1); }
+  }
+
+  // ============================================================== talk groups
+  private tgFb = (n: number) => (n === 1 ? 1 : 25 + (n - 2) * 24);
+  private tgMax(): number { let n = 1; for (;;) { if (this.tgFb(n + 1) + 24 > 0xffe) return n; n++; } }
+
+  decodeTalkGroups(): Doc[] {
+    if (!this.img.has(TG_BLOCK)) return [];
+    const p = this.img.page(TG_BLOCK);
+    const out: Doc[] = [];
+    for (let n = 1; n <= this.tgMax(); n++) {
+      const fb = this.tgFb(n);
+      if (p.get(fb + 1) === 0x00 || p.get(fb + 1) === 0xff) continue;
+      const ct = p.get(fb + 0x15);
+      out.push({ index: n, name: decodeStr(p.bytes(fb + 1, 16)), id: le24(p, fb + 0x12), type: CALLTYPE.get(ct) ?? ct });
+    }
+    return out;
+  }
+
+  applyTalkGroups(tgs: unknown[]) {
+    if (tgs.length === 0 && !this.img.has(TG_BLOCK)) return;
+    const p = this.img.page(TG_BLOCK, true);
+    const cur = new Map(this.decodeTalkGroups().map((t) => [t.index as number, t]));
+    const want = new Map<number, Doc>();
+    let nxt = Math.max(0, ...cur.keys()) + 1;
+    for (const x of tgs) {
+      const t = obj(x);
+      let idx = asInt(t.index);
+      if (idx === null) { idx = nxt; nxt++; }
+      if (idx < 1 || idx > this.tgMax()) throw new PlanError(`talk group index ${idx} out of range (1..${this.tgMax()}; only block 0x44 is supported)`);
+      if (want.has(idx)) throw new PlanError(`duplicate talk group index ${idx}`);
+      const bad = Object.keys(t).filter((k) => !["index", "name", "id", "type"].includes(k));
+      if (bad.length) throw new PlanError(`talk group ${idx}: unknown field(s) ${JSON.stringify(bad.sort())}`);
+      want.set(idx, t);
+    }
+    for (const idx of [...new Set([...cur.keys(), ...want.keys()])].sort((a, b) => a - b)) {
+      const fb = this.tgFb(idx);
+      if (!want.has(idx)) { p.fill(fb, 24, 0); continue; }                    // delete
+      const t = want.get(idx)!;
+      let c: Doc;
+      if (!cur.has(idx)) { p.fill(fb, 24, 0); c = { name: null, id: null, type: null }; } else c = cur.get(idx)!;
+      if (t.name !== c.name) {
+        const nm = t.name;
+        if (typeof nm !== "string" || nm === "") throw new PlanError(`talk group ${idx} needs a name`);
+        checkAscii(nm, 16, `talk group ${idx} name`);
+        p.put(fb + 1, encodeStr(nm, 16, 0x00, false));
+      }
+      if (!same(t.id, c.id)) {
+        const v = asInt(t.id);
+        if (v === null || v < 0 || v > 0xffffff) throw new PlanError(`talk group ${idx}: id must be 0..16777215`);
+        p.put(fb + 0x12, le(v, 3));
+      }
+      if (t.type !== c.type) {
+        const v = has(t, "type") ? t.type : "group";
+        let raw: number | undefined = typeof v === "string" ? CALLTYPE_REV.get(v) : undefined;
+        if (raw === undefined) { const i = asInt(v); if (i !== null && CALLTYPE.has(i)) raw = i; }
+        if (raw === undefined) throw new PlanError(`talk group ${idx}: type must be one of ${JSON.stringify([...CALLTYPE.values()])}`);
+        p.set(fb + 0x15, raw);
+      }
+    }
+  }
+
+  // =============================================================== radio ids
+  decodeRadioIds(): Doc[] {
+    if (!this.img.has(RID_BLOCK)) return [];
+    const p = this.img.page(RID_BLOCK);
+    const n = p.get(0) !== 0xff ? p.get(0) : 0;
+    const out: Doc[] = [];
+    for (let i = 0; i < Math.min(n, 250); i++) {
+      const o = 0x10 + i * 16;
+      if (isBlank(p, o, 16)) continue;
+      out.push({ index: i + 1, id: le24(p, o), name: decodeStr(p.bytes(o + 3, 12)) });
+    }
+    return out;
+  }
+
+  applyRadioIds(rids: unknown[]) {
+    if (rids.length === 0 && !this.img.has(RID_BLOCK)) return;
+    const p = this.img.page(RID_BLOCK, true);
+    const cur = new Map(this.decodeRadioIds().map((r) => [r.index as number, r]));
+    const want = new Map<number, Doc>();
+    for (const x of rids) {
+      const r = obj(x);
+      const given = asInt(r.index);
+      const idx = given !== null && given !== 0 ? given : Math.max(0, ...want.keys(), ...(want.size ? [] : cur.keys())) + 1;
+      if (idx < 1 || idx > 250) throw new PlanError(`radio id index ${idx} out of range`);
+      if (want.has(idx)) throw new PlanError(`duplicate radio id index ${idx}`);
+      if (Object.keys(r).some((k) => !["index", "id", "name"].includes(k))) throw new PlanError(`radio id ${idx}: unknown field(s)`);
+      want.set(idx, r);
+    }
+    for (const idx of [...new Set([...cur.keys(), ...want.keys()])].sort((a, b) => a - b)) {
+      const o = 0x10 + (idx - 1) * 16;
+      if (!want.has(idx)) { p.fill(o, 16, 0); continue; }
+      const r = want.get(idx)!;
+      const c: Doc = cur.get(idx) ?? { id: null, name: null };
+      if (!cur.has(idx)) p.fill(o, 16, 0);
+      if (!same(r.id, c.id)) {
+        const v = asInt(r.id);
+        if (v === null || v < 0 || v > 0xffffff) throw new PlanError(`radio id ${idx}: id must be 0..16777215`);
+        p.put(o, le(v, 3));
+      }
+      if (r.name !== c.name) {
+        const nm = typeof r.name === "string" ? r.name : "";
+        checkAscii(nm, 11, `radio id ${idx} name`);
+        p.put(o + 3, encodeStr(nm, 12, 0x00));
+      }
+    }
+    const top = Math.max(0, ...want.keys());
+    if (p.get(0) !== top && (top !== 0 || (p.get(0) !== 0 && p.get(0) !== 0xff))) p.set(0, top);
+  }
+
+  // ================================================================ rx groups
+  decodeRxGroups(): Doc[] {
+    if (!this.img.has(RXG_BLOCK)) return [];
+    const p = this.img.page(RXG_BLOCK);
+    const mask = (p.get(0) | (p.get(1) << 8) | (p.get(2) << 16) | (p.get(3) << 24)) >>> 0;
+    const out: Doc[] = [];
+    for (let i = 0; i < 32; i++) {
+      if (((mask >>> i) & 1) === 0) continue;
+      const o = 0x11 + i * 109;
+      const ids: number[] = [];
+      for (let s = 0; s < 32; s++) {
+        const v = le24(p, o + 11 + s * 3);
+        if (v === 0 || v === 0xffffff) break;
+        ids.push(v);
+      }
+      out.push({ index: i + 1, name: decodeStr(p.bytes(o, 11)), ids });
+    }
+    return out;
+  }
+
+  applyRxGroups(groups: unknown[]) {
+    if (groups.length === 0 && !this.img.has(RXG_BLOCK)) return;
+    const p = this.img.page(RXG_BLOCK, true);
+    const cur = new Map(this.decodeRxGroups().map((g) => [g.index as number, g]));
+    const want = new Map<number, Doc>();
+    for (const x of groups) {
+      const g = obj(x);
+      const given = asInt(g.index);
+      const idx = given !== null && given !== 0 ? given : Math.max(0, ...want.keys(), ...(want.size ? [] : cur.keys())) + 1;
+      if (idx < 1 || idx > 32) throw new PlanError(`rx group index ${idx} out of range (1..32)`);
+      if (want.has(idx)) throw new PlanError(`duplicate rx group index ${idx}`);
+      if (Object.keys(g).some((k) => !["index", "name", "ids"].includes(k))) throw new PlanError(`rx group ${idx}: unknown field(s)`);
+      want.set(idx, g);
+    }
+    for (const idx of [...new Set([...cur.keys(), ...want.keys()])].sort((a, b) => a - b)) {
+      const o = 0x11 + (idx - 1) * 109;
+      if (!want.has(idx)) { p.fill(o, 109, 0xff); continue; }
+      const g = want.get(idx)!;
+      const c: Doc = cur.get(idx) ?? { name: null, ids: null };
+      if (!cur.has(idx)) p.fill(o, 109, 0);
+      if (g.name !== c.name) {
+        const nm = typeof g.name === "string" ? g.name : "";
+        checkAscii(nm, 11, `rx group ${idx} name`);
+        p.put(o, encodeStr(nm, 11, 0x00, false));
+      }
+      const ids = Array.isArray(g.ids) ? g.ids : [];
+      if (!same(ids, c.ids)) {
+        if (ids.length > 32 || ids.some((v) => !isInt(v) || v < 1 || v > 0xfffffe)) throw new PlanError(`rx group ${idx}: up to 32 DMR ids in 1..16777214`);
+        const blob = new Uint8Array(96);
+        ids.forEach((v, k) => blob.set(le(v as number, 3), k * 3));
+        p.put(o + 11, blob);
+      }
+    }
+    let mask = 0;
+    for (const i of want.keys()) mask = (mask | (1 << (i - 1))) >>> 0;
+    const old = (p.get(0) | (p.get(1) << 8) | (p.get(2) << 16) | (p.get(3) << 24)) >>> 0;
+    if (old !== mask) p.put(0, le(mask, 4));
+  }
+
+  // ================================================================== zones
+  zoneCount(): number {
+    if (!this.img.has(ZONE_FIRST)) return 0;
+    const n = this.img.page(ZONE_FIRST).get(0);
+    return n === 0xff ? 0 : n;
+  }
+  private zoneLoc(n: number): [number, number] {
+    const i = n - 1;
+    return [ZONE_FIRST + Math.floor(i / ZONES_PER_BLOCK), (i < ZONES_PER_BLOCK ? 16 : 0) + (i % ZONES_PER_BLOCK) * ZONE_SIZE];
+  }
+  decodeZones(): Doc[] {
+    const out: Doc[] = [];
+    for (let n = 1; n <= this.zoneCount(); n++) {
+      const [pid, off] = this.zoneLoc(n);
+      if (!this.img.has(pid)) break;
+      const r = this.img.page(pid).sub(off, ZONE_SIZE);
+      const chans: number[] = [];
+      for (let i = 0; i < Math.min(r.get(0x10), 64); i++) {
+        const v = u16(r, 0x11 + i * 2);
+        if (v === 0 || v === 0xffff) break;
+        chans.push(v);
+      }
+      out.push({ number: n, name: decodeStr(r.bytes(0, 11)), channels: chans });
+    }
+    return out;
+  }
+  applyZones(zones: unknown[]) {
+    if (zones.length > MAX_ZONES) throw new PlanError(`too many zones (${zones.length} > ${MAX_ZONES})`);
+    const old = this.zoneCount();
+    const curAll = this.decodeZones();
+    zones.forEach((x, i0) => {
+      const i = i0 + 1, z = obj(x);
+      const extra = Object.keys(z).filter((k) => !["number", "name", "channels"].includes(k));
+      if (extra.length) throw new PlanError(`zone ${i}: unknown field(s) ${JSON.stringify(extra.sort())}`);
+      if (has(z, "number") && asInt(z.number) !== i) throw new PlanError(`zone list position ${i} has number ${z.number}; keep numbers equal to list position`);
+      const [pid, off] = this.zoneLoc(i);
+      if (pid > ZONE_LAST) throw new PlanError(`zone ${i}: out of range`);
+      const page = this.img.page(pid, true);
+      const r = page.sub(off, ZONE_SIZE);
+      if (i > old) r.fill(0, ZONE_SIZE, 0xff);
+      const cur: Doc = i <= old ? curAll[i - 1] : { name: null, channels: null };
+      if (z.name !== cur.name) {
+        if (typeof z.name !== "string" || z.name === "") throw new PlanError(`zone ${i} needs a name`);
+        checkAscii(z.name, 11, `zone ${i} name`);
+        r.put(0, encodeStr(z.name, 11, 0xff, false));
+      }
+      const ch = Array.isArray(z.channels) ? z.channels : [];
+      if (!same(ch, cur.channels)) {
+        if (ch.length > 64) throw new PlanError(`zone ${i}: at most 64 channels`);
+        if (ch.some((v) => !isInt(v) || v < 1 || v > MAX_CHANNELS)) throw new PlanError(`zone ${i}: channel numbers must be integers 1..${MAX_CHANNELS}`);
+        r.set(0x10, ch.length);
+        const blob = new Uint8Array(128).fill(0xff);
+        ch.forEach((v, k) => blob.set(le(v as number, 2), k * 2));
+        r.put(0x11, blob);
+      }
+    });
+    for (let i = zones.length + 1; i <= old; i++) {
+      const [pid, off] = this.zoneLoc(i);
+      this.img.page(pid).sub(off, ZONE_SIZE).fill(0, ZONE_SIZE, 0xff);
+    }
+    if (zones.length !== old) this.img.page(ZONE_FIRST, true).set(0, zones.length);
+  }
+
+  // ============================================================== scan lists
+  decodeScanLists(): Doc[] {
+    if (!this.img.has(SCAN_BLOCK)) return [];
+    const p = this.img.page(SCAN_BLOCK);
+    const n = p.get(0) !== 0xff ? p.get(0) : 0;
+    const out: Doc[] = [];
+    for (let i = 1; i <= Math.min(n, 71); i++) {
+      const o = 57 * i - 56;
+      if (o + 57 > 0xfff) break;
+      const chans: number[] = [];
+      for (let s = 0; s < 15; s++) {
+        const v = u16(p, o + 0x1a + s * 2);
+        if (v === 0 || v === 0xffff) break;
+        chans.push(v);
+      }
+      out.push({ index: i, name: decodeStr(p.bytes(o, 11)), channels: chans });
+    }
+    return out;
+  }
+
+  /** Layout confirmed on real hardware: name(11) at +0, count at +0x0B = channels+1, channel numbers (u16 LE) at +0x1A, 15 slots. */
+  applyScanLists(lists: unknown[]) {
+    if (lists.length === 0 && !this.img.has(SCAN_BLOCK)) return;
+    if (lists.length > SCAN_MAX) throw new PlanError(`too many scan lists (${lists.length} > ${SCAN_MAX})`);
+    const p = this.img.page(SCAN_BLOCK, true);
+    const old = p.get(0) !== 0xff ? p.get(0) : 0;
+    const cur = new Map(this.decodeScanLists().map((s) => [s.index as number, s]));
+    lists.forEach((x, i0) => {
+      const i = i0 + 1, sl = obj(x);
+      const extra = Object.keys(sl).filter((k) => !["index", "name", "channels"].includes(k));
+      if (extra.length) throw new PlanError(`scan list ${i}: unknown field(s) ${JSON.stringify(extra.sort())}`);
+      if (has(sl, "index") && asInt(sl.index) !== i)
+        throw new PlanError(`scan list position ${i} has index ${sl.index}: channels refer to scan lists by number, so renumbering is refused; keep index == position`);
+      const o = 57 * i - 56;
+      const rec = p.sub(o, 57);
+      if (i > old) {
+        if (old !== 0) rec.put(0, p.bytes(57 * old - 56, 57)); else rec.fill(0, 57, 0);
+        rec.fill(0, 11, 0);
+        rec.set(0x0b, 1);
+        rec.fill(0x1a, 30, 0);
+      }
+      const c: Doc = cur.get(i) ?? { name: null, channels: null };
+      if (sl.name !== c.name) {
+        if (typeof sl.name !== "string" || sl.name === "") throw new PlanError(`scan list ${i} needs a name`);
+        checkAscii(sl.name, 11, `scan list ${i} name`);
+        rec.put(0, encodeStr(sl.name, 11, 0x00, false));
+      }
+      const ch = Array.isArray(sl.channels) ? sl.channels : [];
+      if (!same(ch, c.channels)) {
+        if (ch.length > SCAN_SLOTS) throw new PlanError(`scan list ${i}: at most ${SCAN_SLOTS} channels`);
+        if (ch.some((v) => !isInt(v) || v < 1 || v > MAX_CHANNELS)) throw new PlanError(`scan list ${i}: channel numbers must be integers 1..${MAX_CHANNELS}`);
+        rec.set(0x0b, ch.length + 1);
+        const blob = new Uint8Array(30);
+        ch.forEach((v, k) => blob.set(le(v as number, 2), k * 2));
+        rec.put(0x1a, blob);
+      }
+    });
+    for (let i = lists.length + 1; i <= old; i++) p.fill(57 * i - 56, 57, 0);
+    if (lists.length !== old) p.set(0, lists.length);
+  }
+
+  // ============================================================ radio settings
+  decodeSettings(): Doc {
+    if (!this.img.has(SET_BLOCK)) return {};
+    const p = this.img.page(SET_BLOCK);
+    const d: Doc = {};
+    d.power_on_line1 = decodeStr(p.bytes(0x001, 14));
+    d.power_on_line2 = decodeStr(p.bytes(0x00f, 14));
+    for (const f of SET_FIELDS) {
+      const raw = getBits(p, f.off, f.mask);
+      d[f.key] = f.kind.t === "bool" ? raw !== 0 : f.kind.t === "enum" ? f.kind.map.get(raw) ?? raw : raw + f.add;
+    }
+    return d;
+  }
+
+  applySettings(nw: Doc) {
+    if (Object.keys(nw).length === 0) return;
+    const bad = Object.keys(nw).filter((k) => !SET_KEYS.has(k));
+    if (bad.length) throw new PlanError(`settings: unknown field(s) ${JSON.stringify(bad.sort())}`);
+    const p = this.img.page(SET_BLOCK);
+    const cur = this.decodeSettings();
+    for (const [k, off, size] of [["power_on_line1", 0x001, 14], ["power_on_line2", 0x00f, 14]] as const) {
+      if (has(nw, k) && nw[k] !== cur[k]) {
+        const s = typeof nw[k] === "string" ? (nw[k] as string) : "";
+        checkAscii(s, 13, `settings ${k}`);
+        p.put(off, encodeStr(s, size, 0x00));
+      }
+    }
+    for (const f of SET_FIELDS) {
+      if (!has(nw, f.key)) continue;
+      const v = nw[f.key];
+      if (f.kind.t === "bool" && typeof v !== "boolean") throw new PlanError(`settings: '${f.key}' must be true/false`);
+      if (typeof v === "boolean" && f.kind.t !== "bool") throw new PlanError(`settings: '${f.key}' must not be true/false`);
+      if (same(v, cur[f.key])) continue;
+      let raw: number;
+      if (f.kind.t === "bool") raw = v ? 1 : 0;
+      else if (f.kind.t === "enum") {
+        const iv = asInt(v);
+        const r = iv !== null && f.kind.map.has(iv) ? iv : typeof v === "string" ? f.kind.rev.get(v) : undefined;
+        if (r === undefined) throw new PlanError(`settings: '${f.key}' must be one of ${JSON.stringify([...f.kind.map.values()])}, got ${repr(v)}`);
+        raw = r;
+      } else {
+        const iv = asInt(v);
+        if (iv === null) throw new PlanError(`settings: '${f.key}' must be an integer`);
+        const [lo, hi] = SET_RANGE[f.key] ?? [f.add, (f.mask >> shiftOf(f.mask)) + f.add];
+        if (iv < lo || iv > hi) throw new PlanError(`settings: '${f.key}' must be ${lo}..${hi}, got ${iv}`);
+        raw = iv - f.add;
+      }
+      setBits(p, f.off, f.mask, raw);
+    }
+  }
+
+  // ============================================================ export/apply
+  names(): Names {
+    const tab = (l: Doc[]) => new Map<number, string>(l.map((x) => [x.index as number, x.name as string]));
+    return new Names({ talk_groups: tab(this.decodeTalkGroups()), rx_groups: tab(this.decodeRxGroups()), scan_lists: tab(this.decodeScanLists()) });
+  }
+
+  export(): Doc {
+    const names = this.names();
+    return {
+      radio: { model: this.img.meta.model ?? null, firmware: this.img.meta.firmware ?? null, image_sha256: this.img.sha256() },
+      settings: this.decodeSettings(),
+      radio_ids: this.decodeRadioIds(),
+      talk_groups: this.decodeTalkGroups(),
+      rx_groups: this.decodeRxGroups(),
+      scan_lists: this.decodeScanLists(),
+      zones: this.decodeZones(),
+      channels: this.decodeChannels(names),
+    };
+  }
+
+  /** Apply an exported/edited document to the image. Throws PlanError / CodecError. */
+  apply(doc: Doc) {
+    const extra = Object.keys(doc).filter((k) => k !== "radio" && k !== "scan_lists" && !SECTIONS.includes(k));
+    if (extra.length) throw new PlanError(`unknown top-level key(s): ${JSON.stringify(extra.sort())}`);
+    const oldNames = this.names();                    // before any edit: exported names refer to this state
+    if (has(doc, "scan_lists")) this.applyScanLists(arr(doc.scan_lists));
+    if (has(doc, "settings")) this.applySettings(obj(doc.settings));
+    if (has(doc, "talk_groups")) this.applyTalkGroups(arr(doc.talk_groups));
+    if (has(doc, "rx_groups")) this.applyRxGroups(arr(doc.rx_groups));
+    if (has(doc, "radio_ids")) this.applyRadioIds(arr(doc.radio_ids));
+    const names = this.names();                       // after talk/rx groups are applied
+    for (const [k, v] of Object.entries(oldNames.tables)) names.tables[k + "_old"] = v;
+    if (has(doc, "channels")) this.applyChannels(arr(doc.channels), names);
+    if (has(doc, "zones")) this.applyZones(arr(doc.zones));
+  }
+
+  // ================================================================== checks
+  /** Cross-reference problems in the current image. */
+  check(): string[] {
+    const probs: string[] = [];
+    const nch = this.channelCount();
+    const tg = new Set(this.decodeTalkGroups().map((t) => t.index as number));
+    const rxg = new Set(this.decodeRxGroups().map((t) => t.index as number));
+    const rids = new Set(this.decodeRadioIds().map((t) => t.index as number));
+    for (const z of this.decodeZones()) for (const c of z.channels as number[])
+      if (c > nch) probs.push(`zone ${z.number} '${z.name}': channel ${c} does not exist (only ${nch} channels)`);
+    for (const sl of this.decodeScanLists()) for (const c of sl.channels as number[])
+      if (c > nch) probs.push(`scan list ${sl.index} '${sl.name}': channel ${c} does not exist (only ${nch} channels)`);
+    for (const d of this.decodeChannels()) {
+      const num = d.number as number;
+      if (isDigitalMode(d.mode)) {
+        const idx = this.txIndex(num);
+        if (idx !== 0 && !tg.has(idx)) probs.push(`channel ${num} '${d.name}': tx contact index ${idx} is not a defined talk group`);
+        const rg = asInt(d.rx_group);
+        if (rg !== null && rg !== 0 && !rxg.has(rg)) probs.push(`channel ${num} '${d.name}': rx group ${rg} is not defined`);
+      }
+      const r = asInt(d.radio_id_index);
+      if (r !== null && rids.size > 0 && !rids.has(r) && !rids.has(r + 1)) probs.push(`channel ${num} '${d.name}': radio id index ${r} matches no radio id`);
+    }
+    return probs;
+  }
+}
+
+export { PAGE };

@@ -56,6 +56,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: the Gradle wrapper jar is an official one
+        uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - run: ./gradlew :core:test
         working-directory: android
@@ -101,13 +103,71 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  web:
+    name: Web app (typecheck, parity tests, build)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: dependency audit (high and critical fail the build)
+        run: npm audit --audit-level=high
+      - name: help text is in step with the Android source
+        working-directory: .
+        run: |
+          python3 tools/gen_help_ts.py
+          git diff --exit-code web/src/help.ts
+      - run: npm run build
+      - run: npm test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dm32-web-dist
+          path: web/dist
+          retention-days: 7
+          if-no-files-found: error
+
+  web-browser:
+    name: Web app in a real browser
+    needs: web
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright@sha256:70e367e0cbf60340a5b5fd562f6247a34eb3196efab9f88a3dd56482d9fe09d2 # v1.49.1-noble
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: smoke test (fails on console errors and CSP violations)
+        run: |
+          node e2e/serve.mjs &
+          sleep 1
+          node e2e/smoke.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: dm32-web-screenshots
+          path: web/e2e/shots
+          retention-days: 7
+
   release:
     name: Publish release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [python, android-app]
+    needs: [python, android-app, web, web-browser]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: write   # only this job: it creates the release and uploads the APK
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
