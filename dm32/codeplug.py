@@ -23,6 +23,8 @@ SCAN_BLOCK = 0x11
 ZONE_FIRST, ZONE_LAST = 0x5C, 0x64
 ZONE_SIZE, ZONES_PER_BLOCK, MAX_ZONES = 145, 28, 250
 RID_BLOCK = 0x67
+QT_BLOCK = 0x0A          # quick text messages: 20 slots of 1 status byte + 128 text bytes, from offset 0x10
+QT_MAX, QT_MAXLEN = 20, 127
 SET_BLOCK = 0x04
 
 MODES = {0: "analog", 1: "digital", 2: "fixed_analog", 3: "fixed_digital"}
@@ -528,6 +530,63 @@ class Codeplug:
         top = max(want, default=0)
         if p[0] != top and (top or p[0] not in (0, 0xFF)):
             p[0] = top
+
+    # ================================================================ quick text messages
+    @staticmethod
+    def _qt_slot(n):
+        """Offset of the status byte of 1-based slot n; the 128 text bytes follow it."""
+        return n * 0x81 - 0x71
+
+    def decode_quick_messages(self):
+        """The canned messages, in slot order: [{"index": 1, "text": "..."}]."""
+        if not self.img.has(QT_BLOCK):
+            return []
+        p = self.img.page(QT_BLOCK)
+        n = p[0] if p[0] != 0xFF else 0
+        out = []
+        for i in range(1, min(n, QT_MAX) + 1):
+            o = self._qt_slot(i)
+            text = decode_str(p[o + 1:o + 0x81])
+            if text:
+                out.append({"index": i, "text": text})
+        return out
+
+    def apply_quick_messages(self, msgs):
+        """Replace the message list. Slots must be 1..N with no gaps (the radio reads only the first
+        `count` slots). Only slots whose text changed are rewritten; the unknown header bytes survive."""
+        want = {}
+        for m in msgs:
+            if set(m) - {"index", "text"}:
+                raise PlanError("quick message: unknown field(s)")
+            idx, text = m.get("index"), m.get("text")
+            if not isinstance(idx, int) or not 1 <= idx <= QT_MAX:
+                raise PlanError(f"quick message slot must be 1..{QT_MAX}")
+            if idx in want:
+                raise PlanError(f"duplicate quick message slot {idx}")
+            if not isinstance(text, str) or not text.strip():
+                raise PlanError(f"quick message {idx}: text must not be empty")
+            check_ascii(text, QT_MAXLEN, f"quick message {idx}")
+            if text != text.strip():
+                raise PlanError(f"quick message {idx}: leading or trailing spaces are not kept by the radio")
+            want[idx] = text
+        n = len(want)
+        if sorted(want) != list(range(1, n + 1)):
+            raise PlanError("quick messages must fill slots 1..N with no gaps")
+        if not n and not self.img.has(QT_BLOCK):
+            return
+        p = self.img.page(QT_BLOCK, create=True)
+        cur = {m["index"]: m["text"] for m in self.decode_quick_messages()}
+        for i in range(1, QT_MAX + 1):
+            o = self._qt_slot(i)
+            if i in want:
+                if cur.get(i) != want[i]:
+                    raw = want[i].encode("ascii")
+                    p[o] = len(raw)                 # the status byte is the character count
+                    p[o + 1:o + 0x81] = raw + b"\x00" * (0x80 - len(raw))
+            elif any(b not in (0, 0xFF) for b in p[o:o + 0x81]):
+                p[o:o + 0x81] = b"\x00" * 0x81      # a removed message, or one hidden past the count
+        if p[0] != n:
+            p[0] = n
 
     # ================================================================ rx groups
     def decode_rx_groups(self):

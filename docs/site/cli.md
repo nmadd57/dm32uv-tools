@@ -28,6 +28,7 @@ Commands that touch the radio are **read-only unless they say otherwise**, and e
 | `dm32 diff a.img b.img` | What differs, field by field. |
 | `dm32 check new.img` | Cross-reference problems (zones, scan lists, talk groups, receive groups). |
 | `dm32 ch list\|add\|rm`, `dm32 dmr add\|rm`, `dm32 tg add\|rm`, `dm32 zone add\|rm\|addch` | Higher-level edits on an image (`-o` names the output), with zone, scan-list and talk-group references kept consistent. |
+| `dm32 qt ls\|add\|set\|rm` | The quick text messages (canned messages, up to 20). `add TEXT` takes the next free slot, `set N TEXT` changes one, `rm N` removes one and moves later ones up. Dry run without `-o`. |
 
 ## Writing
 

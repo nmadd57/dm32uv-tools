@@ -24,7 +24,7 @@ from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
 # not understood are never written.
-WRITABLE = (set(range(0x12, 0x45)) | {0x04, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x67})
+WRITABLE = (set(range(0x12, 0x45)) | {0x04, 0x0A, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x67})
 PROTECTED = {0x02}
 
 
@@ -158,6 +158,58 @@ def cmd_diff(a):
     pages = ib.diff(ia)
     print(f"-- {n} field change(s); pages that differ: " +
           (", ".join(f"0x{p:02X}" for p, _, _ in pages) or "none"), file=sys.stderr)
+
+
+def _qt_edit(a, fn):
+    """Edit the quick text messages of an image (they are not part of the shared export document)."""
+    img = load(a.image)
+    cp = Codeplug(img)
+    msgs = cp.decode_quick_messages()
+    try:
+        fn(msgs)
+        cp.apply_quick_messages(msgs)
+    except (PlanError, CodecError) as e:
+        sys.exit(f"error: {e}")
+    err("changed pages: " + (", ".join(f"0x{p:02X}" for p, _, _ in img.diff(load(a.image))) or "none"))
+    if a.out:
+        img.save(a.out)
+        err(f"wrote {a.out}")
+    else:
+        err("(dry run: pass -o to save)")
+
+
+def cmd_qt_ls(a):
+    msgs = Codeplug(load(a.image)).decode_quick_messages()
+    for m in msgs:
+        print(f"{m['index']:2d}  {m['text']}")
+    err(f"{len(msgs)} of 20 quick text message(s)")
+
+
+def cmd_qt_add(a):
+    def go(msgs):
+        if len(msgs) >= 20:
+            raise PlanError("all 20 quick message slots are used")
+        msgs.append({"index": len(msgs) + 1, "text": a.text})
+    _qt_edit(a, go)
+
+
+def cmd_qt_set(a):
+    def go(msgs):
+        for m in msgs:
+            if m["index"] == a.slot:
+                m["text"] = a.text
+                return
+        raise PlanError(f"no quick message in slot {a.slot}")
+    _qt_edit(a, go)
+
+
+def cmd_qt_rm(a):
+    def go(msgs):
+        keep = [m for m in msgs if m["index"] != a.slot]
+        if len(keep) == len(msgs):
+            raise PlanError(f"no quick message in slot {a.slot}")
+        msgs[:] = [{"index": i + 1, "text": m["text"]} for i, m in enumerate(keep)]   # later slots move up
+    _qt_edit(a, go)
 
 
 def cmd_check(a):
@@ -665,6 +717,11 @@ def main(argv=None):
     s = tg.add_parser("rm"); s.add_argument("image"); s.add_argument("ref", help="name or number")
     s.add_argument("-o", "--out"); s.add_argument("--reassign", type=int, help="move its channels to this talk group number")
     s.set_defaults(f=cmd_tg_rm)
+    qt = sub.add_parser("qt", help="quick text messages (the canned messages the radio can send)").add_subparsers(dest="qcmd", required=True)
+    s = qt.add_parser("ls", help="list them"); s.add_argument("image"); s.set_defaults(f=cmd_qt_ls)
+    s = qt.add_parser("add", help="add one in the next free slot"); s.add_argument("image"); s.add_argument("text"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_qt_add)
+    s = qt.add_parser("set", help="change the text in a slot"); s.add_argument("image"); s.add_argument("slot", type=int); s.add_argument("text"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_qt_set)
+    s = qt.add_parser("rm", help="remove a slot (later ones move up)"); s.add_argument("image"); s.add_argument("slot", type=int); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_qt_rm)
     zn = sub.add_parser("zone", help="zone operations").add_subparsers(dest="zcmd", required=True)
     s = zn.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out"); s.add_argument("--name", required=True)
     s.add_argument("--channels"); s.set_defaults(f=cmd_zone)

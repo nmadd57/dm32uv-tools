@@ -54,6 +54,17 @@ Up to 71 lists in the block (the tools write 32), each **57 bytes** starting at 
 - A zone record is **145 bytes**: an 11-byte name, then at +`0x10` the member count (at most 64) and 16-bit channel numbers from +`0x11`.
 - 28 zones fit in a block (the first block starts at offset `0x10`). Up to 250 zones are supported.
 
+## Quick text messages (block `0x0A`)
+
+The canned messages the radio can send. Confirmed by two captures (a factory radio and a write made by the vendor software).
+
+- **Byte 0** is the number of messages. The radio reads only that many slots, so a message stored past the count is invisible.
+- **Bytes 1–15** are an unknown header. Leave them alone.
+- **Slots** are numbered from 1 and are **129 bytes** each, starting at offset `0x10`: one status byte, then 128 text bytes. Slot `n` starts at `129 × n − 113`. There are at most 20.
+- The **status byte equals the number of characters** in the message. The two captures settle this: 12 for a 12-character message, 1 for a one-character one.
+- **Text** is printable ASCII. Writers differ in what follows it: the factory image pads with `00`, the vendor software writes `00` then `FF`, and other tools use `FF`. Read the text up to the first `00` or `FF`. At most **127 characters** fit.
+- Removing a message from the middle means moving the later ones up, so slots stay contiguous.
+
 ## The radio's own DMR IDs (block `0x67`)
 
 A count byte, then 16-byte records from offset `0x10`: a 24-bit ID, a 12-byte name and padding.

@@ -43,4 +43,4 @@ Two reads taken without any editing can still differ: the radio updates bytes in
 
 ## Writable set
 
-Edits are only allowed to touch blocks `0x12`–`0x44`, `0x04`, `0x0F`, `0x11`, `0x5C`–`0x64` and `0x67`.
+Edits are only allowed to touch blocks `0x12`–`0x44`, `0x04`, `0x0A` (command line only so far), `0x0F`, `0x11`, `0x5C`–`0x64` and `0x67`.
