@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "fflate": "^0.8.2",
-    "preact": "^10.24.0",
+    "preact": "^11.3.0",
     "qrcode-generator": "^1.4.4"
   },
   "devDependencies": {
