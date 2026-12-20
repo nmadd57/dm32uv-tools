@@ -2,7 +2,7 @@
 // and fails on any console error or Content-Security-Policy violation. Screenshots go to e2e/shots/.
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
-const base = "http://127.0.0.1:4173/";
+const base = "http://127.0.0.1:4173/app/";
 mkdirSync("e2e/shots", { recursive: true });
 const problems = [];
 const check = (c, m) => { if (!c) { problems.push(m); console.log("FAIL:", m); } else console.log("ok:  ", m); };
@@ -64,6 +64,24 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.screenshot({ path: `e2e/shots/${name}-6-docs.png` });
   await ctx.close();
 }
+// The landing page: static, no scripts, links to the app, docs, releases and source.
+for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 800 }, "light"], ["desktop-dark", { width: 1200, height: 800 }, "dark"]]) {
+  const ctx = await browser.newContext({ viewport, colorScheme: scheme });
+  const page = await ctx.newPage();
+  page.on("console", (m) => { if (m.type() === "error" || /Content Security Policy/i.test(m.text())) problems.push(`[landing ${name}] console: ${m.text()}`); });
+  await page.goto(base.replace(/app\/$/, ""));
+  check(await page.locator("h1", { hasText: "DM-32UV Tools" }).count() === 1, `landing ${name}: heading`);
+  check(await page.locator("script").count() === 0, `landing ${name}: no scripts`);
+  for (const [text, href] of [["Web app", "/app/"], ["Android app", "/releases"], ["Documentation", "/app/#/docs"], ["Source code", "/dm32uv-tools"]])
+    check((await page.locator("a.card", { has: page.getByText(text, { exact: true }) }).getAttribute("href"))?.endsWith(href), `landing ${name}: ${text} link`);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `landing ${name}: no sideways scroll`);
+  await page.screenshot({ path: `e2e/shots/landing-${name}.png`, fullPage: true });
+  await page.click("a.card.primary");
+  await page.waitForSelector("text=Nothing loaded");
+  check(page.url().endsWith("/app/"), `landing ${name}: web app link opens the app`);
+  await ctx.close();
+}
+
 await browser.close();
 if (problems.length) { console.log("\nPROBLEMS:\n" + problems.join("\n")); process.exit(1); }
 console.log("\nsmoke test passed");
