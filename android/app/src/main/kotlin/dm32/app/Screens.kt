@@ -1439,7 +1439,8 @@ private fun OneKeyDialog(m: AppModel, t: String, at: Int, close: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             info.forEach { f ->
                 val label = f.key.replace('_', ' ')
-                if (f.choices != null) Choice(label, values.getValue(f.key), f.choices, info = OK_HELP[f.key]) { values[f.key] = it }
+                val choices = f.choices
+                if (choices != null) Choice(label, values.getValue(f.key), choices, info = OK_HELP[f.key]) { values[f.key] = it }
                 else Field("$label (0-${f.max})", values.getValue(f.key), { values[f.key] = it }, KeyboardType.Number, info = OK_HELP[f.key])
             }
         }
@@ -1448,8 +1449,9 @@ private fun OneKeyDialog(m: AppModel, t: String, at: Int, close: () -> Unit) {
             val out = LinkedHashMap<String, Any?>()
             for (f in info) {
                 val v = values.getValue(f.key)
-                if (f.choices != null) out[f.key] = v
-                else { val n = v.trim().toIntOrNull(); if (n == null || n < 0 || n > f.max!!) { m.notice = "${f.key.replace('_', ' ')} must be a whole number from 0 to ${f.max}."; return@TextButton }; out[f.key] = n }
+                val max = f.max
+                if (max == null) out[f.key] = v
+                else { val n = v.trim().toIntOrNull(); if (n == null || n < 0 || n > max) { m.notice = "${f.key.replace('_', ' ')} must be a whole number from 0 to $max."; return@TextButton }; out[f.key] = n }
             }
             if (m.edit { d -> d["one_key"].obj()[t].arr()[at].obj().putAll(out) }) close()
         }) { Text("Save") }
