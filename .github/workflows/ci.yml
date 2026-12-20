@@ -75,7 +75,9 @@ jobs:
         with:
           packages: platforms;android-35 build-tools;35.0.0
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-      - run: ./gradlew -PwithApp :app:assembleDebug
+      - run: ./gradlew -PwithApp :app:assembleDebug -PversionCode="$RUN_NUMBER" -PversionName="0.1.$RUN_NUMBER"
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
         working-directory: android
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -83,3 +85,28 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
           if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [python, android-app]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dm32-programmer-debug-apk
+          path: apk
+      - name: create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="v0.1.$RUN_NUMBER"
+          cp apk/*.apk "dm32-programmer-0.1.$RUN_NUMBER-debug.apk"
+          gh release create "$tag" "dm32-programmer-0.1.$RUN_NUMBER-debug.apk" \
+            --target "$SHA" --prerelease --title "$tag (debug build)" \
+            --notes "Automatic build of commit ${SHA:0:7}. Debug-signed APK: sideload it. The key changes between builds, so uninstall the previous version first. USB, camera scanning and writing to a radio from the app are unverified on hardware; back up the radio first."
