@@ -139,6 +139,13 @@ object Transfer {
      * Pages to write so that `live` ends up with `backup`'s content, matched by logical block id (the radio
      * may have moved pages since the backup). Calibration is skipped unless asked for.
      */
+    /** "block 0x5C: 2 bytes differ (offsets 0x001, 0x005)": shows what a "differs" really is. */
+    internal fun describeDiff(pid: Int, live: ByteArray, backup: ByteArray): String {
+        val at = (0 until minOf(live.size, backup.size)).filter { live[it] != backup[it] }
+        val shown = at.take(6).joinToString(", ") { "0x%03X".format(it) } + if (at.size > 6) ", …" else ""
+        return "block 0x${Codec.hex2(pid)}: ${at.size} byte(s) differ (offsets $shown)"
+    }
+
     fun planRestore(backup: Image, live: Image, includeCalibration: Boolean = false): Pair<List<Image.Change>, List<String>> {
         val changes = ArrayList<Image.Change>()
         val notes = ArrayList<String>()
@@ -150,7 +157,11 @@ object Transfer {
                 continue
             }
             if (live.has(pid)) {
-                if (!live.page(pid).bytes().contentEquals(data)) changes.add(Image.Change(pid, live.addr.getValue(pid), data))
+                val now = live.page(pid).bytes()
+                if (!now.contentEquals(data)) {
+                    changes.add(Image.Change(pid, live.addr.getValue(pid), data))
+                    notes.add(describeDiff(pid, now, data))
+                }
             } else changes.add(Image.Change(pid, SENTINEL, data))
         }
         for (pid in (live.addr.keys - backup.addr.keys).sorted())

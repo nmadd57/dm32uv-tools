@@ -113,3 +113,16 @@ class LiveTest {
         assertEquals(0, sim.writes.size)
     }
 }
+
+class RestoreDiffTest {
+    @Test
+    fun restorePlanNamesTheBlockAndOffsetsThatDiffer() {
+        val a = Vectors.image()
+        val b = Image(a.raw, a.meta)
+        val off = b.addr.getValue(0x5C) - Image.BASE
+        b.raw[off + 1] = (b.raw[off + 1] + 1).toByte()
+        val (changes, notes) = Transfer.planRestore(a, b)
+        assertEquals(listOf(0x5C), changes.map { it.id })
+        assertEquals(listOf("block 0x5C: 1 byte(s) differ (offsets 0x001)"), notes)
+    }
+}
