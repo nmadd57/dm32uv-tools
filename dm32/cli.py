@@ -19,7 +19,7 @@ from .codeplug import Codeplug, PlanError, SPEC_NOTES
 from .codec import CodecError
 from .image import Image, ImageError, SENTINEL
 from .link import Radio, LinkError
-from . import contacts, csvlists, ops, share, transfer
+from . import bands, contacts, csvlists, ops, share, transfer
 from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
@@ -336,6 +336,24 @@ def cmd_ch_import(a):
     rep = edit(a, lambda d: csvlists.channels_from_csv(d, text, a.replace))
     err(f"channels: {rep['added']} added, {rep['updated']} updated, {rep['unchanged']} unchanged"
         + (f"; ignored columns: {', '.join(rep['ignored_columns'])}" if rep["ignored_columns"] else ""))
+
+
+def cmd_ch_bands(a):
+    doc = Codeplug(load(a.image)).export()
+    if a.profile == "list":
+        for k, (label, _) in bands.PROFILES.items():
+            print(f"{k}  {label}")
+        return
+    try:
+        bad = bands.check(doc, a.profile)
+    except ValueError as e:
+        sys.exit(f"error: {e}")
+    print(f"{bands.PROFILES[a.profile][0]}")
+    for c in bad:
+        print(f"  channel {c['number']} {c['name']!r}: TX {c['tx']:.5f} MHz is outside the profile")
+    print(f"{len(bad)} of {len(doc['channels'])} channels transmit outside this profile (advisory only)")
+    if bad and a.strict:
+        sys.exit(1)
 
 
 def cmd_zone_export(a):
@@ -735,6 +753,8 @@ def main(argv=None):
     s.add_argument("--name", required=True); s.add_argument("--rx", required=True); s.add_argument("--tx")
     s.add_argument("--rx-tone"); s.add_argument("--tx-tone"); s.add_argument("--power")
     s.add_argument("--bandwidth"); s.add_argument("--squelch", type=int); s.set_defaults(f=cmd_ch_add)
+    s = chp.add_parser("bands", help="warn about channels whose TX frequency is outside a band profile (advisory)"); s.add_argument("image")
+    s.add_argument("profile", help="v1..v5, or list to show them"); s.add_argument("--strict", action="store_true", help="exit 1 when any channel is outside"); s.set_defaults(f=cmd_ch_bands)
     s = chp.add_parser("export", help="write the channels as a CSV (vendor column names)"); s.add_argument("image"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_export)
     s = chp.add_parser("import", help="merge a channel CSV, matching on channel name (dry run without -o)"); s.add_argument("image"); s.add_argument("file")
     s.add_argument("--replace", action="store_true", help="remove the existing channels first"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_import)

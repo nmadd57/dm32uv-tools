@@ -55,15 +55,14 @@ How to read the status column:
 | CSV import and export of the contact list | Done |
 | CSV import and export of channels and zones | Done, using the vendor's column names. The layout is modelled on the vendor software's own text and has not been checked against a file it wrote, so treat compatibility as likely, not proven. Scan lists, talk groups and the other lists have no CSV yet |
 | Insert, move up, move down, delete all | Partly (add, remove and undo are done; reordering is not) |
-| Model variants with different frequency ranges | Not yet. Different variants cover different bands, so a warning when a channel is outside the radio's range would be useful |
+| Model variants with different frequency ranges | Partly. The five variants' TX ranges are built in and channels outside the chosen one are flagged (advisory only). The radio does not report its variant over the protocol we know, so you choose it |
 
 ## Where to go next
 
 The best value for the effort, roughly in order:
 
-1. **Frequency-range warnings** for a channel outside the radio's bands.
-2. **VFO, roaming, APRS position, key functions.** Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
-4. **DTMF and the other analog signalling tables.**
-5. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
+1. **VFO, roaming, APRS position, key functions.** Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
+2. **DTMF and the other analog signalling tables.**
+3. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 
 Call recordings and the voice and font download are only worth attempting after capturing the vendor software's serial traffic for them. See [methodology](#/docs/methodology).

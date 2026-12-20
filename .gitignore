@@ -37,6 +37,7 @@
 !/vectors/expected.json
 !/vectors/contacts.json
 !/vectors/csvlists.json
+!/vectors/bands.json
 
 # build output and local files anywhere
 build/

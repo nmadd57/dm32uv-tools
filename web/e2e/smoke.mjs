@@ -23,7 +23,7 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
 
   await page.click("a[href='#/channels']");
   check(await page.locator("details.grp[open]").count() === 0, `${name}: zones start collapsed`);
-  await page.locator("details.grp > summary").first().click();
+  await page.locator("details.grp:not(:has-text('Band check')) > summary").first().click();
   await page.locator("details.grp[open] li.btnrow").first().click();
   const nameBox = page.locator(".dlg input").first();
   await nameBox.fill("EDITED NAME");
@@ -81,6 +81,12 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.click("button:has-text('Undo')");
   check(await page.locator("text=SMOKE CSV").count() === 0, `${name}: undo removes the imported channel`);
   void chBefore;
+  // band check: pick a narrow profile, see the advisory flag and the panel count, then turn it off again
+  await page.locator("summary:has-text('Band check')").click();
+  await page.selectOption("details.grp:has-text('Band check') select", "v3");
+  check(await page.locator("text=TX out of band").count() > 0 || (await page.locator("summary:has-text('Band check')").innerText()).includes("outside"), `${name}: band check flags channels for a narrow profile`);
+  await page.selectOption("details.grp:has-text('Band check') select", "");
+  check(await page.locator("text=TX out of band").count() === 0, `${name}: band check off clears the flags`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

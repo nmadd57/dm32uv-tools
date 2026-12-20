@@ -97,6 +97,15 @@ json.dump({"channels_csv": csvlists.channels_to_csv(_cd), "zones_csv": csvlists.
            "channels_roundtrip": csvlists.channels_from_csv(_rt, csvlists.channels_to_csv(_cd)),
            "zones_roundtrip": csvlists.zones_from_csv(_rt, csvlists.zones_to_csv(_cd)), "roundtrip_unchanged": _rt == _cd},
           open(f"{out}/csvlists.json", "w"), indent=1)
+
+# ---- band profiles: the table, the result per profile on the fictional codeplug, and exact boundary cases
+from dm32 import bands
+_edges = [{"profile": p, "tx": t, "inside": bands.inside(t, p)}
+          for p in bands.PROFILES for t in (136.0, 143.99999, 144.0, 146.0, 146.00001, 148.0, 148.00001, 174.0, 174.00001,
+                                            222.0, 225.0, 225.00001, 400.0, 420.0, 430.0, 440.0, 440.00001, 450.0, 450.00001, 470.0, 470.00001)]
+json.dump({"profiles": {k: {"label": v[0], "ranges": v[1]} for k, v in bands.PROFILES.items()},
+           "outside": {p: [c["number"] for c in bands.check(_cd, p)] for p in bands.PROFILES}, "edges": _edges},
+          open(f"{out}/bands.json", "w"), indent=1)
 # ---- contacts: inputs, edit cases with expected results, must-reject cases
 import base64
 b64 = lambda b: base64.b64encode(b).decode()

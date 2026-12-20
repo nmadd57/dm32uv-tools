@@ -1,4 +1,5 @@
 import { useRef, useState } from "preact/hooks";
+import * as Bands from "../core/bands";
 import { channelFieldInfo } from "../core/codeplug";
 import { decodeFreq, decodeTone, encodeFreq, encodeTone, checkAscii } from "../core/codec";
 import * as Csv from "../core/csvlists";
@@ -12,6 +13,8 @@ import { ShareDialog } from "./share";
 const fmt = (v: unknown) => (typeof v === "number" ? String(v) : v === null || v === undefined ? "" : String(v));
 const isDigital = (c: Doc) => c.mode === "digital" || c.mode === "fixed_digital";
 const label = (k: string) => k.replace(/_/g, " ");
+const BAND_KEY = "dm32.bandProfile";
+const readBand = (): string => { try { const v = localStorage.getItem(BAND_KEY) ?? ""; return Bands.PROFILES.some((p) => p.id === v) ? v : ""; } catch { return ""; } };
 
 export function Channels() {
   const { loaded } = useStore();
@@ -20,16 +23,21 @@ export function Channels() {
   const [zoneDlg, setZoneDlg] = useState<number | "new" | null>(null);
   const [q, setQ] = useState("");
   const [csv, setCsv] = useState(false);
+  const [band, setBand] = useState(readBand);
   if (!loaded) return <Card title="Channels">Read a radio or open a backup first (Radio tab).</Card>;
   const doc = loaded.doc;
   const chans: Doc[] = doc.channels ?? [], zones: Doc[] = doc.zones ?? [];
   const inZone = new Set<number>(zones.flatMap((z) => z.channels as number[]));
   const unzoned = chans.filter((c) => !inZone.has(c.number));
   const match = (c: Doc) => !q || String(c.name).toLowerCase().includes(q.toLowerCase());
+  const outside = band ? Bands.check(doc, band) : [];
+  const outsideSet = new Set(outside.map((o) => o.number));
+  const pickBand = (v: string) => { setBand(v); try { localStorage.setItem(BAND_KEY, v); } catch { /* storage may be blocked: the choice then lasts until reload */ } };
   const row = (c: Doc) => (
     <li class="btnrow" key={c.number} onClick={() => setEditing(c.number)}>
       <span class="n">{c.number}</span>
       <span class="main"><div class="l1">{c.name}</div><div class="l2">{fmt(c.rx)} MHz{c.tx !== c.rx && c.tx !== null ? ` · TX ${fmt(c.tx)}` : ""}{c.rx_tone ? ` · ${c.rx_tone}` : ""}</div></span>
+      {outsideSet.has(c.number) && <span class="pill red" title="TX is outside the selected band profile">TX out of band</span>}
       <span class={"pill" + (isDigital(c) ? " red" : "")}>{c.mode === "digital" ? `DMR CC${c.color_code} ${c.timeslot}` : c.mode}</span>
     </li>
   );
@@ -42,6 +50,12 @@ export function Channels() {
         <button class="btn sm alt" onClick={() => setCsv(true)}>CSV</button>
       </div>
       <p class="muted small">{chans.length} channels in {zones.length} zones. Zones start collapsed; tap one to open it.</p>
+      <Group title="Band check" sub={band ? `${outside.length} outside` : "off"} open={outside.length > 0}>
+        <p class="small muted">A warning only: nothing is blocked. Pick the TX ranges of your radio's model variant (from the vendor software's list) and channels that transmit outside them are marked. The radio can't tell us its variant, so check your radio's documentation. Receiving is not limited.</p>
+        <Field label="Model variant"><Select value={band} onChange={pickBand} options={[["", "Off"], ...Bands.PROFILES.map((p): [string, string] => [p.id, p.label])]} /></Field>
+        {outside.length > 0 && <ul class="list">{outside.slice(0, 50).map((o) => <li class="btnrow" key={o.number} onClick={() => setEditing(o.number)}><span class="n">{o.number}</span><span class="main"><div class="l1">{o.name}</div><div class="l2">TX {o.tx} MHz</div></span></li>)}</ul>}
+        {outside.length > 50 && <p class="small muted">…and {outside.length - 50} more.</p>}
+      </Group>
       {zones.map((z, zi) => {
         const members = chans.filter((c) => (z.channels as number[]).includes(c.number) && match(c));
         if (q && !members.length) return null;

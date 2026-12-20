@@ -29,6 +29,10 @@ A talk group is who a DMR call is addressed to. Each has a name, a DMR ID and a 
 
 Below the talk group list, a collapsible **Quick text messages** group holds the canned messages the radio can send (up to 20, 127 characters each, plain ASCII). Add, edit and delete them there. Deleting one moves the later ones up, and the **Undo** button in the top bar reverses it. They are written to the radio together with your other edits.
 
+### Band check
+
+The collapsible **Band check** group on the Channels tab flags channels whose TX frequency is outside the ranges of a model variant you choose (the five variants the vendor software lists). It is a warning only and never blocks an edit, because the radio does not report which variant it is, so you pick one from your radio's documentation. Receiving is not limited, receive-only channels are skipped, and the choice is remembered in the browser.
+
 ### Channels and zones as CSV
 
 The **CSV** button on the Channels tab opens a dialog to export the channels or the zones, or import a file. Columns follow the vendor software's names and are matched by header, so a file with only a few columns works. Rows are matched by name: an existing name is updated with the cells that are filled in, a new name is added. The dialog shows how many rows will be added, updated or left unchanged before you apply, a bad row rejects the whole file, and Undo reverts an import. Cells that start with `=`, `+`, `-` or `@` are prefixed with an apostrophe on export so a spreadsheet never runs them. The layout is modelled on the vendor's column names and has not been checked against a file the vendor software wrote.

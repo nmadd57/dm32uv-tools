@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dm32.core.Bands
 import dm32.core.Codeplug
 import dm32.core.Contact
 import dm32.core.ContactError
@@ -239,6 +240,9 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---- channel and zone lists as CSV (vendor column names); import is checked on a copy before anything changes
     class ListsCsvPlan(val zones: Boolean, val replace: Boolean, val text: String, val report: Map<String, Any?>)
+    /** Advisory band profile id for the Channels screen ("" = off). Kept for this session only. */
+    var bandProfile by mutableStateOf("")
+    var bandPickerOpen by mutableStateOf(false)
     var listsCsvOpen by mutableStateOf(false)
     var listsCsvPlan by mutableStateOf<ListsCsvPlan?>(null)
 

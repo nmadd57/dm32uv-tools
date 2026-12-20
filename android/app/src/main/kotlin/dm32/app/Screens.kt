@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import dm32.core.Bands
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -906,6 +907,18 @@ fun ChannelsScreen(m: AppModel) {
     fun toggle(k: String) { if (k in expanded) expanded.remove(k) else expanded.add(k) }
     val zoneCount = zoneRows.count { it.mark != Mark.DELETED }
     ListsCsvDialogs(m)
+    if (m.bandPickerOpen) AlertDialog(onDismissRequest = { m.bandPickerOpen = false }, title = { Text("Band check") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("A warning only: nothing is blocked. Pick the TX ranges of your radio's model variant (from the vendor software's list); channels that transmit outside them are flagged. The radio can't report its variant, so check its documentation. Receiving is not limited. Kept until the app closes.", style = MaterialTheme.typography.bodySmall)
+                (listOf("" to "Off") + Bands.PROFILES.map { it.id to it.label }).forEach { (id, label) ->
+                    TextButton(onClick = { m.bandProfile = id; m.bandPickerOpen = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text((if (m.bandProfile == id) "✓ " else "") + label, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { m.bandPickerOpen = false }) { Text("Close") } })
     Page("Channels (${live.size}) · $zoneCount zones", actions = {
         if (selected.isNotEmpty()) {
             TextButton(onClick = { m.openShare(ShareSelection(channels = selected.sorted()), Screen.Channels) }) { Text("Share") }
@@ -918,6 +931,17 @@ fun ChannelsScreen(m: AppModel) {
     }) { pad ->
         Column(Modifier.padding(pad)) {
             ScanShareButton(m, Screen.Channels, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+            m.doc?.let { d ->
+                val out = if (m.bandProfile.isEmpty()) emptyList() else Bands.check(d, m.bandProfile)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (m.bandProfile.isEmpty()) "Band check: off" else "Band check: ${out.size} channel(s) transmit outside ${Bands.PROFILES.first { it.id == m.bandProfile }.label}",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        color = if (out.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    TextButton(onClick = { m.bandPickerOpen = true }) { Text("Change") }
+                }
+                if (out.isNotEmpty()) Text("Outside: " + out.take(6).joinToString(", ") { "${it.number} ${it.name}" } + if (out.size > 6) ", …" else "",
+                    Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+            }
             OutlinedTextField(query, { query = it }, label = { Text("Search channels") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             if (selected.isNotEmpty()) Text("${selected.size} selected — tap to toggle", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxSize()) {
