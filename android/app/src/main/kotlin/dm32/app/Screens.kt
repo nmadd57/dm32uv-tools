@@ -196,19 +196,25 @@ fun Page(title: String, onBack: (() -> Unit)? = null, actions: @Composable () ->
 }
 
 @Composable
-fun Field(label: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text) {
-    OutlinedTextField(value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth())
+fun Field(label: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, info: String? = Help.label(label)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.weight(1f))
+        if (info != null) InfoButton(label.substringBefore(" (").substringBefore(" e.g."), info)
+    }
 }
 
 @Composable
-fun Choice(label: String, value: String, options: List<String>, onPick: (String) -> Unit) {
+fun Choice(label: String, value: String, options: List<String>, info: String? = Help.label(label), onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        AppOutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text("$label: $value") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { o -> DropdownMenuItem(text = { Text(o) }, onClick = { open = false; onPick(o) }) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            AppOutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text("$label: $value") }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options.forEach { o -> DropdownMenuItem(text = { Text(o) }, onClick = { open = false; onPick(o) }) }
+            }
         }
+        if (info != null) InfoButton(label, info)
     }
 }
 
@@ -390,6 +396,7 @@ fun ContactsScreen(m: AppModel) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Replace the whole list when importing", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    InfoButton("Replace the whole list", Help.label("Replace the whole list when importing")!!)
                     Switch(checked = replace, onCheckedChange = { replace = it })
                 }
             }
@@ -454,7 +461,7 @@ private fun ContactDialog(initial: Contact?, onBadId: () -> Unit, onDismiss: () 
     var remark by remember { mutableStateOf(initial?.remark ?: "") }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Add contact" else "Edit contact") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Field("Name (max 15)", name, { name = it })
+            Field("Name (max 15)", name, { name = it }, info = Help.CONTACT_NAME)
             Field("DMR ID", id, { id = it }, KeyboardType.Number)
             Field("Callsign (max 7)", call, { call = it })
             Field("City", city, { city = it })
@@ -520,7 +527,7 @@ private fun NewPresetDialog(m: AppModel, onPickBackup: (String, String) -> Unit,
     var from by remember { mutableStateOf(options[0]) }
     AlertDialog(onDismissRequest = close, title = { Text("New preset") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Field("Name", name, { name = it })
+            Field("Name", name, { name = it }, info = Help.PRESET_NAME)
             Field("Notes (optional)", notes, { notes = it })
             Choice("Build it from", from, options) { from = it }
             Text(when (from) {
@@ -560,7 +567,7 @@ fun PresetDetailScreen(m: AppModel, id: String) {
             Panel("About this preset") {
                 Text("${kindLabel(p.kind)} · ${p.summary}")
                 Text("Created ${p.created.take(10)} · updated ${p.updated.take(10)}" + (p.firmware?.let { " · firmware $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
-                Field("Name", name, { name = it })
+                Field("Name", name, { name = it }, info = Help.PRESET_NAME)
                 Field("Notes", notes, { notes = it })
                 AppOutlinedButton(onClick = { m.renamePreset(id, name, notes) }, modifier = Modifier.fillMaxWidth(), enabled = name != p.name || notes != p.notes) { Text("Save name and notes") }
             }
@@ -746,7 +753,7 @@ fun AddChannelDialog(m: AppModel, close: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row { TextButton(onClick = { digital = false }) { Text(if (!digital) "● Analog" else "○ Analog") }
                 TextButton(onClick = { digital = true }) { Text(if (digital) "● DMR" else "○ DMR") } }
-            Field("Name (max 16)", name, { name = it })
+            Field("Name (max 16)", name, { name = it }, info = Help.CHANNEL_NAME)
             Field("RX MHz", rx, { rx = it }, KeyboardType.Decimal)
             Field("TX MHz (blank = same)", tx, { tx = it }, KeyboardType.Decimal)
             if (!digital) {
@@ -811,7 +818,7 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
     }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Mode: ${c["mode"]}", style = MaterialTheme.typography.bodySmall)
-            Field("Name (max 16)", name, { name = it })
+            Field("Name (max 16)", name, { name = it }, info = Help.CHANNEL_NAME)
             Field("RX MHz", rx, { rx = it }, KeyboardType.Decimal)
             Field("TX MHz", tx, { tx = it }, KeyboardType.Decimal)
             Field("RX tone", rxTone, { rxTone = it })
@@ -873,7 +880,7 @@ fun TalkGroupsScreen(m: AppModel) {
         var type by remember { mutableStateOf("group") }
         AlertDialog(onDismissRequest = { adding = false }, title = { Text("Add talk group") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Field("Name (max 16)", name, { name = it })
+                Field("Name (max 16)", name, { name = it }, info = Help.TALK_GROUP_NAME)
                 Field("DMR ID", id, { id = it }, KeyboardType.Number)
                 Choice("Call type", type, listOf("group", "private", "all")) { type = it }
             }
@@ -921,7 +928,7 @@ fun ZonesScreen(m: AppModel) {
     }
     if (adding) {
         var name by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { adding = false }, title = { Text("New zone") }, text = { Field("Name (max 11)", name, { name = it }) },
+        AlertDialog(onDismissRequest = { adding = false }, title = { Text("New zone") }, text = { Field("Name (max 11)", name, { name = it }, info = Help.ZONE_NAME) },
             confirmButton = { TextButton(onClick = { if (name.isNotBlank() && m.edit { Ops.addZone(it, name) }) adding = false }) { Text("Create") } },
             dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } })
     }
@@ -956,29 +963,38 @@ fun SettingsScreen(m: AppModel) {
     val settings = m.doc!!["settings"].obj()
     Page("Radio settings") { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text("Tap ⓘ beside a setting to see what it does.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(settings.keys.toList(), key = { it }) { key ->
                 val v = settings[key]
                 val label = key.replace('_', ' ')
+                val help = Help.setting(key) ?: "This setting is stored in the radio, but this app doesn't have a description for it yet."
                 when (Codeplug.settingKind(key)) {
                     "bool" -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(label, Modifier.weight(1f))
+                        InfoButton(label, help)
                         Switch(checked = v as Boolean, onCheckedChange = { b -> m.edit { it["settings"].obj()[key] = b } })
                     }
-                    "enum" -> Choice(label, v.toString(), Codeplug.settingChoices(key).orEmpty()) { pick -> m.edit { it["settings"].obj()[key] = pick } }
+                    "enum" -> Choice(label, v.toString(), Codeplug.settingChoices(key).orEmpty(), info = help) { pick -> m.edit { it["settings"].obj()[key] = pick } }
                     "int" -> {
                         var text by remember(v) { mutableStateOf(v.toString()) }
                         val r = Codeplug.settingRange(key)
-                        OutlinedTextField(text, { text = it }, label = { Text(label + (r?.let { " (${it.first}..${it.last})" } ?: "")) }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-                            trailingIcon = { TextButton(onClick = {
-                                val n = text.toIntOrNull()
-                                if (n == null) m.notice = "$label must be a whole number" else m.edit { it["settings"].obj()[key] = n }
-                            }) { Text("Set") } })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(text, { text = it }, label = { Text(label + (r?.let { " (${it.first}..${it.last})" } ?: "")) }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
+                                trailingIcon = { TextButton(onClick = {
+                                    val n = text.toIntOrNull()
+                                    if (n == null) m.notice = "$label must be a whole number" else m.edit { it["settings"].obj()[key] = n }
+                                }) { Text("Set") } })
+                            InfoButton(label, help)
+                        }
                     }
                     else -> {
                         var text by remember(v) { mutableStateOf(v?.toString() ?: "") }
-                        OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            trailingIcon = { TextButton(onClick = { m.edit { it["settings"].obj()[key] = text } }) { Text("Set") } })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.weight(1f),
+                                trailingIcon = { TextButton(onClick = { m.edit { it["settings"].obj()[key] = text } }) { Text("Set") } })
+                            InfoButton(label, help)
+                        }
                     }
                 }
             }
