@@ -19,7 +19,7 @@ from .codeplug import Codeplug, PlanError, SPEC_NOTES
 from .codec import CodecError
 from .image import Image, ImageError, SENTINEL
 from .link import Radio, LinkError
-from . import ops, share, transfer
+from . import contacts, ops, share, transfer
 from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
@@ -395,6 +395,98 @@ def cmd_restore(a):
         r.close()
 
 
+# ---------------------------------------------------------------- DMR contact database
+def _load_contacts(path):
+    """A raw contacts file, or the contacts inside a .dm32bak."""
+    raw = open(path, "rb").read()
+    if raw[:4] == b"PK\x03\x04":
+        _, _, c = transfer.open_bundle(raw)
+        if c is None:
+            sys.exit(f"{path} has no contacts (back up with --contacts)")
+        return c
+    return raw
+
+
+def _save_contacts(a, new):
+    if not a.out:
+        err("dry run (no -o): nothing saved"); return
+    open(a.out, "wb").write(new)
+    err(f"wrote {a.out}")
+
+
+def _ref(x):
+    return int(x) if x.isdigit() else x
+
+
+def cmd_contacts_read(a):
+    r = open_radio(a.port)
+    try:
+        r.connect(); r.program()
+        start, data = transfer.read_contacts(r, err)
+    finally:
+        r.close()
+    open(a.out, "wb").write(data)
+    err(f"wrote {a.out}: {contacts.count_of(data)} contact(s) from 0x{start:06X}")
+
+
+def cmd_contacts_ls(a):
+    cs = contacts.decode(_load_contacts(a.file))
+    if a.csv:
+        sys.stdout.write(contacts.export_csv(cs)); return
+    q = (a.search or "").lower()
+    for i, c in enumerate(cs, 1):
+        if q in (c["name"] + c["callsign"] + str(c["dmr_id"]) + c["city"]).lower():
+            print(f"{i:>6}  {c['dmr_id']:>8}  {c['name']:<15}  {c['callsign']:<7}  {c['city']}")
+    print(f"{len(cs)} contact(s)", file=sys.stderr)
+
+
+def cmd_contacts_add(a):
+    old = _load_contacts(a.file)
+    new = contacts.apply(old, contacts.add(contacts.decode(old), a.name, a.id, callsign=a.callsign or "", city=a.city or "",
+                                           state=a.state or "", country=a.country or "", remark=a.remark or ""))
+    err(f"{contacts.count_of(old)} -> {contacts.count_of(new)} contacts; blocks changed: {contacts.changed_blocks(old, new)}")
+    _save_contacts(a, new)
+
+
+def cmd_contacts_rm(a):
+    old = _load_contacts(a.file)
+    new = contacts.apply(old, contacts.remove(contacts.decode(old), [_ref(x) for x in a.refs]))
+    err(f"{contacts.count_of(old)} -> {contacts.count_of(new)} contacts; blocks changed: {contacts.changed_blocks(old, new)}")
+    _save_contacts(a, new)
+
+
+def cmd_contacts_import(a):
+    old = _load_contacts(a.file)
+    merged, rep = contacts.import_csv(contacts.decode(old), open(a.csv, encoding="utf-8-sig").read(), replace=a.replace)
+    err(f"added {rep['added']}, updated {rep['updated']}, unchanged {rep['unchanged']}, rejected {len(rep['rejected'])}")
+    for ln, why in rep["rejected"][:20]:
+        err(f"  line {ln}: {why}")
+    if rep["rejected"] and not a.skip_invalid:
+        sys.exit("some rows were rejected; fix them or pass --skip-invalid")
+    new = contacts.apply(old, merged)
+    err(f"{contacts.count_of(old)} -> {contacts.count_of(new)} contacts; blocks changed: {len(contacts.changed_blocks(old, new))}")
+    _save_contacts(a, new)
+
+
+def cmd_contacts_write(a):
+    new, base = _load_contacts(a.file), _load_contacts(a.base)
+    ch = contacts.changed_blocks(base, new)
+    if not ch:
+        sys.exit("nothing to write: identical to base")
+    contacts.decode(new)                                    # validates the structure
+    err(f"{contacts.count_of(base)} -> {contacts.count_of(new)} contacts; {len(ch)} block(s) to write: {ch}")
+    if not a.yes:
+        err("dry run: pass --yes to write"); return
+    r = open_radio(a.port)
+    try:
+        r.connect(); r.program()
+        start, _ = transfer.contacts_range(r)
+        contacts.write_changes(r, start, base, new, err)
+    finally:
+        r.close()
+    err("done")
+
+
 def cmd_bundle_info(a):
     try:
         man, img, contacts = transfer.open_bundle(open(a.bundle, "rb").read())
@@ -473,10 +565,28 @@ def main(argv=None):
     s.add_argument("--force", action="store_true"); s.set_defaults(f=cmd_restore)
     s = sub.add_parser("bundle-info", help="show a backup bundle's manifest"); s.add_argument("bundle")
     s.set_defaults(f=cmd_bundle_info)
+    cp = sub.add_parser("contacts", help="DMR contact database").add_subparsers(dest="ccmd", required=True)
+    s = cp.add_parser("read", help="read the contact database from the radio"); s.add_argument("-o", "--out", required=True)
+    s.set_defaults(f=cmd_contacts_read)
+    s = cp.add_parser("ls", help="list contacts"); s.add_argument("file"); s.add_argument("--search"); s.add_argument("--csv", action="store_true")
+    s.set_defaults(f=cmd_contacts_ls)
+    s = cp.add_parser("add"); s.add_argument("file"); s.add_argument("-o", "--out")
+    s.add_argument("--name", required=True); s.add_argument("--id", type=int, required=True)
+    for k in ("callsign", "city", "state", "country", "remark"): s.add_argument("--" + k)
+    s.set_defaults(f=cmd_contacts_add)
+    s = cp.add_parser("rm", help="remove by DMR ID or exact name"); s.add_argument("file"); s.add_argument("refs", nargs="+")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_contacts_rm)
+    s = cp.add_parser("import", help="merge a CSV (Radio ID, Callsign, Name, City, State, Country, Remarks)")
+    s.add_argument("file"); s.add_argument("--csv", required=True); s.add_argument("-o", "--out")
+    s.add_argument("--replace", action="store_true", help="replace the whole list instead of merging")
+    s.add_argument("--skip-invalid", action="store_true"); s.set_defaults(f=cmd_contacts_import)
+    s = cp.add_parser("write", help="write changed contact blocks to the radio (dry run unless --yes)")
+    s.add_argument("file"); s.add_argument("--base", required=True); s.add_argument("--yes", action="store_true")
+    s.set_defaults(f=cmd_contacts_write)
     a = ap.parse_args(argv)
     try:
         a.f(a)
-    except (LinkError, ImageError) as e:
+    except (LinkError, ImageError, contacts.ContactError) as e:
         sys.exit(f"error: {e}")
 
 

@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from dm32.image import Image
 from dm32.codeplug import Codeplug, PlanError
 from dm32.codec import CodecError
-from dm32 import codec, share, scenarios, transfer
+from dm32 import codec, share, scenarios, transfer, contacts as C, synthetic
 
 out = sys.argv[1] if len(sys.argv) > 1 else "vectors"
 img_path = f"{out}/synthetic.img"
@@ -49,4 +49,48 @@ for sc in spec["errors"]:
     else:
         sys.exit(f"error scenario {sc['name']!r} was NOT rejected")
 json.dump(exp, open(f"{out}/expected.json", "w"), indent=1)
+# ---- contacts: inputs, edit cases with expected results, must-reject cases
+import base64
+b64 = lambda b: base64.b64encode(b).decode()
+CSV = ("Radio ID,Callsign,Name,City,State,Country,Remarks\n900002,TT,Tango,Austin,TX,USA,renamed\n"
+       "424242,W1AW,Hiram,Newington,CT,USA,\n7,K1ABC,Ann,,,,hello\nbad,K1XYZ,Nope,,,,\n")
+inputs = {"blank": synthetic.contacts_blank(), "real_style": synthetic.contacts_realistic(), "hundred": synthetic.contacts_hundred()}
+cases = [
+    ("noop", "real_style", []),
+    ("noop_blank", "blank", []),
+    ("add_one", "real_style", [{"op": "add", "name": "NEW", "dmr_id": 5551234, "callsign": "W1AW", "city": "Newington"}]),
+    ("add_to_blank", "blank", [{"op": "add", "name": "ONLY", "dmr_id": 42}]),
+    ("remove_by_id_and_name", "hundred", [{"op": "rm", "refs": [100010, "C50"]}]),
+    ("remove_all_but_one", "real_style", [{"op": "rm", "refs": ["AD", 900003]}]),
+    ("grow_across_block", "hundred", [{"op": "add", "name": f"G{i}", "dmr_id": 200000 + i} for i in range(40)]),
+    ("csv_merge", "real_style", [{"op": "csv", "text": CSV}]),
+    ("csv_replace", "hundred", [{"op": "csv", "text": CSV.replace("bad,K1XYZ,Nope,,,,\n", ""), "replace": True}]),
+]
+errors = [
+    ("empty_name", "real_style", [{"op": "add", "name": "", "dmr_id": 5}]),
+    ("name_too_long", "real_style", [{"op": "add", "name": "x" * 16, "dmr_id": 5}]),
+    ("id_zero", "real_style", [{"op": "add", "name": "z", "dmr_id": 0}]),
+    ("id_too_big", "real_style", [{"op": "add", "name": "z", "dmr_id": 1 << 24}]),
+    ("duplicate_id", "real_style", [{"op": "add", "name": "dup", "dmr_id": 900001}]),
+    ("non_ascii", "real_style", [{"op": "add", "name": "caf\u00e9", "dmr_id": 5}]),
+    ("unknown_removal", "real_style", [{"op": "rm", "refs": [123]}]),
+    ("csv_no_header", "real_style", [{"op": "csv", "text": "foo,bar\n1,2\n"}]),
+]
+cv = {"inputs": {k: b64(v) for k, v in inputs.items()},
+      "decoded": {k: C.decode(v) for k, v in inputs.items()},
+      "cases": [], "errors": []}
+for name, inp, steps in cases:
+    old = inputs[inp]
+    new = C.apply(old, C.run_steps(C.decode(old), steps))
+    cv["cases"].append({"name": name, "input": inp, "steps": steps, "length": len(new), "count": C.count_of(new),
+                        "changed_blocks": C.changed_blocks(old, new), "sha256": hashlib.sha256(new).hexdigest()})
+for name, inp, steps in errors:
+    old = inputs[inp]
+    try:
+        C.apply(old, C.run_steps(C.decode(old), steps))
+    except C.ContactError:
+        cv["errors"].append({"name": name, "input": inp, "steps": steps})
+    else:
+        sys.exit(f"contact error case {name!r} was NOT rejected")
+json.dump(cv, open(f"{out}/contacts.json", "w"), indent=1)
 print("vectors:", sorted(os.listdir(out)), len(exp["scenarios"]), "scenarios,", len(exp["errors"]), "error cases")

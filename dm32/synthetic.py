@@ -92,3 +92,33 @@ def build():
     Codeplug(img).apply(_document())
     assert not img.new_pages
     return bytes(img.raw), dict(img.meta)
+
+
+# ---------------------------------------------------------------- fictional contact databases (tests + vectors)
+def contacts_blank():
+    return b"\xff" * 4096
+
+
+def contacts_realistic():
+    """Shaped like a block written by the vendor CPS over the factory entry: leftover bytes after the NUL,
+    unused fields 0xFF, a zero flag byte, a zero header tail and free slots with a zero ID."""
+    from . import contacts as C
+    d = bytearray(b"\x00" * C.PAGE)
+    d[:4] = (3).to_bytes(4, "little")
+    for i, (name, did) in enumerate([("AD", 900001), ("TT", 900002), ("MM", 900003)]):
+        e = bytearray(b"\xff" * C.REC)
+        e[0:16] = b"\x00" * 16
+        e[0:len(name)] = name.encode()
+        e[16:19] = did.to_bytes(3, "little"); e[19] = 0
+        d[C.entry_offset(i):C.entry_offset(i) + C.REC] = e
+    d[C.entry_offset(0) + 4:C.entry_offset(0) + 10] = b"acts 1"
+    return bytes(d)
+
+
+def contacts_many(n):
+    return [{"name": f"C{i}", "dmr_id": 100000 + i, "callsign": f"K{i % 1000}ABC"[:7]} for i in range(n)]
+
+
+def contacts_hundred():
+    from . import contacts as C
+    return C.apply(contacts_blank(), contacts_many(100))

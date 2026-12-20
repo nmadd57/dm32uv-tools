@@ -28,6 +28,7 @@
 !/vectors/codecs.json
 !/vectors/share.json
 !/vectors/expected.json
+!/vectors/contacts.json
 
 # build output and local files anywhere
 build/

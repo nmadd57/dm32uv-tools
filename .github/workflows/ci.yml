@@ -36,6 +36,7 @@ jobs:
           python tools/make_vectors.py "$v"
           cmp vectors/codecs.json "$v/codecs.json"
           cmp vectors/expected.json "$v/expected.json"
+          cmp vectors/contacts.json "$v/contacts.json"
           # zlib output may differ between builds, so only the decoded payload of share.json is compared
           python - "$v" <<'PY'
           import json, sys
