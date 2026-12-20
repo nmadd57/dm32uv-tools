@@ -1,0 +1,166 @@
+package dm32.core
+
+/** One field that differs. For list fields (zone members, scan list members, RX group IDs) `from` holds what only the
+ *  left side has and `to` what only the right side has, and the field name ends in " (members)". */
+class FieldChange(val field: String, val from: String, val to: String)
+
+/** One thing that was added (only on the right), removed (only on the left) or changed. */
+class ItemChange(val kind: String, val label: String, val fields: List<FieldChange> = emptyList())
+
+class SectionDiff(val key: String, val title: String, val items: List<ItemChange>) {
+    val added get() = items.count { it.kind == "added" }
+    val removed get() = items.count { it.kind == "removed" }
+    val changed get() = items.count { it.kind == "changed" }
+}
+
+class DiffResult(val sections: List<SectionDiff>) {
+    val isEmpty get() = sections.all { it.items.isEmpty() }
+    val total get() = sections.sumOf { it.items.size }
+    fun summary() = if (isEmpty) "No differences." else sections.filter { it.items.isNotEmpty() }.joinToString(" · ") { s ->
+        s.title.lowercase() + ": " + listOf(s.added to "added", s.removed to "removed", s.changed to "changed").filter { it.first > 0 }.joinToString(", ") { "${it.first} ${it.second}" }
+    }
+}
+
+/**
+ * Compares two codeplug documents (and contact lists) item by item. "Left" is the reference (for example what is on
+ * the radio), "right" is what you have in the app: an item only on the right is "added", only on the left "removed".
+ * Items are matched by what they are, not by position, so deleting one channel does not make every later channel
+ * look changed: channels and zones by name, talk groups by ID and type, contacts by DMR ID.
+ */
+object Diff {
+    private fun show(v: Any?): String = when (v) {
+        null -> "—"
+        is Double -> if (v == Math.floor(v) && Math.abs(v) < 1e9) v.toLong().toString() else "%.6f".format(v).trimEnd('0').trimEnd('.')
+        is Boolean -> if (v) "on" else "off"
+        is Map<*, *>, is List<*> -> Json.write(v, sortKeys = true)
+        else -> v.toString()
+    }
+
+    private fun same(a: Any?, b: Any?): Boolean = when {
+        a is Number && b is Number -> a.toDouble() == b.toDouble()
+        a is Map<*, *> && b is Map<*, *> -> a.keys == b.keys && a.keys.all { same(a[it], b[it]) }
+        a is List<*> && b is List<*> -> a.size == b.size && a.indices.all { same(a[it], b[it]) }
+        else -> a == b
+    }
+
+    private fun items(doc: Doc, key: String): List<Map<String, Any?>> = (doc[key] as? List<*>)?.map { it.obj() } ?: emptyList()
+
+    /** A readable name for a reference stored as an index (or name) into another section. */
+    private fun refLabel(doc: Doc, section: String, v: Any?): String {
+        if (v == null || (isInt(v) && asInt(v) == 0)) return "—"
+        if (v is String) return v
+        val it = items(doc, section).firstOrNull { asInt(it["index"]) == asInt(v) } ?: return "#$v"
+        return if (section == "talk_groups") "${it["name"]} (${it["id"]})" else it["name"].toString()
+    }
+
+    private fun channelName(doc: Doc, n: Any?): String = items(doc, "channels").getOrNull((asInt(n) ?: 0) - 1)?.get("name")?.toString() ?: "#$n"
+
+    /** Multiset difference of two lists of labels. */
+    private fun listDiff(left: List<String>, right: List<String>): Pair<List<String>, List<String>> {
+        val l = left.toMutableList(); val r = right.toMutableList()
+        for (x in right) l.remove(x)
+        for (x in left) r.remove(x)
+        return l to r
+    }
+
+    /** Field-level comparison of two records; `norm` maps a field's raw value to what is compared and shown. */
+    private fun fields(l: Map<String, Any?>, r: Map<String, Any?>, ln: (String, Any?) -> Any?, rn: (String, Any?) -> Any?,
+                       skip: Set<String> = emptySet()): List<FieldChange> {
+        val out = ArrayList<FieldChange>()
+        for (k in (l.keys + r.keys).distinct()) {
+            if (k in skip) continue
+            val a = ln(k, l[k]); val b = rn(k, r[k])
+            if (a is ListDiff || b is ListDiff) continue
+            if (!same(a, b)) out.add(FieldChange(k, show(a), show(b)))
+        }
+        return out
+    }
+
+    private class ListDiff
+
+    private fun keyed(list: List<Map<String, Any?>>, key: (Map<String, Any?>) -> String): LinkedHashMap<String, Map<String, Any?>> {
+        val seen = HashMap<String, Int>()
+        val m = LinkedHashMap<String, Map<String, Any?>>()
+        for (it in list) {
+            val k = key(it); val n = (seen[k] ?: 0) + 1; seen[k] = n
+            m[if (n == 1) k else "$k #$n"] = it
+        }
+        return m
+    }
+
+    private fun compare(title: String, key: String, l: LinkedHashMap<String, Map<String, Any?>>, r: LinkedHashMap<String, Map<String, Any?>>,
+                        label: (String, Map<String, Any?>) -> String, change: (Map<String, Any?>, Map<String, Any?>) -> List<FieldChange>): SectionDiff {
+        val out = ArrayList<ItemChange>()
+        for ((k, a) in l) {
+            val b = r[k]
+            if (b == null) out.add(ItemChange("removed", label(k, a)))
+            else change(a, b).let { if (it.isNotEmpty()) out.add(ItemChange("changed", label(k, b), it)) }
+        }
+        for ((k, b) in r) if (k !in l) out.add(ItemChange("added", label(k, b)))
+        return SectionDiff(key, title, out)
+    }
+
+    fun docs(left: Doc, right: Doc): DiffResult {
+        val sections = ArrayList<SectionDiff>()
+
+        // channels, matched by name; references are compared by the name they point to
+        fun chResolve(doc: Doc) = { k: String, v: Any? -> when (k) {
+            "tx_contact" -> refLabel(doc, "talk_groups", v); "rx_group" -> refLabel(doc, "rx_groups", v); "scan_list" -> refLabel(doc, "scan_lists", v)
+            else -> v } }
+        sections.add(compare("Channels", "channels", keyed(items(left, "channels")) { it["name"].toString() }, keyed(items(right, "channels")) { it["name"].toString() },
+            { _, c -> "${c["number"]}  ${c["name"]}" }) { a, b -> fields(a, b, chResolve(left), chResolve(right)) })
+
+        // talk groups, matched by ID and type
+        sections.add(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups")) { "${it["id"]}/${it["type"]}" }, keyed(items(right, "talk_groups")) { "${it["id"]}/${it["type"]}" },
+            { _, t -> "${t["name"]}  (${t["id"]})" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })
+
+        // zones and scan lists, matched by name; members compared by channel name
+        fun members(title: String, key: String): SectionDiff {
+            val l = keyed(items(left, key)) { it["name"].toString() }
+            val r = keyed(items(right, key)) { it["name"].toString() }
+            return compare(title, key, l, r, { _, z -> z["name"].toString() }) { a, b ->
+                val out = ArrayList(fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("channels", "number", "index")))
+                val (gone, new) = listDiff((a["channels"] as? List<*> ?: emptyList<Any?>()).map { channelName(left, it) },
+                    (b["channels"] as? List<*> ?: emptyList<Any?>()).map { channelName(right, it) })
+                if (gone.isNotEmpty() || new.isNotEmpty()) out.add(FieldChange("channels (members)", gone.joinToString(", "), new.joinToString(", ")))
+                out
+            }
+        }
+        sections.add(members("Zones", "zones"))
+        sections.add(members("Scan lists", "scan_lists"))
+
+        // RX groups by name; member IDs compared as a list
+        sections.add(compare("RX groups", "rx_groups", keyed(items(left, "rx_groups")) { it["name"].toString() }, keyed(items(right, "rx_groups")) { it["name"].toString() },
+            { _, g -> g["name"].toString() }) { a, b ->
+            val out = ArrayList(fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("ids", "index")))
+            val (gone, new) = listDiff((a["ids"] as? List<*> ?: emptyList<Any?>()).map { it.toString() }, (b["ids"] as? List<*> ?: emptyList<Any?>()).map { it.toString() })
+            if (gone.isNotEmpty() || new.isNotEmpty()) out.add(FieldChange("ids (members)", gone.joinToString(", "), new.joinToString(", ")))
+            out
+        })
+
+        // this radio's own IDs
+        sections.add(compare("Radio IDs", "radio_ids", keyed(items(left, "radio_ids")) { it["id"].toString() }, keyed(items(right, "radio_ids")) { it["id"].toString() },
+            { _, x -> "${x["name"] ?: ""}  (${x["id"]})".trim() }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })
+
+        // radio settings: one item with a line per differing setting
+        val ls = left["settings"] as? Map<*, *> ?: emptyMap<String, Any?>()
+        val rs = right["settings"] as? Map<*, *> ?: emptyMap<String, Any?>()
+        val sf = fields(ls.obj(), rs.obj(), { _, v -> v }, { _, v -> v })
+        sections.add(SectionDiff("settings", "Settings", if (sf.isEmpty()) emptyList() else listOf(ItemChange("changed", "Radio settings", sf))))
+        return DiffResult(sections)
+    }
+
+    /** Contacts by DMR ID. */
+    fun contacts(left: List<Contact>, right: List<Contact>): SectionDiff {
+        fun m(l: List<Contact>) = LinkedHashMap<String, Map<String, Any?>>().also { o -> l.forEach { c ->
+            o[c.dmrId.toString()] = linkedMapOf("name" to c.name, "callsign" to c.callsign, "city" to c.city, "state" to c.state, "country" to c.country, "remark" to c.remark) } }
+        val ids = (left + right).associate { it.dmrId.toString() to it }
+        return compare("Contacts", "contacts", m(left), m(right), { k, _ -> "${ids[k]?.name}  (ID $k)" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) }
+    }
+
+    /** Everything: the codeplug sections plus, when both sides have them, the contact list. */
+    fun all(left: Doc, right: Doc, leftContacts: List<Contact>?, rightContacts: List<Contact>?): DiffResult {
+        val d = docs(left, right)
+        return if (leftContacts != null && rightContacts != null) DiffResult(d.sections + contacts(leftContacts, rightContacts)) else d
+    }
+}

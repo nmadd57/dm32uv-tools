@@ -65,3 +65,18 @@ verifiable without a phone or a radio.
 ## Not built yet (in the reference too)
 Contact database (92-byte entries, 4.4 MB region) editing and CSV import, remaining settings (APRS,
 menus, one-key/Fun+), DTMF, emergency systems, encryption keys, boot image.
+
+## Presets, offline editing and comparing
+
+- **Presets** are stored on the phone (`filesDir/presets/<id>.dm32bak` plus a small `<id>.json` with name, notes, origin
+  and summary). A preset file is an ordinary backup bundle, so it can be exported, restored or opened like any backup.
+- **Build** a preset from scratch (an empty plan on top of the bundled fictional template), from the data loaded now, from
+  a backup file, or from a live radio. **Update** it from the same kinds of source later.
+- **Edit offline**: opening a preset loads it as an offline source (`Source.PRESET`). All editors work; *Save preset* writes
+  the edits back. Nothing here needs a radio, and nothing is ever written to a radio from an offline source.
+- **Apply** a preset to loaded data: channel plan (channels, zones, scan lists, talk groups, RX groups), settings and/or
+  the contact list. The target's own radio IDs and calibration are never touched.
+- **Offline backups** can be edited and saved with *Save as backup file*.
+- **Compare** shows differences item by item between the app's data and the live radio, the data as loaded, a backup or
+  a preset. Items are matched by what they are (channels and zones by name, talk groups by ID and type, contacts by DMR
+  ID), so deleting one channel does not make every later channel look changed.

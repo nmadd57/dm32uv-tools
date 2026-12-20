@@ -12,6 +12,12 @@ import dm32.core.Codeplug
 import dm32.core.Contact
 import dm32.core.ContactError
 import dm32.core.Contacts
+import dm32.core.Diff
+import dm32.core.DiffResult
+import dm32.core.Preset
+import dm32.core.PresetError
+import dm32.core.PresetOps
+import dm32.core.PresetStore
 import dm32.core.CsvReport
 import dm32.core.CodecError
 import dm32.core.Doc
@@ -56,9 +62,12 @@ sealed interface Screen {
     object Backup : Screen
     object Write : Screen
     object Contacts : Screen
+    object Presets : Screen
+    data class PresetDetail(val id: String) : Screen
+    object Compare : Screen
 }
 
-enum class Source { NONE, RADIO, DEMO, FILE }
+enum class Source { NONE, RADIO, DEMO, FILE, PRESET }
 
 fun deepCopy(v: Any?): Any? = when (v) {
     is Map<*, *> -> LinkedHashMap<String, Any?>().also { m -> v.forEach { (k, x) -> m[k as String] = deepCopy(x) } }
@@ -111,6 +120,8 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             is Screen.ChannelEdit -> Screen.Channels
             is Screen.ShareShow -> shareReturn
             Screen.ShareScan -> scanReturn
+            is Screen.PresetDetail -> Screen.Presets
+            Screen.Compare -> compareReturn
             is Screen.ZoneEdit -> Screen.Zones
             Screen.Contacts -> Screen.TalkGroups
             else -> Screen.Home
@@ -166,6 +177,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         refreshContacts()
         changedBlocks = emptyList()
         source = src
+        if (src != Source.PRESET) editingPresetId = null
         scanned.clear(); scanPayload = null; scanStatus = ""
     }
 
@@ -173,7 +185,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         endLive()
         screen = Screen.Home                           // leave the data screens before their data disappears
         base = null; doc = null; changedBlocks = emptyList(); source = Source.NONE
-        contacts = null; contactsBase = null; csvPreview = null; refreshContacts()
+        contacts = null; contactsBase = null; csvPreview = null; editingPresetId = null; refreshContacts()
     }
 
     // ------------------------------------------------------------------ DMR contacts
@@ -349,6 +361,185 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             try { Writer.writeEdits(r, changes, b, log = ::log, progress = ::onProgress) } finally { r.close() }
             unload()
             notice = "Wrote and verified ${changes.size} block(s). Power-cycle the radio to apply them, then read it again before editing further."
+        }
+    }
+
+    // ------------------------------------------------------------------ presets, offline saving, comparing
+    val presetStore = PresetStore(File(app.filesDir, "presets"))
+    var presets by mutableStateOf<List<Preset>>(emptyList())
+    var editingPresetId by mutableStateOf<String?>(null)
+    var comparison by mutableStateOf<Comparison?>(null)
+    private var compareReturn: Screen = Screen.Home
+    class Comparison(val left: String, val result: DiffResult)
+
+    init { refreshPresets() }
+
+    fun refreshPresets() { presets = runCatching { presetStore.list() }.getOrDefault(emptyList()) }
+
+    private fun attempt(block: () -> Unit): Boolean = try { block(); true } catch (e: Exception) { notice = describe(e); false }
+
+    fun hasPendingEdits() = changedBlocks.isNotEmpty() || contactBlocksChanged > 0
+
+    private fun kindOfSource() = when (source) { Source.RADIO -> "radio"; Source.FILE -> "backup"; Source.PRESET -> "edited"; Source.DEMO -> "demo"; else -> "loaded" }
+
+    /** The loaded data with the edits applied, as a storable image. No radio is involved. */
+    private fun workingImage(): Image {
+        val b = base ?: throw PresetError("no data is loaded")
+        val d = doc ?: throw PresetError("no data is loaded")
+        val img = Image(b.raw, b.meta)
+        Codeplug(img).apply(d)
+        val probs = Codeplug(img).check()
+        if (probs.isNotEmpty()) throw PresetError("fix these first: " + probs.take(3).joinToString("; "))
+        if (img.newPages.isNotEmpty()) throw PresetError("these edits need blocks this image does not have yet, so they can only be written to a radio")
+        return img
+    }
+
+    private fun markSaved(img: Image) {
+        val fresh = Image(img.raw, HashMap(img.meta))
+        base = fresh; doc = Codeplug(fresh).export(); changedBlocks = emptyList()
+        contactsBase = contacts; refreshContacts()
+    }
+
+    private fun templateImage(): Image {
+        val raw = app.assets.open("synthetic.img").use { it.readBytes() }
+        val meta = Json.parse(app.assets.open("manifest.json").use { String(it.readBytes()) }).obj()
+        return Image(raw, HashMap(meta.entries.associate { it.key to it.value as? String }))
+    }
+
+    private fun readCapped(uri: Uri, cap: Int = 64 * 1024 * 1024): ByteArray {
+        val input = app.contentResolver.openInputStream(uri) ?: throw LinkError("cannot read that file")
+        return input.use { s ->
+            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(65536); var total = 0
+            while (true) { val n = s.read(buf); if (n < 0) break; total += n; if (total > cap) throw PresetError("that file is too large"); out.write(buf, 0, n) }
+            out.toByteArray()
+        }
+    }
+
+    // --- offline saving
+    fun saveWorkingAs(uri: Uri) = launchBusy("Saving…") {
+        val img = workingImage()
+        writeUri(uri, Transfer.makeBundle(img, contacts, contactsStart))
+        notice = "Saved a backup file with your edits (${changedBlocks.size} config block(s), ${contactBlocksChanged} contact block(s) changed)."
+    }
+
+    // --- creating presets
+    fun createPresetScratch(name: String, notes: String) = attempt {
+        presetStore.create(name, "scratch", PresetOps.blank(templateImage()), PresetOps.blankContacts(), 0x278000, notes)
+        refreshPresets(); notice = "Created the empty preset '${name.trim()}'. Open it with Edit to build it up, no radio needed."
+    }
+
+    fun savePresetFromLoaded(name: String, notes: String) = attempt {
+        presetStore.create(name, kindOfSource(), workingImage(), contacts, contactsStart, notes)
+        refreshPresets(); notice = "Saved '${name.trim()}' from the data loaded now."
+    }
+
+    fun createPresetFromBackup(uri: Uri, name: String, notes: String) = launchBusy("Reading backup…") {
+        val b = Transfer.openBundle(readCapped(uri))
+        presetStore.create(name, "backup", b.image, b.contacts, b.contactsStart, notes)
+        refreshPresets(); notice = "Created '${name.trim()}' from the backup."
+    }
+
+    fun createPresetFromRadio(name: String, notes: String) {
+        if (liveOn) { notice = "Switch live update mode off first: reading uses its own connection."; return }
+        launchBusy("Reading radio…") {
+            val r = openRadio()
+            val b = try { Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress) } finally { r.close() }
+            presetStore.create(name, "radio", b.image, b.contacts, b.contactsStart, notes)
+            refreshPresets(); notice = "Created '${name.trim()}' from the live radio."
+        }
+    }
+
+    // --- editing a preset offline
+    fun openPreset(id: String) = attempt {
+        val b = presetStore.load(id)
+        load(b.image, b.contacts, b.contactsStart, Source.PRESET)
+        editingPresetId = id
+        screen = Screen.Home
+    }
+
+    fun saveEditedPreset() = attempt {
+        val id = editingPresetId ?: throw PresetError("no preset is open")
+        val img = workingImage()
+        val p = presetStore.updateContents(id, img, contacts, contactsStart)
+        markSaved(img); refreshPresets()
+        notice = "Saved '${p.name}'."
+    }
+
+    fun closePreset() { unload() }
+
+    // --- updating, renaming, applying
+    fun updatePresetFromLoaded(id: String) = attempt {
+        presetStore.updateContents(id, workingImage(), contacts, contactsStart, kind = kindOfSource())
+        refreshPresets(); notice = "Updated the preset from the data loaded now."
+    }
+
+    fun updatePresetFromBackup(id: String, uri: Uri) = launchBusy("Reading backup…") {
+        val b = Transfer.openBundle(readCapped(uri))
+        presetStore.updateContents(id, b.image, b.contacts, b.contactsStart, kind = "backup")
+        refreshPresets(); notice = "Updated the preset from the backup."
+    }
+
+    fun updatePresetFromRadio(id: String) {
+        if (liveOn) { notice = "Switch live update mode off first: reading uses its own connection."; return }
+        launchBusy("Reading radio…") {
+            val r = openRadio()
+            val b = try { Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress) } finally { r.close() }
+            presetStore.updateContents(id, b.image, b.contacts, b.contactsStart, kind = "radio")
+            refreshPresets(); notice = "Updated the preset from the live radio."
+        }
+    }
+
+    fun renamePreset(id: String, name: String, notes: String) = attempt { presetStore.rename(id, name, notes); refreshPresets() }
+
+    fun duplicatePreset(id: String, name: String) = attempt { presetStore.duplicate(id, name); refreshPresets() }
+
+    fun deletePreset(id: String) {
+        if (editingPresetId == id) unload()
+        presetStore.delete(id); refreshPresets()
+        if (screen is Screen.PresetDetail) screen = Screen.Presets
+    }
+
+    fun exportPreset(id: String, uri: Uri) = launchBusy("Saving…") { writeUri(uri, presetStore.bytes(id)); notice = "Exported the preset as a backup file." }
+
+    /** Replace parts of the loaded data with the preset's. Nothing is written to a radio by this. */
+    fun applyPreset(id: String, plan: Boolean, settings: Boolean, withContacts: Boolean): Boolean {
+        if (doc == null) { notice = "Load some data first (read the radio, open a backup or a preset)."; return false }
+        val b = try { presetStore.load(id) } catch (e: Exception) { notice = describe(e); return false }
+        val pd = Codeplug(b.image).export()
+        val newContacts: List<Contact>? = if (!withContacts) null else {
+            if (!hasContacts) { notice = "No contact list is loaded to replace."; return false }
+            val raw = b.contacts ?: run { notice = "This preset has no contacts."; return false }
+            try { Contacts.decode(raw) } catch (e: ContactError) { notice = e.message; return false }
+        }
+        if ((plan || settings) && !edit { d -> if (plan) PresetOps.applyPlan(d, pd); if (settings) PresetOps.applySettings(d, pd) }) return false
+        if (newContacts != null && !editContacts { newContacts }) return false
+        return true
+    }
+
+    // --- comparing
+    private fun finishCompare(label: String, img: Image, ct: ByteArray?, from: Screen) {
+        val d = doc ?: return
+        val left = Codeplug(img).export()
+        val lc = ct?.let { runCatching { Contacts.decode(it) }.getOrNull() }
+        comparison = Comparison(label, Diff.all(left, d, lc, if (hasContacts && contactsError == null) contactList else null))
+        compareReturn = from
+        screen = Screen.Compare
+    }
+
+    fun compareWithLastRead(from: Screen) { val b = base ?: return; finishCompare("the data as it was loaded", b, contactsBase, from) }
+
+    fun compareWithPreset(id: String, from: Screen) { attempt { val b = presetStore.load(id); finishCompare("preset '${presetStore.get(id).name}'", b.image, b.contacts, from) } }
+
+    fun compareWithBackup(uri: Uri, from: Screen) = launchBusy("Reading backup…") {
+        val b = Transfer.openBundle(readCapped(uri)); finishCompare("the backup file", b.image, b.contacts, from)
+    }
+
+    fun compareWithLiveRadio(from: Screen) {
+        if (liveOn) { notice = "Live update mode is on, so the radio already matches this app: every edit is written as you make it."; return }
+        launchBusy("Reading the radio…") {
+            val r = openRadio()
+            val b = try { Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress) } finally { r.close() }
+            finishCompare("the live radio", b.image, b.contacts, from)
         }
     }
 

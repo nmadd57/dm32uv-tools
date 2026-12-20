@@ -74,6 +74,8 @@ import com.journeyapps.barcodescanner.ScanOptions
 import dm32.core.Codeplug
 import dm32.core.Contact
 import dm32.core.Contacts
+import dm32.core.Preset
+import dm32.core.PresetOps
 import dm32.core.Ops
 import dm32.core.arr
 import dm32.core.asInt
@@ -87,7 +89,7 @@ private val TABS = listOf("Radio" to Icons.Default.Home, "Channels" to Icons.Def
     "Zones" to Icons.Default.Place, "Settings" to Icons.Default.Settings)
 
 private fun tabOf(s: Screen) = when (s) {
-    Screen.Home, Screen.ShareScan, Screen.Backup, Screen.Write -> 0
+    Screen.Home, Screen.ShareScan, Screen.Backup, Screen.Write, Screen.Presets, is Screen.PresetDetail, Screen.Compare -> 0
     Screen.Channels, is Screen.ChannelEdit -> 1
     is Screen.ShareShow -> -1                       // the tab it was opened from (see App)
     Screen.TalkGroups, Screen.Contacts -> 2
@@ -132,6 +134,9 @@ private fun Screens(m: AppModel) {
         Screen.Backup -> BackupScreen(m)
         Screen.Write -> WriteScreen(m)
         Screen.Contacts -> ContactsScreen(m)
+        Screen.Presets -> PresetsScreen(m)
+        is Screen.PresetDetail -> PresetDetailScreen(m, s.id)
+        Screen.Compare -> CompareScreen(m)
     }
 }
 
@@ -234,11 +239,21 @@ fun HomeScreen(m: AppModel) {
                 }
             } else {
                 Panel("${img.meta["model"] ?: "Radio"}  ${img.meta["firmware"] ?: ""}") {
-                    Text("Source: " + when (m.source) { Source.RADIO -> "radio"; Source.DEMO -> "demo radio (fictional data)"; Source.FILE -> "backup file (offline)"; else -> "" })
+                    Text("Source: " + when (m.source) { Source.RADIO -> "radio"; Source.DEMO -> "demo radio (fictional data)"; Source.FILE -> "backup file (offline)"; Source.PRESET -> "preset (offline)"; else -> "" })
                     Text("${d["channels"].arr().size} channels · ${(d["zones"] as? List<*>)?.size ?: 0} zones · ${(d["talk_groups"] as? List<*>)?.size ?: 0} talk groups")
                     if (m.changedBlocks.isNotEmpty()) Text("Unsaved edits touch ${m.changedBlocks.size} block(s).", color = MaterialTheme.colorScheme.primary)
                     m.lastBackup?.let { Text("Safety backup: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
+            }
+            if (m.source == Source.PRESET) Panel("Editing a preset (offline)",
+                info = "A preset is stored on this phone. You can open it, edit it and save it at any time without a radio. Use the Channels, Talk groups, Zones, Contacts and Settings tabs as usual.") {
+                Text("'${m.presets.firstOrNull { it.id == m.editingPresetId }?.name ?: "preset"}' is open. Nothing here touches a radio.")
+                AppButton(onClick = { m.saveEditedPreset() }, modifier = Modifier.fillMaxWidth(), enabled = m.hasPendingEdits()) { Text("Save preset") }
+                AppOutlinedButton(onClick = { m.closePreset() }, modifier = Modifier.fillMaxWidth()) { Text("Close preset" + if (m.hasPendingEdits()) " (discards unsaved edits)" else "") }
+            }
+            if (m.source == Source.FILE) Panel("Editing an offline backup") {
+                Text("Your edits are kept in the app. Save them to a backup file to keep them; this data can't be written to a radio directly.")
+                SaveBackupButton(m)
             }
             if (img != null && (m.source == Source.RADIO || m.source == Source.DEMO)) Panel("Live update mode",
                 info = "Each edit is written to the radio as soon as you make it. The cable stays connected and the radio stays in programming mode until you switch this off. " +
@@ -252,6 +267,12 @@ fun HomeScreen(m: AppModel) {
             AppButton(onClick = { m.readRadio() }, modifier = Modifier.fillMaxWidth()) { Text(if (img == null) "Read radio" else "Read radio again (discards edits)") }
             AppOutlinedButton(onClick = { m.startDemo() }, modifier = Modifier.fillMaxWidth()) { Text("Try the demo radio") }
             ScanShareButton(m, Screen.Home)
+            AppOutlinedButton(onClick = { m.screen = Screen.Presets }, modifier = Modifier.fillMaxWidth()) { Text("Presets (${m.presets.size})") }
+            if (img != null) {
+                var choosing by remember { mutableStateOf(false) }
+                AppOutlinedButton(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) { Text("Compare…") }
+                if (choosing) CompareChooser(m, Screen.Home) { choosing = false }
+            }
             AppOutlinedButton(onClick = { openBackup.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Open a backup file") }
             Group("More", "Review & write, contacts, backup & restore", initiallyOpen = img != null) {
                 if (img != null) {
@@ -294,6 +315,8 @@ fun ContactsScreen(m: AppModel) {
                     info = "Contacts are stored in 4 KB blocks. Only the blocks that changed are written, and each is read back to check it. The radio must still match what was last read.") {
                     Text("${m.contactBlocksChanged} contact block(s) differ from the radio.", style = MaterialTheme.typography.bodyMedium)
                     AppButton(onClick = { confirmWrite = true }, modifier = Modifier.fillMaxWidth(), enabled = m.source == Source.RADIO || m.source == Source.DEMO) { Text("Write contacts to radio") }
+                    if (m.source != Source.RADIO && m.source != Source.DEMO) Text("This data is offline: save it from the Radio tab (Save preset, or Save as backup file).", style = MaterialTheme.typography.bodySmall)
+                    AppOutlinedButton(onClick = { m.compareWithLastRead(Screen.Contacts) }, modifier = Modifier.fillMaxWidth()) { Text("Show the changes") }
                 }
                 ScanShareButton(m, Screen.Contacts)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -376,6 +399,204 @@ private fun ContactDialog(initial: Contact?, onBadId: () -> Unit, onDismiss: () 
             onSave(Contact(name.trim(), v, call.trim(), city.trim(), state.trim(), country.trim(), remark.trim(), initial?.flag ?: 0))
         }) { Text("Save") }
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+// ============================================================================ offline saving, presets, compare
+@Composable
+fun SaveBackupButton(m: AppModel) {
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u: Uri? -> if (u != null) m.saveWorkingAs(u) }
+    AppOutlinedButton(onClick = { save.launch("dm32-edited.dm32bak") }, modifier = Modifier.fillMaxWidth()) { Text("Save as backup file…") }
+}
+
+private fun kindLabel(k: String) = when (k) {
+    "scratch" -> "from scratch"; "backup" -> "from a backup"; "radio" -> "from a live radio"; "edited" -> "edited offline"; "demo" -> "from the demo"; else -> "from loaded data"
+}
+
+@Composable
+fun PresetsScreen(m: AppModel) {
+    var creating by remember { mutableStateOf(false) }
+    Page("Presets (${m.presets.size})", onBack = { m.back() }, actions = { TextButton(onClick = { creating = true }) { Text("+ New") } }) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+            item {
+                Text("A preset is a saved configuration kept on this phone. Build one from a backup, a live radio or from scratch, and edit it whenever you like: no radio is needed.",
+                    Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalDivider()
+            }
+            items(m.presets, key = { it.id }) { p ->
+                Column(Modifier.fillMaxWidth().clickable { m.screen = Screen.PresetDetail(p.id) }.padding(16.dp)) {
+                    Text(p.name, style = MaterialTheme.typography.titleSmall)
+                    Text("${kindLabel(p.kind)} · ${p.summary}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Updated ${p.updated.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HorizontalDivider()
+            }
+            if (m.presets.isEmpty()) item { Text("No presets yet. Tap + New.", Modifier.padding(16.dp)) }
+        }
+    }
+    if (creating) NewPresetDialog(m) { creating = false }
+}
+
+@Composable
+private fun NewPresetDialog(m: AppModel, close: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    val options = listOf("Scratch (empty)", "The data loaded now", "A backup file…", "The live radio (reads it now)")
+    var from by remember { mutableStateOf(options[0]) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.createPresetFromBackup(u, name, notes) }
+    AlertDialog(onDismissRequest = close, title = { Text("New preset") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Field("Name", name, { name = it })
+            Field("Notes (optional)", notes, { notes = it })
+            Choice("Build it from", from, options) { from = it }
+            Text(when (from) {
+                options[0] -> "An empty configuration: no channels, zones or talk groups. Fill it in with the normal editors."
+                options[1] -> if (m.doc == null) "Nothing is loaded yet." else "Includes your unsaved edits. Source: ${when (m.source) { Source.RADIO -> "radio"; Source.DEMO -> "demo"; Source.FILE -> "backup file"; Source.PRESET -> "a preset"; else -> "" }}."
+                options[2] -> "Pick a .dm32bak file made by this app or the Python tool."
+                else -> "Reads the radio over the cable (about 80 seconds) without touching what is loaded in the app."
+            }, style = MaterialTheme.typography.bodySmall)
+        }
+    }, confirmButton = {
+        TextButton(onClick = {
+            when (from) {
+                options[0] -> m.createPresetScratch(name, notes)
+                options[1] -> m.savePresetFromLoaded(name, notes)
+                options[2] -> { if (name.isBlank()) { m.notice = "Give the preset a name first."; return@TextButton }; pick.launch(arrayOf("*/*")) }
+                else -> m.createPresetFromRadio(name, notes)
+            }
+            close()
+        }) { Text("Create") }
+    }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
+}
+
+@Composable
+fun PresetDetailScreen(m: AppModel, id: String) {
+    val p = m.presets.firstOrNull { it.id == id } ?: run { m.back(); return }
+    var name by remember(p.id, p.name) { mutableStateOf(p.name) }
+    var notes by remember(p.id, p.notes) { mutableStateOf(p.notes) }
+    var applying by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var duplicating by remember { mutableStateOf(false) }
+    var confirmOpen by remember { mutableStateOf(false) }
+    var updating by remember { mutableStateOf<String?>(null) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u: Uri? -> if (u != null) m.exportPreset(id, u) }
+    val fromBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.updatePresetFromBackup(id, u) }
+    Page(p.name, onBack = { m.back() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Panel("About this preset") {
+                Text("${kindLabel(p.kind)} · ${p.summary}")
+                Text("Created ${p.created.take(10)} · updated ${p.updated.take(10)}" + (p.firmware?.let { " · firmware $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                Field("Name", name, { name = it })
+                Field("Notes", notes, { notes = it })
+                AppOutlinedButton(onClick = { m.renamePreset(id, name, notes) }, modifier = Modifier.fillMaxWidth(), enabled = name != p.name || notes != p.notes) { Text("Save name and notes") }
+            }
+            AppButton(onClick = { if (m.hasPendingEdits()) confirmOpen = true else m.openPreset(id) }, modifier = Modifier.fillMaxWidth()) { Text("Edit this preset (works offline)") }
+            AppOutlinedButton(onClick = { applying = true }, modifier = Modifier.fillMaxWidth(), enabled = m.doc != null) { Text("Apply to the loaded data…") }
+            AppOutlinedButton(onClick = { m.compareWithPreset(id, Screen.PresetDetail(id)) }, modifier = Modifier.fillMaxWidth(), enabled = m.doc != null) { Text("Compare with the loaded data") }
+            if (m.doc == null) Text("Applying and comparing need data to be loaded (read a radio, open a backup, or edit another preset).", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Group("Update this preset from…", "the loaded data, a live radio or a backup file") {
+                AppOutlinedButton(onClick = { updating = "loaded" }, modifier = Modifier.fillMaxWidth(), enabled = m.doc != null) { Text("The data loaded now") }
+                AppOutlinedButton(onClick = { updating = "radio" }, modifier = Modifier.fillMaxWidth()) { Text("The live radio (reads it now)") }
+                AppOutlinedButton(onClick = { updating = "backup" }, modifier = Modifier.fillMaxWidth()) { Text("A backup file…") }
+            }
+            Group("More") {
+                AppOutlinedButton(onClick = { duplicating = true }, modifier = Modifier.fillMaxWidth()) { Text("Duplicate") }
+                AppOutlinedButton(onClick = { export.launch(p.name.replace(Regex("[^A-Za-z0-9._-]+"), "-") + ".dm32bak") }, modifier = Modifier.fillMaxWidth()) { Text("Export as a backup file…") }
+                AppOutlinedButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete this preset") }
+            }
+        }
+    }
+    if (confirmOpen) AlertDialog(onDismissRequest = { confirmOpen = false }, title = { Text("Discard unsaved edits?") },
+        text = { Text("The data loaded now has edits that have not been saved. Opening this preset replaces it.") },
+        confirmButton = { TextButton(onClick = { confirmOpen = false; m.openPreset(id) }) { Text("Open preset") } },
+        dismissButton = { TextButton(onClick = { confirmOpen = false }) { Text("Cancel") } })
+    if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete '${p.name}'?") }, text = { Text("This removes the preset from this phone. It can't be undone.") },
+        confirmButton = { TextButton(onClick = { deleting = false; m.deletePreset(id) }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
+    if (duplicating) {
+        var copyName by remember { mutableStateOf(p.name + " copy") }
+        AlertDialog(onDismissRequest = { duplicating = false }, title = { Text("Duplicate") }, text = { Field("Name of the copy", copyName, { copyName = it }) },
+            confirmButton = { TextButton(onClick = { if (m.duplicatePreset(id, copyName)) duplicating = false }) { Text("Duplicate") } },
+            dismissButton = { TextButton(onClick = { duplicating = false }) { Text("Cancel") } })
+    }
+    updating?.let { src ->
+        AlertDialog(onDismissRequest = { updating = null }, title = { Text("Update '${p.name}'?") },
+            text = { Text("The preset's contents are replaced by " + when (src) { "loaded" -> "the data loaded now (with your edits)."; "radio" -> "what is on the live radio."; else -> "the backup file you choose." } + " Its name and notes stay.") },
+            confirmButton = { TextButton(onClick = { updating = null; when (src) { "loaded" -> m.updatePresetFromLoaded(id); "radio" -> m.updatePresetFromRadio(id); else -> fromBackup.launch(arrayOf("*/*")) } }) { Text("Update") } },
+            dismissButton = { TextButton(onClick = { updating = null }) { Text("Cancel") } })
+    }
+    if (applying) {
+        var plan by remember { mutableStateOf(true) }
+        var settings by remember { mutableStateOf(false) }
+        var contactsToo by remember { mutableStateOf(false) }
+        val cur = m.doc?.let { PresetOps.describe(it) } ?: ""
+        AlertDialog(onDismissRequest = { applying = false }, title = { Text("Apply '${p.name}'") }, text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("This replaces the chosen parts of the loaded data (your radio's own IDs and calibration are never touched). Nothing is written to a radio until you use Review & write.", style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(plan, { plan = it }); Column { Text("Channel plan"); Text("replaces $cur", style = MaterialTheme.typography.bodySmall) } }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(settings, { settings = it }); Text("Radio settings") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(contactsToo, { contactsToo = it }); Column { Text("Contact list"); Text("replaces the whole list (${m.contactList.size} contacts now)", style = MaterialTheme.typography.bodySmall) } }
+            }
+        }, confirmButton = {
+            TextButton(onClick = {
+                if (!plan && !settings && !contactsToo) { m.notice = "Choose something to apply."; return@TextButton }
+                if (m.applyPreset(id, plan, settings, contactsToo)) { applying = false; m.notice = "Applied. Use Compare to see what changed, and Review & write (or Write contacts) to send it to the radio." }
+            }) { Text("Apply") }
+        }, dismissButton = { TextButton(onClick = { applying = false }) { Text("Cancel") } })
+    }
+}
+
+/** Pick what to compare the app's data with. */
+@Composable
+fun CompareChooser(m: AppModel, from: Screen, onDismiss: () -> Unit) {
+    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.compareWithBackup(u, from) }
+    var presets by remember { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Compare the app's data with…") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AppOutlinedButton(onClick = { onDismiss(); m.compareWithLiveRadio(from) }, modifier = Modifier.fillMaxWidth()) { Text("The live radio (reads it, about 80 s)") }
+            AppOutlinedButton(onClick = { onDismiss(); m.compareWithLastRead(from) }, modifier = Modifier.fillMaxWidth()) { Text("The data as loaded (shows my edits)") }
+            AppOutlinedButton(onClick = { onDismiss(); pickBackup.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("A backup file…") }
+            AppOutlinedButton(onClick = { presets = !presets }, modifier = Modifier.fillMaxWidth(), enabled = m.presets.isNotEmpty()) { Text(if (m.presets.isEmpty()) "A preset (none saved yet)" else "A preset…") }
+            if (presets) m.presets.forEach { p -> TextButton(onClick = { onDismiss(); m.compareWithPreset(p.id, from) }) { Text(p.name) } }
+        }
+    }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+@Composable
+fun CompareScreen(m: AppModel) {
+    val c = m.comparison ?: run { m.back(); return }
+    var choosing by remember { mutableStateOf(false) }
+    Page("Compare", onBack = { m.back() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Panel("This app's data vs ${c.left}", info = "Items are matched by what they are (channels and zones by name, talk groups by ID, contacts by DMR ID), so removing one channel doesn't make every later channel look changed.") {
+                Text(c.result.summary(), style = MaterialTheme.typography.bodyMedium)
+                Text("+ only in the app    − only in ${c.left}    ~ differs", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val shown = c.result.sections.filter { it.items.isNotEmpty() }
+            shown.forEach { sec ->
+                Group("${sec.title} (${sec.items.size})",
+                    listOf(sec.added to "added", sec.removed to "removed", sec.changed to "changed").filter { it.first > 0 }.joinToString(", ") { "${it.first} ${it.second}" },
+                    initiallyOpen = shown.size == 1 || sec.items.size <= 6) {
+                    sec.items.take(200).forEach { it ->
+                        val mark = when (it.kind) { "added" -> "+"; "removed" -> "−"; else -> "~" }
+                        val color = when (it.kind) { "added" -> MaterialTheme.colorScheme.primary; "removed" -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurface }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("$mark ${it.label}", style = MaterialTheme.typography.titleSmall, color = color)
+                            it.fields.forEach { f ->
+                                if (f.field.endsWith("(members)")) {
+                                    if (f.from.isNotEmpty()) Text("   ${f.field.removeSuffix(" (members)")}: − ${f.from}", style = MaterialTheme.typography.bodySmall)
+                                    if (f.to.isNotEmpty()) Text("   ${f.field.removeSuffix(" (members)")}: + ${f.to}", style = MaterialTheme.typography.bodySmall)
+                                } else Text("   ${f.field}: ${f.from} → ${f.to}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    if (sec.items.size > 200) Text("…and ${sec.items.size - 200} more", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            AppOutlinedButton(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) { Text("Compare with something else…") }
+        }
+    }
+    if (choosing) CompareChooser(m, m.screen.let { Screen.Home }) { choosing = false }
 }
 
 // ============================================================================ channels
@@ -778,7 +999,11 @@ fun WriteScreen(m: AppModel) {
                 problems.take(20).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             }
             m.lastBackup?.let { Text("A safety backup was saved when you read the radio:\n${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
-            AppButton(onClick = { confirm = true }, enabled = m.changedBlocks.isNotEmpty() && problems.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Write to radio") }
+            val live = m.source == Source.RADIO || m.source == Source.DEMO
+            if (live) AppButton(onClick = { confirm = true }, enabled = m.changedBlocks.isNotEmpty() && problems.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Write to radio") }
+            else Text("This data is offline, so it can't be written to a radio from here. Save it instead, or apply it to data read from a radio.", style = MaterialTheme.typography.bodySmall)
+            AppOutlinedButton(onClick = { m.compareWithLastRead(Screen.Write) }, modifier = Modifier.fillMaxWidth()) { Text("See every change, item by item") }
+            SaveBackupButton(m)
             if (m.changedBlocks.isNotEmpty()) TextButton(onClick = { m.discardEdits() }) { Text("Discard all edits") }
         }
     }
