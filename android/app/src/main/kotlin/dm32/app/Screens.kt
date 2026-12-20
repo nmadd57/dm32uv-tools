@@ -84,7 +84,10 @@ fun App(m: AppModel) {
         AlertDialog(onDismissRequest = {}, confirmButton = {}, title = { Text(title) }, text = {
             Column {
                 val p = m.progress
-                if (p == null) LinearProgressIndicator(Modifier.fillMaxWidth()) else LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                if (p == null) LinearProgressIndicator(Modifier.fillMaxWidth()) else {
+                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    Text("${(p * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                }
                 Spacer(Modifier.height(12.dp))
                 Text("Keep the cable connected and the app open.", style = MaterialTheme.typography.bodySmall)
             }

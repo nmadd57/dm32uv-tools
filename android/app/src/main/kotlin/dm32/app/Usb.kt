@@ -13,41 +13,67 @@ import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import dm32.core.LinkError
+import com.hoho.android.usbserial.util.SerialInputOutputManager
 import dm32.core.SerialPort
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
  * [SerialPort] over a usb-serial-for-android port (the CH340 programming cable, 115200 8N1).
- * Reads always use a large buffer and hand the surplus out on later calls: a bulk transfer into a buffer
- * smaller than what the adapter delivers silently loses the rest, which corrupts the radio's replies.
+ *
+ * Reading uses the library's recommended SerialInputOutputManager: one background thread does blocking
+ * reads and queues the bytes. Polling the port with short timeouts loses data and can crash natively
+ * (documented in the library), so [read] only waits on that queue.
  */
-class UsbPortAdapter(private val port: UsbSerialPort) : SerialPort {
-    private val buf = ByteArray(4096)
+class UsbPortAdapter(private val port: UsbSerialPort) : SerialPort, SerialInputOutputManager.Listener {
+    private val lock = ReentrantLock()
+    private val arrived = lock.newCondition()
     private var pending = ByteArray(0)
+    private var failure: Exception? = null
+    private val io = SerialInputOutputManager(port, this)
+
+    init {
+        io.setReadBufferSize(4096)
+        io.start()
+    }
+
+    override fun onNewData(data: ByteArray) {
+        lock.withLock { pending += data; arrived.signalAll() }
+    }
+
+    override fun onRunError(e: Exception) {
+        lock.withLock { failure = e; arrived.signalAll() }
+    }
 
     override fun write(data: ByteArray) = port.write(data, 5000)
 
-    override fun read(n: Int, timeoutMs: Int): ByteArray {
+    override fun read(n: Int, timeoutMs: Int): ByteArray = lock.withLock {
+        var left = TimeUnit.MILLISECONDS.toNanos(timeoutMs.toLong())
+        while (pending.isEmpty() && failure == null && left > 0) left = arrived.awaitNanos(left)
         if (pending.isEmpty()) {
-            val got = port.read(buf, maxOf(timeoutMs, 1))
-            if (got > 0) pending = buf.copyOf(got)
+            failure?.let { throw LinkError("USB read failed: ${it.message}") }
+            return@withLock ByteArray(0)
         }
         val k = minOf(n, pending.size)
         val out = pending.copyOfRange(0, k)
         pending = pending.copyOfRange(k, pending.size)
-        return out
+        out
     }
 
     override fun resetInput() {
-        pending = ByteArray(0)
-        runCatching { port.purgeHwBuffers(false, true) }
-        while (runCatching { port.read(buf, 20) }.getOrDefault(0) > 0) { /* drain */ }
+        Thread.sleep(30)                                   // let bytes already on the wire land first
+        lock.withLock { pending = ByteArray(0) }
     }
 
     // closing the port is how the radio leaves programming mode
-    override fun close() { runCatching { port.close() } }
+    override fun close() {
+        runCatching { io.stop() }
+        runCatching { port.close() }
+    }
 }
 
 class UsbLink(private val app: Application) {
@@ -55,8 +81,12 @@ class UsbLink(private val app: Application) {
 
     fun driver(): UsbSerialDriver? = UsbSerialProber.getDefaultProber().findAllDrivers(manager).firstOrNull()
 
-    fun describe(): String = driver()?.device?.let { "USB cable: ${it.productName ?: "serial adapter"} (%04x:%04x)".format(it.vendorId, it.productId) }
-        ?: "No USB serial cable detected"
+    fun describe(): String {
+        val d = driver()?.device ?: return "No USB serial cable detected"
+        // the product name needs USB permission on Android 10+; reading it without one throws
+        val name = if (manager.hasPermission(d)) runCatching { d.productName }.getOrNull() else null
+        return "USB cable: ${name ?: "serial adapter"} (%04x:%04x)".format(d.vendorId, d.productId)
+    }
 
     /** Opens the first serial adapter, asking for USB permission if needed. */
     suspend fun open(): SerialPort {

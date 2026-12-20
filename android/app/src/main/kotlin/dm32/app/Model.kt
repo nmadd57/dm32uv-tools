@@ -94,11 +94,17 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     private var trace: TracingPort? = null
 
+    fun traceTail(): String = trace?.tail(14)?.joinToString("\n").orEmpty()
+
+    init {
+        Crash.take(app)?.let { notice = "The app closed unexpectedly last time. Details:\n\n$it" }
+    }
+
     private fun describe(e: Throwable): String = when (e) {
         is LinkError -> (e.message ?: "link error") + (trace?.tail()?.takeIf { it.isNotEmpty() }
             ?.let { "\n\nLast traffic (TX = sent, RX = received):\n" + it.joinToString("\n") } ?: "")
         is PlanError, is CodecError, is ImageError, is IllegalArgumentException -> e.message ?: e::class.simpleName.orEmpty()
-        else -> "${e::class.simpleName}: ${e.message}"
+        else -> "${e::class.simpleName}: ${e.message}\n" + e.stackTraceToString().lines().drop(1).take(8).joinToString("\n")
     }
 
     private fun launchBusy(title: String, block: suspend () -> Unit) {
@@ -106,7 +112,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         busy = title
         progress = null
         viewModelScope.launch(Dispatchers.IO) {
-            try { block() } catch (e: Exception) { notice = describe(e) } finally { busy = null; progress = null }
+            try { block() } catch (e: Throwable) { notice = describe(e) } finally { busy = null; progress = null }
         }
     }
 

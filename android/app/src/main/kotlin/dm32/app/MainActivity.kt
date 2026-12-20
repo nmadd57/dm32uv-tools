@@ -13,6 +13,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Crash.install(application) { model.traceTail() }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF1F5FA8), secondary = Color(0xFF3C6E47))) {
                 App(model)
