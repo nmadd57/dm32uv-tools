@@ -121,6 +121,15 @@ class Radio(private val port: SerialPort, settle: Boolean = true, private val lo
         sleep(150)
     }
 
+    /** Write a 4096- or 2048-byte block (the only sizes known to be used by the vendor software). */
+    fun writeBlock(addr: Int, data: ByteArray) {
+        if (data.size != 2048 && data.size != PAGE) throw LinkError("block must be 2048 or 4096 bytes")
+        tx(byteArrayOf(0x57) + a24(addr) + u16le(data.size) + data, 0)
+        val r = rd(1)
+        if (r[0].toInt() != 6) throw LinkError("write at 0x${addr.toString(16).padStart(6, '0')} not ACKed (got ${Codec.hex(r)})")
+        sleep(150)
+    }
+
     /** Probe +0xFFF of every page -> {logical_id: physical_addr}. */
     fun scanIds(): Map<Int, Int> {
         val m = HashMap<Int, Int>()

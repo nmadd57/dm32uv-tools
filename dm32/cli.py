@@ -389,6 +389,81 @@ def cmd_backup(a):
     err(f"wrote {a.out} ({len(data) // 1024} KiB, config {img.sha256()[:12]}…)")
 
 
+def _load_picture(path, layout, fit):
+    """A raw 153,600-byte picture, or any image file (needs Pillow), as raw picture bytes in `layout`."""
+    from . import splash
+    data = open(path, "rb").read()
+    if len(data) == splash.IMAGE_BYTES:
+        return data
+    try:
+        from PIL import Image as PILImage
+    except ImportError:
+        raise SystemExit("converting an image needs Pillow (pip install pillow); or pass a raw "
+                         f"{splash.IMAGE_BYTES}-byte picture file")
+    im = PILImage.open(path).convert("RGB")
+    W, H = splash.W, splash.H
+    if fit == "stretch":
+        im = im.resize((W, H), PILImage.LANCZOS)
+    else:
+        k = max(W / im.width, H / im.height) if fit == "cover" else min(W / im.width, H / im.height)
+        sized = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), PILImage.LANCZOS)
+        canvas = PILImage.new("RGB", (W, H), (0, 0, 0))
+        canvas.paste(sized, ((W - sized.width) // 2, (H - sized.height) // 2))
+        im = canvas
+    return splash.pack(im.tobytes(), layout)
+
+
+def cmd_splash_read(a):
+    from . import splash
+    r = open_radio(a.port)
+    try:
+        r.connect(); r.program()
+        data = splash.read(r, progress=lambda i, n: err(f"  picture {i}/{n}"))
+    finally:
+        r.close()
+    open(a.out, "wb").write(data)
+    endian, sure = splash.detect_endian(data)
+    err(f"wrote {a.out} ({len(data)} bytes); byte order looks {endian}-endian" + ("" if sure else " (not certain: the picture is flat or blank)"))
+    if a.png:
+        open(a.png, "wb").write(splash.png(splash.unpack(data, (a.order, a.endian or endian))))
+        err(f"wrote {a.png}")
+
+
+def cmd_splash_show(a):
+    from . import splash
+    data = open(a.file, "rb").read()
+    if len(data) != splash.IMAGE_BYTES:
+        raise SystemExit(f"{a.file} is not a start-up picture ({len(data)} bytes, expected {splash.IMAGE_BYTES})")
+    endian, sure = splash.detect_endian(data)
+    open(a.png, "wb").write(splash.png(splash.unpack(data, (a.order, a.endian or endian))))
+    err(f"wrote {a.png} (byte order {a.endian or endian}-endian{'' if a.endian or sure else ', not certain'})")
+
+
+def cmd_splash_write(a):
+    from . import splash
+    import time as _t
+    r = open_radio(a.port)
+    try:
+        r.connect(); r.program()
+        old = splash.read(r, progress=lambda i, n: err(f"  reading current picture {i}/{n}"))
+        endian, sure = splash.detect_endian(old)
+        layout = (a.order, a.endian or endian)
+        new = _load_picture(a.file, layout, a.fit)
+        if new == old:
+            err("the radio already shows this picture; nothing to do"); return
+        backup = a.backup or f"splash-backup-{_t.strftime('%Y%m%d-%H%M%S')}.bin"
+        if not a.yes:
+            err(f"dry run: would save the current picture to {backup}, then replace it with {a.file} "
+                f"(layout {layout[0]}565 {layout[1]}-endian{'' if a.endian or sure else ', byte order not certain'}). Add --yes to do it.")
+            return
+        open(backup, "wb").write(old)
+        err(f"saved the current picture to {backup}")
+        splash.write(r, new, progress=lambda i, n: err(f"  writing picture {i}/{n}"))
+        err("written and verified. Power-cycle the radio to see it.")
+    finally:
+        r.close()
+
+
 def cmd_restore(a):
     try:
         man, backup, contacts = transfer.open_bundle(open(a.bundle, "rb").read())
@@ -536,6 +611,18 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("info"); s.set_defaults(f=cmd_info)
     s = sub.add_parser("read"); s.add_argument("-o", "--out", required=True); s.set_defaults(f=cmd_read)
+    sp = sub.add_parser("splash", help="the start-up picture: read, convert, replace")
+    spx = sp.add_subparsers(dest="splash_cmd", required=True)
+    def _layout(x):
+        x.add_argument("--order", choices=("bgr", "rgb"), default="bgr", help="colour order of the 16-bit value (default %(default)s)")
+        x.add_argument("--endian", choices=("le", "be"), help="byte order (default: detected from the picture on the radio)")
+    x = spx.add_parser("read", help="read the picture (read-only)"); x.add_argument("-o", "--out", required=True); x.add_argument("--png"); _layout(x); x.set_defaults(f=cmd_splash_read)
+    x = spx.add_parser("show", help="turn a saved picture file into a PNG"); x.add_argument("file"); x.add_argument("png"); _layout(x); x.set_defaults(f=cmd_splash_show)
+    x = spx.add_parser("write", help="replace the picture (saves the old one first; dry run without --yes)")
+    x.add_argument("file", help="a raw 153,600-byte picture, or an image file (needs Pillow)")
+    x.add_argument("--fit", choices=("cover", "contain", "stretch"), default="cover")
+    x.add_argument("--backup", help="where to save the current picture first"); x.add_argument("--yes", action="store_true"); _layout(x); x.set_defaults(f=cmd_splash_write)
+
     s = sub.add_parser("export"); s.add_argument("image"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_export)
     s = sub.add_parser("channels"); s.add_argument("image"); s.set_defaults(f=cmd_channels)
     s = sub.add_parser("apply"); s.add_argument("image"); s.add_argument("yaml")

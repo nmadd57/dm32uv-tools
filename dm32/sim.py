@@ -6,6 +6,7 @@ page allocation for writes to the 0xFFF001 sentinel address.
 from .image import PAGE, BASE, NPAGES, SENTINEL
 
 CONTACT_BASE = 0x278000
+BOOT_BASE, BOOT_SIZE = 0x150000, 0x26000
 
 
 class SimSerial:
@@ -19,6 +20,17 @@ class SimSerial:
         self.fail_write_at = fail_write_at
         self.programming = False
         self.contacts = bytearray(contacts if contacts is not None else self._default_contacts())
+        self.boot = bytearray(self._default_boot())
+
+    @staticmethod
+    def _default_boot():
+        """A smooth little-endian BGR565 gradient picture plus a recognisable 2 KB tail."""
+        b = bytearray()
+        for y in range(320):
+            for x in range(240):
+                r5, g6, b5 = x * 31 // 239, y * 63 // 319, (x + y) * 31 // 558
+                b += ((b5 << 11) | (g6 << 5) | r5).to_bytes(2, "little")
+        return bytes(b) + bytes((i * 7) & 0xFF for i in range(BOOT_SIZE - len(b)))
 
     @staticmethod
     def _default_contacts():
@@ -41,7 +53,7 @@ class SimSerial:
     def _vframe(self, fid):
         d = {1: self.fw, 3: b"2022-06-27", 4: b"D1.01.01.004", 5: b"R1.00.01.001",
              0xB: b"C1.00.01.001", 0xA: bytes.fromhex("00100000ff8f0c00"),
-             0xF: bytes.fromhex("00802700ffbf6d00")}.get(fid, b"")
+             0xF: bytes.fromhex("00802700ffbf6d00"), 0xE: bytes.fromhex("00001500ff5f1700")}.get(fid, b"")
         return bytes([0x56, fid, len(d)]) + d
 
     def write(self, data):
@@ -62,6 +74,9 @@ class SimSerial:
                 del self.inp[:6]
                 if a == SENTINEL:
                     data_ = bytes(PAGE)
+                elif BOOT_BASE <= a < BOOT_BASE + BOOT_SIZE:
+                    o = a - BOOT_BASE
+                    data_ = bytes(self.boot[o:o + n]).ljust(n, b"\xff")
                 elif a >= CONTACT_BASE:
                     o = a - CONTACT_BASE
                     data_ = bytes(self.contacts[o:o + n]).ljust(n, b"\xff")
@@ -69,6 +84,15 @@ class SimSerial:
                     o = a - BASE
                     data_ = bytes(self.mem[o:o + n])
                 self.out += b"\x57" + a.to_bytes(3, "little") + n.to_bytes(2, "little") + data_[:n]
+            elif b[0] == 0x57 and len(b) >= 6 and BOOT_BASE <= int.from_bytes(b[1:4], "little") < BOOT_BASE + BOOT_SIZE:
+                a = int.from_bytes(b[1:4], "little"); n = int.from_bytes(b[4:6], "little")
+                if len(b) < 6 + n: return
+                del self.inp[:6 + n]
+                if self.fail_write_at is not None and len(self.writes) >= self.fail_write_at:
+                    self.out += b"\x15"; continue
+                o = a - BOOT_BASE
+                self.boot[o:o + n] = b[6:6 + n]
+                self.writes.append((a, "boot")); self.out += b"\x06"
             elif b[0] == 0x57 and len(b) >= 4102:
                 a = int.from_bytes(b[1:4], "little"); payload = b[6:4102]
                 del self.inp[:4102]

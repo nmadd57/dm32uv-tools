@@ -11,15 +11,28 @@ import dm32.core.Image.Companion.SENTINEL
  */
 class SimSerial(raw: ByteArray, val firmware: String = "DM32.NRF.01.049", private val failWriteAt: Int? = null,
                 contacts: ByteArray? = null) : SerialPort {
-    companion object { const val CONTACT_BASE = 0x278000 }
+    companion object { const val CONTACT_BASE = 0x278000; const val BOOT_BASE = 0x150000; const val BOOT_SIZE = 0x26000 }
 
     val mem = raw.copyOf()
     var contacts: ByteArray = contacts?.copyOf() ?: defaultContacts()
+    /** The start-up picture region: a smooth little-endian BGR565 gradient, then a recognisable 2 KB tail. */
+    var boot: ByteArray = defaultBoot()
     val writes = ArrayList<Pair<Int, Any>>()               // (addr, block id | "contacts")
     var programming = false
         private set
     private var out = ByteArray(0)
     private var inp = ByteArray(0)
+
+    private fun defaultBoot(): ByteArray {
+        val b = ByteArray(BOOT_SIZE)
+        var o = 0
+        for (y in 0 until 320) for (x in 0 until 240) {
+            val v = ((((x + y) * 31 / 558) shl 11) or ((y * 63 / 319) shl 5) or (x * 31 / 239))
+            b[o++] = v.toByte(); b[o++] = (v shr 8).toByte()
+        }
+        while (o < BOOT_SIZE) { b[o] = ((o * 7) and 0xFF).toByte(); o++ }
+        return b
+    }
 
     private fun defaultContacts(): ByteArray {
         val b = ByteArray(PAGE) { 0xFF.toByte() }
@@ -57,6 +70,7 @@ class SimSerial(raw: ByteArray, val firmware: String = "DM32.NRF.01.049", privat
             0xB -> "C1.00.01.001".toByteArray()
             0xA -> Codec.unhex("00100000ff8f0c00")
             0xF -> Codec.unhex("00802700ffbf6d00")
+            0xE -> Codec.unhex("00001500ff5f1700")
             else -> ByteArray(0)
         }
         return byteArrayOf(0x56, fid.toByte(), d.size.toByte()) + d
@@ -81,6 +95,10 @@ class SimSerial(raw: ByteArray, val firmware: String = "DM32.NRF.01.049", privat
                     drop(6)
                     val d: ByteArray = when {
                         a == SENTINEL -> ByteArray(PAGE)
+                        a >= BOOT_BASE && a < BOOT_BASE + BOOT_SIZE -> {
+                            val o = a - BOOT_BASE
+                            ByteArray(n) { i -> if (o + i < boot.size) boot[o + i] else 0xFF.toByte() }
+                        }
                         a >= CONTACT_BASE -> {
                             val o = a - CONTACT_BASE
                             ByteArray(n) { i -> if (o + i < contacts.size) contacts[o + i] else 0xFF.toByte() }
@@ -88,6 +106,16 @@ class SimSerial(raw: ByteArray, val firmware: String = "DM32.NRF.01.049", privat
                         else -> mem.copyOfRange(a - BASE, a - BASE + n)
                     }
                     emit(0x57); emit(byteArrayOf(b[1], b[2], b[3], b[4], b[5])); emit(d.copyOf(n))
+                }
+                (b[0].toInt() and 0xFF) == 0x57 && b.size >= 6 && a24(b, 1).let { it >= BOOT_BASE && it < BOOT_BASE + BOOT_SIZE } -> {
+                    val a = a24(b, 1)
+                    val n = (b[4].toInt() and 0xFF) or ((b[5].toInt() and 0xFF) shl 8)
+                    if (b.size < 6 + n) return
+                    val payload = b.copyOfRange(6, 6 + n)
+                    drop(6 + n)
+                    if (failWriteAt != null && writes.size >= failWriteAt) { emit(0x15); continue }
+                    System.arraycopy(payload, 0, boot, a - BOOT_BASE, n)
+                    writes.add(a to "boot"); emit(0x06)
                 }
                 (b[0].toInt() and 0xFF) == 0x57 && b.size >= 4102 -> {
                     var a = a24(b, 1)

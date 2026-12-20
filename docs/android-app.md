@@ -91,3 +91,14 @@ menus, one-key/Fun+), DTMF, emergency systems, encryption keys, boot image.
 - Radio IDs are not undone one by one. Calibration is never part of any of this.
 - Actions that can't be undone ask first: deleting a preset, clearing loaded data with edits, reading the radio again or
   closing a preset with unsaved edits, and discarding all edits.
+
+## Start-up picture
+
+- The picture is 240 x 320 raw 16-bit colour at `0x150000` (V-frame 0x0E, 153,600 bytes, no header). It is read as 37 full 4 KB
+  blocks plus one 2 KB block; writing replaces exactly those bytes and never touches the last 2 KB of the region. The layout
+  is documented as derived (not captured from the vendor software), so the byte order is detected from the picture already on
+  the radio, and the colour order and byte order can be flipped in the app (or `--order` / `--endian` on the CLI) until the
+  preview of the current picture looks right. A flat or blank picture can't be used to detect anything; the app says so.
+- Every read keeps a copy inside the app (`filesDir/splash-backups`), and an upload first reads the radio again and saves that
+  as a backup, writes, then reads the picture back and compares it. Restoring is uploading a backup.
+- CLI: `splash read -o file.bin [--png file.png]`, `splash show file.bin out.png`, `splash write FILE [--fit] [--yes]`.

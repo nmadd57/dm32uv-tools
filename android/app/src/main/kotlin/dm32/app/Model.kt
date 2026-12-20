@@ -1,6 +1,12 @@
 package dm32.app
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -19,6 +25,7 @@ import dm32.core.PresetError
 import dm32.core.PresetOps
 import dm32.core.PresetStore
 import dm32.core.Revert
+import dm32.core.Splash
 import dm32.core.CsvReport
 import dm32.core.CodecError
 import dm32.core.Doc
@@ -66,6 +73,7 @@ sealed interface Screen {
     object Presets : Screen
     data class PresetDetail(val id: String) : Screen
     object Compare : Screen
+    object Splash : Screen
 }
 
 enum class Source { NONE, RADIO, DEMO, FILE, PRESET }
@@ -607,6 +615,144 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             val r = openRadio()
             val b = try { Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress) } finally { r.close() }
             finishCompare("the live radio", b.image, b.contacts, from)
+        }
+    }
+
+    // ------------------------------------------------------------------ start-up picture
+    private val splashDir = File(app.filesDir, "splash-backups")
+    var splashCurrent by mutableStateOf<ByteArray?>(null)         // the picture last read from the radio
+    var splashCurrentBitmap by mutableStateOf<Bitmap?>(null)
+    var splashLayout by mutableStateOf(Splash.Layout())           // how the radio's picture bytes are read and written
+    var splashLayoutSure by mutableStateOf(true)
+    var splashSource by mutableStateOf<Bitmap?>(null)             // the picture chosen as a replacement, before fitting
+    var splashFit by mutableStateOf("cover")
+    var splashNew by mutableStateOf<ByteArray?>(null)             // the replacement as it will be written
+    var splashNewBitmap by mutableStateOf<Bitmap?>(null)
+    var splashNewIsRaw by mutableStateOf(false)                   // a saved raw picture file: layout changes don't apply to it
+    var splashBackups by mutableStateOf<List<File>>(emptyList())
+
+    init { refreshSplashBackups() }
+
+    fun refreshSplashBackups() { splashBackups = splashDir.listFiles { f -> f.name.endsWith(".bin") }?.sortedByDescending { it.name } ?: emptyList() }
+
+    private fun toBitmap(raw: ByteArray, layout: Splash.Layout): Bitmap {
+        val px = Splash.unpack(raw, layout)
+        for (i in px.indices) px[i] = px[i] or (0xFF shl 24)
+        return Bitmap.createBitmap(px, Splash.W, Splash.H, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun fit(src: Bitmap, mode: String): Bitmap {
+        val out = Bitmap.createBitmap(Splash.W, Splash.H, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out); c.drawColor(Color.BLACK)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        val dst = when (mode) {
+            "stretch" -> RectF(0f, 0f, Splash.W.toFloat(), Splash.H.toFloat())
+            else -> {
+                val kw = Splash.W / src.width.toFloat(); val kh = Splash.H / src.height.toFloat()
+                val k = if (mode == "cover") maxOf(kw, kh) else minOf(kw, kh)
+                val w = src.width * k; val h = src.height * k
+                RectF((Splash.W - w) / 2, (Splash.H - h) / 2, (Splash.W + w) / 2, (Splash.H + h) / 2)
+            }
+        }
+        c.drawBitmap(src, null, dst, paint)
+        return out
+    }
+
+    private fun rebuildSplashNew() {
+        val src = splashSource ?: return
+        val fitted = fit(src, splashFit)
+        val px = IntArray(Splash.W * Splash.H); fitted.getPixels(px, 0, Splash.W, 0, 0, Splash.W, Splash.H)
+        splashNew = Splash.pack(px, splashLayout)
+        splashNewBitmap = toBitmap(splashNew!!, splashLayout)
+        splashNewIsRaw = false
+    }
+
+    private fun setSplashCurrent(raw: ByteArray) {
+        splashCurrent = raw
+        val (le, sure) = Splash.detectEndian(raw)
+        splashLayout = Splash.Layout(splashLayout.bgr, le); splashLayoutSure = sure
+        splashCurrentBitmap = toBitmap(raw, splashLayout)
+        if (splashNewIsRaw) splashNewBitmap = splashNew?.let { toBitmap(it, splashLayout) } else rebuildSplashNew()
+    }
+
+    fun setSplashLayout(bgr: Boolean, littleEndian: Boolean) {
+        splashLayout = Splash.Layout(bgr, littleEndian)
+        splashCurrent?.let { splashCurrentBitmap = toBitmap(it, splashLayout) }
+        if (splashNewIsRaw) splashNewBitmap = splashNew?.let { toBitmap(it, splashLayout) } else rebuildSplashNew()
+    }
+
+    fun setSplashFit(mode: String) { splashFit = mode; rebuildSplashNew() }
+
+    private fun saveSplashBackup(raw: ByteArray): File {
+        splashDir.mkdirs()
+        val f = File(splashDir, "splash-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".bin")
+        f.writeBytes(raw)
+        refreshSplashBackups()
+        return f
+    }
+
+    /** Read the picture (read-only) and keep a copy inside the app. */
+    fun readSplash() {
+        if (liveOn) { notice = "Switch live update mode off first: reading uses its own connection."; return }
+        launchBusy("Reading the start-up picture…") {
+            val r = openRadio()
+            val raw = try { r.connect(); r.program(); Splash.read(r) { d, t -> progress = d / t.toFloat() } } finally { r.close() }
+            val f = saveSplashBackup(raw)
+            setSplashCurrent(raw)
+            notice = "Read the start-up picture. A copy is kept in the app (${f.name})."
+        }
+    }
+
+    fun saveSplashToFile(uri: Uri, asPng: Boolean) = launchBusy("Saving…") {
+        val raw = splashCurrent ?: throw LinkError("read the picture first")
+        if (asPng) {
+            val out = java.io.ByteArrayOutputStream()
+            toBitmap(raw, splashLayout).compress(Bitmap.CompressFormat.PNG, 100, out)
+            writeUri(uri, out.toByteArray())
+        } else writeUri(uri, raw)
+        notice = "Saved the picture."
+    }
+
+    private fun decodeSampled(bytes: ByteArray): Bitmap {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) throw LinkError("that file is not a picture this phone can open")
+        var k = 1
+        while (o.outWidth / k > 2048 || o.outHeight / k > 2048) k *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = k })
+            ?: throw LinkError("that file is not a picture this phone can open")
+    }
+
+    fun chooseSplashPicture(uri: Uri) = launchBusy("Opening picture…") {
+        val bytes = readCapped(uri, 32 * 1024 * 1024)
+        if (bytes.size == Splash.IMAGE_BYTES) {                                // a raw picture saved by this app or the CLI
+            splashSource = null; splashNew = bytes; splashNewBitmap = toBitmap(bytes, splashLayout); splashNewIsRaw = true
+        } else { splashSource = decodeSampled(bytes); rebuildSplashNew() }
+    }
+
+    fun useSplashBackup(f: File) {
+        val bytes = f.readBytes()
+        if (bytes.size != Splash.IMAGE_BYTES) { notice = "That backup file is damaged."; return }
+        splashSource = null; splashNew = bytes; splashNewBitmap = toBitmap(bytes, splashLayout); splashNewIsRaw = true
+        notice = "Loaded the backup as the replacement. Check the preview, then upload it."
+    }
+
+    fun deleteSplashBackup(f: File) { f.delete(); refreshSplashBackups() }
+
+    fun uploadSplash() {
+        val new = splashNew ?: return
+        if (splashCurrent == null) { notice = "Read the current picture first, so it can be backed up."; return }
+        if (liveOn) { notice = "Switch live update mode off first: the picture is written on its own connection."; return }
+        launchBusy("Writing the start-up picture…") {
+            val r = openRadio()
+            try {
+                r.connect(); r.program()
+                val old = Splash.read(r)                                   // always back up what is there right now
+                val f = saveSplashBackup(old)
+                Splash.write(r, new) { d, t -> progress = d / t.toFloat() }
+                setSplashCurrent(new)
+                notice = "Wrote and verified the new start-up picture. Power-cycle the radio to see it. The old one is saved as ${f.name} in the app's backups."
+            } finally { r.close() }
         }
     }
 

@@ -118,6 +118,16 @@ class Radio:
             raise LinkError(f"write at 0x{addr:06X} not ACKed (got {r.hex()})")
         self._sleep(0.15)
 
+    def write_block(self, addr, data):
+        """Write a 4096- or 2048-byte block (the only sizes known to be used by the vendor software)."""
+        if len(data) not in (2048, PAGE):
+            raise LinkError("block must be 2048 or 4096 bytes")
+        self._tx(b"\x57" + addr.to_bytes(3, "little") + len(data).to_bytes(2, "little") + bytes(data), 0)
+        r = self._rd(1)
+        if r != b"\x06":
+            raise LinkError(f"write at 0x{addr:06X} not ACKed (got {r.hex()})")
+        self._sleep(0.15)
+
     def scan_ids(self, progress=None):
         """Probe +0xFFF of every page -> {logical_id: physical_addr}."""
         m = {}

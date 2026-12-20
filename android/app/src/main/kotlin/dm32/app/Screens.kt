@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -94,7 +96,7 @@ private val TABS = listOf("Radio" to Icons.Default.Home, "Channels" to Icons.Def
     "Zones" to Icons.Default.Place, "Settings" to Icons.Default.Settings)
 
 private fun tabOf(s: Screen) = when (s) {
-    Screen.Home, Screen.ShareScan, Screen.Backup, Screen.Write, Screen.Presets, is Screen.PresetDetail, Screen.Compare -> 0
+    Screen.Home, Screen.ShareScan, Screen.Backup, Screen.Write, Screen.Presets, is Screen.PresetDetail, Screen.Compare, Screen.Splash -> 0
     Screen.Channels, is Screen.ChannelEdit -> 1
     is Screen.ShareShow -> -1                       // the tab it was opened from (see App)
     Screen.TalkGroups, Screen.Contacts -> 2
@@ -142,6 +144,7 @@ private fun Screens(m: AppModel) {
         Screen.Presets -> PresetsScreen(m)
         is Screen.PresetDetail -> PresetDetailScreen(m, s.id)
         Screen.Compare -> CompareScreen(m)
+        Screen.Splash -> SplashScreen(m)
     }
 }
 
@@ -342,7 +345,8 @@ fun HomeScreen(m: AppModel) {
                     confirmButton = { TextButton(onClick = { clearing = false; m.clearLoaded() }) { Text("Clear") } },
                     dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancel") } })
             }
-            Group("More", "Demo radio, scan a QR code, review & write, contacts, backup & restore", initiallyOpen = img != null) {
+            Group("More", "Start-up picture, demo radio, scan a QR code, review & write, contacts, backup & restore", initiallyOpen = img != null) {
+                AppOutlinedButton(onClick = { m.screen = Screen.Splash }, modifier = Modifier.fillMaxWidth()) { Text("Start-up picture") }
                 AppOutlinedButton(onClick = { m.startDemo() }, modifier = Modifier.fillMaxWidth()) { Text("Try the demo radio") }
                 ScanShareButton(m, Screen.Home)
                 if (img != null) {
@@ -687,6 +691,78 @@ fun CompareScreen(m: AppModel) {
         }
     }
     if (choosing) CompareChooser(m, m.screen.let { Screen.Home }) { choosing = false }
+}
+
+// ============================================================================ start-up picture
+@Composable
+private fun PictureBox(bmp: android.graphics.Bitmap?, empty: String) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (bmp == null) Text(empty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else androidx.compose.foundation.Image(bmp.asImageBitmap(), "Start-up picture preview", Modifier.width(180.dp).aspectRatio(240f / 320f),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+    }
+}
+
+@Composable
+fun SplashScreen(m: AppModel) {
+    var confirm by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<java.io.File?>(null) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.chooseSplashPicture(u) }
+    val saveBin = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u: Uri? -> if (u != null) m.saveSplashToFile(u, false) }
+    val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { u: Uri? -> if (u != null) m.saveSplashToFile(u, true) }
+    val layout = m.splashLayout
+    Page("Start-up picture", onBack = { m.back() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Panel("Picture on the radio", info = "The picture the radio shows when it switches on: 240 by 320 pixels. Reading it only reads; nothing on the radio changes. " +
+                "Every read also keeps a copy inside this app, so there is always a backup of what was there before you replace it.") {
+                PictureBox(m.splashCurrentBitmap, "Not read yet")
+                AppButton(onClick = { m.readSplash() }, modifier = Modifier.fillMaxWidth()) { Text(if (m.splashCurrent == null) "Read from the radio (read-only)" else "Read again") }
+                if (m.splashCurrent != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppOutlinedButton(onClick = { saveBin.launch("dm32-startup-picture.bin") }, modifier = Modifier.weight(1f)) { Text("Save as .bin") }
+                    AppOutlinedButton(onClick = { savePng.launch("dm32-startup-picture.png") }, modifier = Modifier.weight(1f)) { Text("Save as PNG") }
+                }
+                if (m.splashCurrent != null && !m.splashLayoutSure) Text("The current picture is flat or blank, so the app can't confirm how the radio stores pixels. Check the preview of the replacement against the colours you chose before uploading.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+            Panel("Replacement", info = "Choose any picture from the phone. It is fitted to 240 by 320: Fill crops the edges, Fit adds black bars, Stretch distorts it. " +
+                "You can also load a raw .bin picture saved earlier (or one of the app's backups below). Nothing is sent to the radio until you tap Upload.") {
+                AppOutlinedButton(onClick = { pick.launch(arrayOf("image/*", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text("Choose a picture…") }
+                if (m.splashSource != null) Choice("Fit", when (m.splashFit) { "cover" -> "Fill (crop)"; "contain" -> "Fit (bars)"; else -> "Stretch" }, listOf("Fill (crop)", "Fit (bars)", "Stretch"),
+                    info = "Fill: the picture covers the whole screen and the overflow is cropped. Fit: the whole picture is shown, with black bars where it doesn't match. Stretch: the picture is squashed to the screen shape.") {
+                    m.setSplashFit(when (it) { "Fill (crop)" -> "cover"; "Fit (bars)" -> "contain"; else -> "stretch" })
+                }
+                PictureBox(m.splashNewBitmap, "No replacement chosen")
+                Group("If the preview colours look wrong", "swap red/blue or byte order") {
+                    Text("The preview of the picture on the radio should look right. If the colours are off, change these until it does; the replacement is written the same way.", style = MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Swap red and blue", Modifier.weight(1f))
+                        Switch(checked = !layout.bgr, onCheckedChange = { m.setSplashLayout(!it, layout.littleEndian) })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Swap byte order", Modifier.weight(1f))
+                        Switch(checked = !layout.littleEndian, onCheckedChange = { m.setSplashLayout(layout.bgr, !it) })
+                    }
+                }
+                AppButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth(), enabled = m.splashNew != null && m.splashCurrent != null) { Text("Upload to the radio") }
+                if (m.splashCurrent == null) Text("Read the current picture first: that is what gets backed up.", style = MaterialTheme.typography.bodySmall)
+            }
+            Group("Backups kept in the app (${m.splashBackups.size})", "every read and every upload saves one") {
+                if (m.splashBackups.isEmpty()) Text("None yet.", style = MaterialTheme.typography.bodySmall)
+                m.splashBackups.forEach { f ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(f.name.removePrefix("splash-").removeSuffix(".bin"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { m.useSplashBackup(f) }) { Text("Use as replacement") }
+                        TextButton(onClick = { deleting = f }) { Text("Delete") }
+                    }
+                }
+            }
+        }
+    }
+    if (confirm) ConfirmDialog("Replace the start-up picture?",
+        "The radio's current picture is saved in the app first, then the new one is written and read back to check it. " +
+            "The radio can't be used until it finishes (about 10 seconds). Keep the cable connected and the radio on. " +
+            "To undo it later, use the saved backup as the replacement and upload it.", "Upload", { m.uploadSplash() }, { confirm = false })
+    deleting?.let { f -> ConfirmDialog("Delete this backup?", "The saved picture ${f.name} is removed from the app. It can't be undone.", "Delete", { m.deleteSplashBackup(f) }, { deleting = null }) }
 }
 
 // ============================================================================ channels
