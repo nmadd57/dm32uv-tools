@@ -222,8 +222,8 @@ object Contacts {
 
     private const val FORMULA = "=+-@\t\r"
     /** A spreadsheet would run a cell starting with = + - @ as a formula: it gets a leading quote on export. */
-    private fun defuse(v: String) = if (v.isNotEmpty() && v[0] in FORMULA) "'$v" else v
-    private fun undefuse(v: String) = if (v.length > 1 && v[0] == '\'' && v[1] in FORMULA) v.substring(1) else v
+    fun defuse(v: String) = if (v.isNotEmpty() && v[0] in FORMULA) "'$v" else v
+    fun undefuse(v: String) = if (v.length > 1 && v[0] == '\'' && v[1] in FORMULA) v.substring(1) else v
 
     fun importCsv(contacts: List<Contact>, text: String, replace: Boolean = false): Pair<List<Contact>, CsvReport> {
         val rows = parseCsv(text.trimStart('\uFEFF'))

@@ -1,11 +1,12 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { channelFieldInfo } from "../core/codeplug";
 import { decodeFreq, decodeTone, encodeFreq, encodeTone, checkAscii } from "../core/codec";
+import * as Csv from "../core/csvlists";
 import * as Ops from "../core/ops";
 import { Doc, asInt, isInt } from "../core/util";
 import { HELP } from "../help";
-import { edit, undo, useStore } from "../store";
-import { Card, ConfirmButton, Dialog, Field, Group, Select, Switch, TextInput } from "./kit";
+import { edit, notify, setError, undo, useStore } from "../store";
+import { Card, ConfirmButton, Dialog, Field, Group, Select, Switch, TextInput, download, stamp } from "./kit";
 import { ShareDialog } from "./share";
 
 const fmt = (v: unknown) => (typeof v === "number" ? String(v) : v === null || v === undefined ? "" : String(v));
@@ -18,6 +19,7 @@ export function Channels() {
   const [adding, setAdding] = useState<"analog" | "digital" | null>(null);
   const [zoneDlg, setZoneDlg] = useState<number | "new" | null>(null);
   const [q, setQ] = useState("");
+  const [csv, setCsv] = useState(false);
   if (!loaded) return <Card title="Channels">Read a radio or open a backup first (Radio tab).</Card>;
   const doc = loaded.doc;
   const chans: Doc[] = doc.channels ?? [], zones: Doc[] = doc.zones ?? [];
@@ -37,6 +39,7 @@ export function Channels() {
         <input type="search" class="grow" placeholder="Search channels" aria-label="Search channels" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
         <button class="btn sm" onClick={() => setAdding("analog")}>+ Analog</button>
         <button class="btn sm alt" onClick={() => setAdding("digital")}>+ DMR</button>
+        <button class="btn sm alt" onClick={() => setCsv(true)}>CSV</button>
       </div>
       <p class="muted small">{chans.length} channels in {zones.length} zones. Zones start collapsed; tap one to open it.</p>
       {zones.map((z, zi) => {
@@ -54,6 +57,7 @@ export function Channels() {
       {editing !== null && <ChannelDialog number={editing} onClose={() => setEditing(null)} />}
       {adding && <AddChannelDialog kind={adding} onClose={() => setAdding(null)} />}
       {zoneDlg !== null && <ZoneDialog index={zoneDlg} onClose={() => setZoneDlg(null)} />}
+      {csv && <ListsCsvDialog onClose={() => setCsv(false)} />}
     </div>
   );
 }
@@ -189,3 +193,47 @@ function ZoneDialog({ index, onClose }: { index: number | "new"; onClose: () => 
 }
 
 export { asInt, undo };
+
+type Report = Record<string, unknown> & { added: number; updated: number; unchanged: number; ignored_columns?: string[] };
+
+/** Channel and zone lists as CSV, with the vendor software's column names. Import is checked on a copy first. */
+function ListsCsvDialog({ onClose }: { onClose: () => void }) {
+  const { loaded } = useStore();
+  const [what, setWhat] = useState<"channels" | "zones">("channels");
+  const [replace, setReplace] = useState(false);
+  const [plan, setPlan] = useState<{ text: string; rep: Report } | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  if (!loaded) return null;
+  const run = (doc: Doc, text: string): Report => (what === "channels" ? Csv.channelsFromCsv(doc, text, replace) : Csv.zonesFromCsv(doc, text, replace)) as Report;
+  const onFile = async (f: File) => {
+    try {
+      if (f.size > 20 * 1024 * 1024) throw new Error("that file is too large");
+      const text = await f.text();
+      setPlan({ text, rep: run(JSON.parse(JSON.stringify(loaded.doc)), text) });
+    } catch (e) { setError(e); }
+  };
+  const apply = () => {
+    if (!plan) return;
+    if (edit((d) => { run(d, plan.text); })) notify(`Imported ${what}: ${plan.rep.added} added, ${plan.rep.updated} updated. Write it to the radio from Review & write.`);
+    onClose();
+  };
+  return (
+    <Dialog title="Channels and zones as CSV" onClose={onClose}
+      actions={plan ? <><button class="btn plain" onClick={() => setPlan(null)}>Back</button><button class="btn" onClick={apply}>Apply</button></> : <button class="btn plain" onClick={onClose}>Close</button>}>
+      {!plan ? <>
+        <p class="small muted">Columns use the vendor software's names (Channel Name, RX Frequency[MHz], Power, Time Slot and so on) and are matched by header, so a file with only some columns works. Rows are matched by name: an existing name is updated with the cells that are filled in, a new name is added. Cells that start with = + - or @ are prefixed with an apostrophe so a spreadsheet never runs them as formulas. The layout follows the vendor's column names but has not been checked against a file the vendor software wrote.</p>
+        <Field label="List"><Select value={what} onChange={(v) => setWhat(v as "channels" | "zones")} options={[["channels", "Channels"], ["zones", "Zones (members separated by |)"]]} /></Field>
+        <Switch label={`Replace all existing ${what} when importing`} checked={replace} onChange={setReplace} />
+        <div class="row">
+          <button class="btn" onClick={() => file.current?.click()}>Import a CSV file…</button>
+          <button class="btn alt" onClick={() => download(`${what}-${stamp()}.csv`, what === "channels" ? Csv.channelsToCsv(loaded.doc) : Csv.zonesToCsv(loaded.doc), "text/csv")}>Export CSV</button>
+        </div>
+        <input ref={file} type="file" accept=".csv,text/csv" class="sr" onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void onFile(f); (e.target as HTMLInputElement).value = ""; }} />
+      </> : <>
+        <p><b>{plan.rep.added}</b> to add, <b>{plan.rep.updated}</b> to update, <b>{plan.rep.unchanged}</b> unchanged.</p>
+        {!!plan.rep.ignored_columns?.length && <p class="small muted">Columns not used: {plan.rep.ignored_columns.join(", ")}.</p>}
+        <p class="small muted">Nothing changes on the radio until you write it from Review & write, and Undo reverts the import.</p>
+      </>}
+    </Dialog>
+  );
+}

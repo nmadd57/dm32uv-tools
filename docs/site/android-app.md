@@ -22,6 +22,7 @@ Keep the app open and the screen on while a read or write is running (about 80 s
 - **Crossed-out deletions**: deleting a channel, talk group, zone or contact leaves it visible, crossed out, with an **Undo** instead of a delete button, until you write.
 - **Camera scanning** of QR codes.
 - **Info buttons** beside titles and settings.
+- **Channels and zones as CSV:** the **CSV** action on the Channels screen exports either list or imports a file, with a preview of how many rows will be added or updated before anything changes. Undo reverts an import.
 
 ## Safety rules the app follows
 

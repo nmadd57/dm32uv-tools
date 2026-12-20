@@ -2398,6 +2398,60 @@
     10
    ],
    "result_sha256": "58375c3f98ee379a77626025729a0e2f9b2456eee96fa3d1b429f94c4b06482a"
+  },
+  "csv_channels_update": {
+   "changed_pages": [
+    18
+   ],
+   "result_sha256": "e41b92d9c3ad9cb43b4e8f95d52ff78b200a69a4567ccac892f1b72baf968a48"
+  },
+  "csv_channels_add_analog": {
+   "changed_pages": [
+    18,
+    66
+   ],
+   "result_sha256": "fe3a829806a9644741927740f51379a5aed46fffb86643ce0485db08320ab64c"
+  },
+  "csv_channels_add_digital": {
+   "changed_pages": [
+    18,
+    66
+   ],
+   "result_sha256": "707f9de70fffd58ee989cb876a0a6fabbe3222c514404af09b415de47a560c79"
+  },
+  "csv_channels_replace": {
+   "changed_pages": [
+    17,
+    18,
+    66,
+    92
+   ],
+   "result_sha256": "2c6a2419b34def250e75ac0e7f740ff8b7468f6577a9a0230d040caa215e0936"
+  },
+  "csv_channels_loose_headers": {
+   "changed_pages": [
+    18
+   ],
+   "result_sha256": "834c498370a8084fafcc0175f7ff20ef98840348ef08478c856b74eb8bd5f60e"
+  },
+  "csv_channels_formula_name": {
+   "changed_pages": [
+    18,
+    66
+   ],
+   "result_sha256": "9a0cbcdd27bcfa87f5f0ffa38b3a1b527073c8932e31fbf1cd0b2547cf552261"
+  },
+  "csv_zones_add_and_update": {
+   "changed_pages": [
+    92
+   ],
+   "result_sha256": "25178a4d7b172628ce3b6be90aed747ed341bc0a2ca59c1161430a53b5fbd6ca"
+  },
+  "csv_zones_replace": {
+   "changed_pages": [
+    92
+   ],
+   "result_sha256": "e5d09d520f56e60ff83c36e0c3b75522630a581c416237fa4c7dd50613fe7fd6"
   }
  },
  "errors": [
@@ -2426,6 +2480,21 @@
   "quick_message_padded",
   "quick_message_gap",
   "quick_message_duplicate_slot",
-  "quick_message_unknown_field"
+  "quick_message_unknown_field",
+  "csv_channels_empty",
+  "csv_channels_no_name_column",
+  "csv_channels_bad_frequency",
+  "csv_channels_empty_name",
+  "csv_channels_new_without_rx",
+  "csv_channels_bad_choice",
+  "csv_channels_bad_boolean",
+  "csv_channels_unknown_talk_group",
+  "csv_channels_unknown_scan_list",
+  "csv_channels_type_change",
+  "csv_channels_second_row_bad",
+  "csv_zones_no_name_column",
+  "csv_zones_unknown_channel",
+  "csv_zones_empty_name",
+  "csv_zones_number_out_of_range"
  ]
 }

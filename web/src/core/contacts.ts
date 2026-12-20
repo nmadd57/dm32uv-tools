@@ -207,9 +207,9 @@ export function importCsv(contacts: Contact[], text: string, replace = false): [
 }
 
 /** Cells starting with = + - @ would be run as formulas by a spreadsheet: they are prefixed with a quote. */
-const defuse = (s: string) => (/^[=+\-@\t\r]/.test(s) ? "'" + s : s);
+export const defuse = (s: string) => (/^[=+\-@\t\r]/.test(s) ? "'" + s : s);
 
-const undefuse = (s: string) => (/^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s);
+export const undefuse = (s: string) => (/^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s);
 
 export function exportCsv(contacts: Contact[]): string {
   const q = (s: string) => (/[,"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);

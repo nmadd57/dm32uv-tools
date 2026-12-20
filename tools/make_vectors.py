@@ -89,6 +89,14 @@ for sc in spec["errors"]:
     else:
         sys.exit(f"error scenario {sc['name']!r} was NOT rejected")
 json.dump(exp, open(f"{out}/expected.json", "w"), indent=1)
+# ---- CSV lists: the exact export text (a port must match it character for character) and its report on re-import
+from dm32 import csvlists
+_cd = Codeplug(Image.load(img_path)).export()
+_rt = Codeplug(Image.load(img_path)).export()
+json.dump({"channels_csv": csvlists.channels_to_csv(_cd), "zones_csv": csvlists.zones_to_csv(_cd),
+           "channels_roundtrip": csvlists.channels_from_csv(_rt, csvlists.channels_to_csv(_cd)),
+           "zones_roundtrip": csvlists.zones_from_csv(_rt, csvlists.zones_to_csv(_cd)), "roundtrip_unchanged": _rt == _cd},
+          open(f"{out}/csvlists.json", "w"), indent=1)
 # ---- contacts: inputs, edit cases with expected results, must-reject cases
 import base64
 b64 = lambda b: base64.b64encode(b).decode()

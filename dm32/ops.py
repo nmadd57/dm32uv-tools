@@ -222,3 +222,14 @@ def add_scan_list(doc, name, channels=()):
     sl = _sec(doc, "scan_lists")
     sl.append({"index": len(sl) + 1, "name": name, "channels": list(channels)})
     return len(sl)
+
+
+# ------------------------------------------------------------------ CSV lists (see csvlists.py)
+def import_channels_csv(doc, text, replace=False):
+    from . import csvlists
+    return csvlists.channels_from_csv(doc, text, replace)
+
+
+def import_zones_csv(doc, text, replace=False):
+    from . import csvlists
+    return csvlists.zones_from_csv(doc, text, replace)

@@ -1,3 +1,4 @@
+import * as CsvLists from "./csvlists";
 import * as Ops from "./ops";
 import { Doc, arr, asInt, obj } from "./util";
 
@@ -41,6 +42,8 @@ function dispatch(doc: Doc, op: string, a: Doc) {
     case "remove_channels": Ops.removeChannels(doc, ints(a.numbers)); break;
     case "find_or_add_talk_group": Ops.findOrAddTalkGroup(doc, a.name, asInt(a.dmr_id)!, a.call_type ?? "group"); break;
     case "remove_talk_group": Ops.removeTalkGroup(doc, a.ref, a.reassign ?? null); break;
+    case "import_channels_csv": CsvLists.channelsFromCsv(doc, a.text, !!a.replace); break;
+    case "import_zones_csv": CsvLists.zonesFromCsv(doc, a.text, !!a.replace); break;
     case "add_quick_message": Ops.addQuickMessage(doc, a.text); break;
     case "remove_quick_message": Ops.removeQuickMessage(doc, a.slot); break;
     case "add_zone": Ops.addZone(doc, a.name, ints(a.channels ?? [])); break;

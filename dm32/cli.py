@@ -19,7 +19,7 @@ from .codeplug import Codeplug, PlanError, SPEC_NOTES
 from .codec import CodecError
 from .image import Image, ImageError, SENTINEL
 from .link import Radio, LinkError
-from . import contacts, ops, share, transfer
+from . import contacts, csvlists, ops, share, transfer
 from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
@@ -308,6 +308,44 @@ def freq(v):
         return float(v)
     except ValueError:
         sys.exit(f"bad frequency {v!r}")
+
+
+def _read_csv(path):
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            return f.read()
+    except OSError as e:
+        sys.exit(f"cannot read {path}: {e}")
+
+
+def _write_text(path, text):
+    if path:
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        err(f"wrote {path}")
+    else:
+        sys.stdout.write(text)
+
+
+def cmd_ch_export(a):
+    _write_text(a.out, csvlists.channels_to_csv(Codeplug(load(a.image)).export()))
+
+
+def cmd_ch_import(a):
+    text = _read_csv(a.file)
+    rep = edit(a, lambda d: csvlists.channels_from_csv(d, text, a.replace))
+    err(f"channels: {rep['added']} added, {rep['updated']} updated, {rep['unchanged']} unchanged"
+        + (f"; ignored columns: {', '.join(rep['ignored_columns'])}" if rep["ignored_columns"] else ""))
+
+
+def cmd_zone_export(a):
+    _write_text(a.out, csvlists.zones_to_csv(Codeplug(load(a.image)).export()))
+
+
+def cmd_zone_import(a):
+    text = _read_csv(a.file)
+    rep = edit(a, lambda d: csvlists.zones_from_csv(d, text, a.replace))
+    err(f"zones: {rep['added']} added, {rep['updated']} updated, {rep['unchanged']} unchanged")
 
 
 def cmd_ch_add(a):
@@ -697,6 +735,9 @@ def main(argv=None):
     s.add_argument("--name", required=True); s.add_argument("--rx", required=True); s.add_argument("--tx")
     s.add_argument("--rx-tone"); s.add_argument("--tx-tone"); s.add_argument("--power")
     s.add_argument("--bandwidth"); s.add_argument("--squelch", type=int); s.set_defaults(f=cmd_ch_add)
+    s = chp.add_parser("export", help="write the channels as a CSV (vendor column names)"); s.add_argument("image"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_export)
+    s = chp.add_parser("import", help="merge a channel CSV, matching on channel name (dry run without -o)"); s.add_argument("image"); s.add_argument("file")
+    s.add_argument("--replace", action="store_true", help="remove the existing channels first"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_import)
     s = chp.add_parser("rm"); s.add_argument("image"); s.add_argument("numbers", help="e.g. 3,5-7")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_rm)
     dmr = sub.add_parser("dmr", help="DMR channel operations").add_subparsers(dest="dcmd", required=True)
@@ -725,6 +766,9 @@ def main(argv=None):
     zn = sub.add_parser("zone", help="zone operations").add_subparsers(dest="zcmd", required=True)
     s = zn.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out"); s.add_argument("--name", required=True)
     s.add_argument("--channels"); s.set_defaults(f=cmd_zone)
+    s = zn.add_parser("export", help="write the zones as a CSV"); s.add_argument("image"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_zone_export)
+    s = zn.add_parser("import", help="merge a zone CSV, matching on zone name (dry run without -o)"); s.add_argument("image"); s.add_argument("file")
+    s.add_argument("--replace", action="store_true", help="remove the existing zones first"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_zone_import)
     s = zn.add_parser("rm"); s.add_argument("image"); s.add_argument("ref"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_zone)
     s = zn.add_parser("addch"); s.add_argument("image"); s.add_argument("ref"); s.add_argument("channels")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_zone)

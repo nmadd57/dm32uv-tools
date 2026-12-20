@@ -521,6 +521,96 @@
      "value": []
     }
    ]
+  },
+  {
+   "name": "csv_channels_update",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz],Power,Squelch Level,Forbid TX,CTC/DCS Encode\nREPEATER 01,145.455,low,5,yes,100.0\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_add_analog",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz],TX Frequency[MHz],CTC/DCS Decode\nSIMPLEX 9,146.55,,D023N\nTEST TWO,147.0,147.6,67.0\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_add_digital",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,Channel Type,RX Frequency[MHz],TX Frequency[MHz],Power,Band Width,Scan List,Squelch Level,Forbid TX,TX Contact,RX Group List,Color Code,Time Slot,CTC/DCS Decode,CTC/DCS Encode\nDMR NEW,Digital,441.0,441.0,Middle,12.5KHz,SCAN-OPS,3,Off,TG WORLD,RXG TWO,3,Slot 2,,\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_replace",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz]\nONLY ONE,146.5\nSECOND,147.5\n",
+      "replace": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_loose_headers",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "\ufeff  channel  NAME ,RX FREQUENCY[MHZ], Favourite colour\nREPEATER 01,145.455,red\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_formula_name",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz]\n'=SUM(A1),146.5\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_zones_add_and_update",
+   "steps": [
+    {
+     "op": "import_zones_csv",
+     "args": {
+      "text": "Zone Name,Channel Members\nNEW ZONE,\"REPEATER 01|#3|OPS DMR 1\"\nOPS,REPEATER 01\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_zones_replace",
+   "steps": [
+    {
+     "op": "import_zones_csv",
+     "args": {
+      "text": "Zone Name,Channel Members\nSOLO,REPEATER 01|REPEATER 02\n",
+      "replace": true
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -968,6 +1058,171 @@
      ],
      "values": {
       "extra": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_empty",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_no_name_column",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Foo,Bar\n1,2\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_bad_frequency",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz]\nX,abc\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_empty_name",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz]\n,146.5\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_new_without_rx",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name\nBRAND NEW\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_bad_choice",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz],Power\nZ,146.5,huge\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_bad_boolean",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz],Forbid TX\nZ,146.5,maybe\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_unknown_talk_group",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,Channel Type,RX Frequency[MHz],TX Contact\nZ,Digital,441,NO SUCH TG\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_unknown_scan_list",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz],Scan List\nZ,146.5,NO SUCH LIST\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_type_change",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,Channel Type\nOPS DMR 1,Analog\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_channels_second_row_bad",
+   "steps": [
+    {
+     "op": "import_channels_csv",
+     "args": {
+      "text": "Channel Name,RX Frequency[MHz]\nGOOD,146.5\nBAD,x\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_zones_no_name_column",
+   "steps": [
+    {
+     "op": "import_zones_csv",
+     "args": {
+      "text": "Foo\n1\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_zones_unknown_channel",
+   "steps": [
+    {
+     "op": "import_zones_csv",
+     "args": {
+      "text": "Zone Name,Channel Members\nZ,NO SUCH CHANNEL\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_zones_empty_name",
+   "steps": [
+    {
+     "op": "import_zones_csv",
+     "args": {
+      "text": "Zone Name,Channel Members\n,REPEATER 01\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "csv_zones_number_out_of_range",
+   "steps": [
+    {
+     "op": "import_zones_csv",
+     "args": {
+      "text": "Zone Name,Channel Members\nZ,#9999\n"
      }
     }
    ]

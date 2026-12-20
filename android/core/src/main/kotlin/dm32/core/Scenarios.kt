@@ -47,6 +47,8 @@ object Scenarios {
             "remove_channels" -> Ops.removeChannels(doc, ints(a["numbers"]))
             "find_or_add_talk_group" -> Ops.findOrAddTalkGroup(doc, a["name"] as String, asInt(a["dmr_id"])!!, (a["call_type"] as? String) ?: "group")
             "remove_talk_group" -> Ops.removeTalkGroup(doc, a["ref"], a["reassign"])
+            "import_channels_csv" -> CsvLists.channelsFromCsv(doc, a["text"] as String, (a["replace"] as? Boolean) ?: false)
+            "import_zones_csv" -> CsvLists.zonesFromCsv(doc, a["text"] as String, (a["replace"] as? Boolean) ?: false)
             "add_quick_message" -> Ops.addQuickMessage(doc, a["text"] as String)
             "remove_quick_message" -> Ops.removeQuickMessage(doc, asInt(a["slot"])!!)
             "add_zone" -> Ops.addZone(doc, a["name"] as String, ints(a["channels"] ?: emptyList<Any?>()))

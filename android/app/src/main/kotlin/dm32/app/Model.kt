@@ -27,6 +27,7 @@ import dm32.core.PresetStore
 import dm32.core.Revert
 import dm32.core.Splash
 import dm32.core.CsvReport
+import dm32.core.CsvLists
 import dm32.core.CodecError
 import dm32.core.Doc
 import dm32.core.Image
@@ -234,6 +235,39 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         val p = csvPreview ?: return
         csvPreview = null
         editContacts { p.result }
+    }
+
+    // ---- channel and zone lists as CSV (vendor column names); import is checked on a copy before anything changes
+    class ListsCsvPlan(val zones: Boolean, val replace: Boolean, val text: String, val report: Map<String, Any?>)
+    var listsCsvOpen by mutableStateOf(false)
+    var listsCsvPlan by mutableStateOf<ListsCsvPlan?>(null)
+
+    private fun runListsCsv(d: Doc, zones: Boolean, text: String, replace: Boolean) =
+        if (zones) CsvLists.zonesFromCsv(d, text, replace) else CsvLists.channelsFromCsv(d, text, replace)
+
+    fun previewListsCsv(uri: Uri, zones: Boolean, replace: Boolean) = launchBusy("Reading CSV…") {
+        val cur = doc ?: throw PlanError("no data is loaded")
+        val input = app.contentResolver.openInputStream(uri) ?: throw LinkError("cannot read that file")
+        val bytes = input.use { s ->
+            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(65536); var total = 0
+            while (true) { val n = s.read(buf); if (n < 0) break; total += n; if (total > 32 * 1024 * 1024) throw PlanError("that CSV is larger than 32 MB"); out.write(buf, 0, n) }
+            out.toByteArray()
+        }
+        val text = String(bytes, Charsets.UTF_8)
+        val report = runListsCsv(deepCopy(cur).obj(), zones, text, replace)
+        listsCsvPlan = ListsCsvPlan(zones, replace, text, report)
+    }
+
+    fun applyListsCsv() {
+        val p = listsCsvPlan ?: return
+        listsCsvPlan = null; listsCsvOpen = false
+        if (edit { runListsCsv(it, p.zones, p.text, p.replace) }) notice = "Imported ${if (p.zones) "zones" else "channels"}: ${p.report["added"]} added, ${p.report["updated"]} updated."
+    }
+
+    fun exportListsCsv(uri: Uri, zones: Boolean) = launchBusy("Saving CSV…") {
+        val d = doc ?: throw PlanError("no data is loaded")
+        writeUri(uri, (if (zones) CsvLists.zonesToCsv(d) else CsvLists.channelsToCsv(d)).toByteArray(Charsets.UTF_8))
+        notice = "Saved the ${if (zones) "zones" else "channels"} as CSV."
     }
 
     fun exportContactsCsv(uri: Uri) = launchBusy("Saving CSV…") {

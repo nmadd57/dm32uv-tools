@@ -65,6 +65,22 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.click("button:has-text('Undo')");
   await page.click("summary:has-text('Quick text messages')").catch(() => {});
   check(await page.locator("details.grp", { hasText: "Quick text messages" }).locator("li.btnrow").count() === qtBefore, `${name}: undo removes it`);
+  // channel CSV: open the dialog, import a one-row file, see the plan, apply, then undo it
+  await page.click("a[href='#/channels']");
+  const chBefore = await page.locator("li.btnrow").count();
+  await page.click("button:has-text('CSV')");
+  await page.waitForSelector(".dlg");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click(".dlg button:has-text('Export CSV')")]);
+  check(/^channels-.*\.csv$/.test(dl.suggestedFilename()), `${name}: channel CSV exports (${dl.suggestedFilename()})`);
+  await page.setInputFiles(".dlg input[type=file]", { name: "one.csv", mimeType: "text/csv", buffer: Buffer.from("Channel Name,RX Frequency[MHz]\nSMOKE CSV,146.55\n") });
+  await page.waitForSelector("text=to add");
+  check((await page.locator(".dlg").innerText()).includes("1 to add"), `${name}: CSV plan shows one channel to add`);
+  await page.click(".dlg button:has-text('Apply')");
+  await page.click("summary:has-text('Not in any zone')").catch(() => {});
+  check(await page.locator("text=SMOKE CSV").count() >= 1, `${name}: imported channel is listed`);
+  await page.click("button:has-text('Undo')");
+  check(await page.locator("text=SMOKE CSV").count() === 0, `${name}: undo removes the imported channel`);
+  void chBefore;
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

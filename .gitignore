@@ -36,6 +36,7 @@
 !/vectors/share.json
 !/vectors/expected.json
 !/vectors/contacts.json
+!/vectors/csvlists.json
 
 # build output and local files anywhere
 build/

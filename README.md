@@ -58,6 +58,8 @@ block 0 with the count last, each verified; the radio must still match the file 
 ```
 python -m dm32 qt ls radio.img                           # quick text messages (canned messages)
 python -m dm32 qt add radio.img "On my way" -o new.img   # also: qt set N TEXT, qt rm N; dry run without -o
+python -m dm32 ch export radio.img -o channels.csv       # channels as CSV (vendor column names); same for: zone export
+python -m dm32 ch import radio.img channels.csv -o new.img [--replace]   # rows matched by name; dry run without -o
 python -m dm32 contacts read -o contacts.bin             # or use the contacts.bin inside a .dm32bak
 python -m dm32 contacts ls contacts.bin [--search TEXT] [--csv]
 python -m dm32 contacts add contacts.bin -o new.bin --name "W1AW Hiram" --id 3118000 --callsign W1AW --city Newington
@@ -106,6 +108,6 @@ git-ignored `.private-terms` file, to run before publishing anything.
 
 See `docs/site/cps-features.md` for the full map of what the vendor software edits and what we cover.
 Missing: VFO A/B, roaming zones and channels, key functions, APRS and the fixed position, DTMF and the other
-analog signalling tables, emergency systems, encryption keys, channel/zone CSV import and export, and the
+analog signalling tables, emergency systems, encryption keys, CSV for scan lists and talk groups, and the
 contact list's flag byte and its "packed" variant. Firmware flashing is shelved. The apps' USB layer and camera scanning could not be tested without
 hardware: treat the first real write from a phone as unverified, and keep a backup.

@@ -905,11 +905,13 @@ fun ChannelsScreen(m: AppModel) {
     fun isOpen(k: String) = q.isNotEmpty() || k in expanded
     fun toggle(k: String) { if (k in expanded) expanded.remove(k) else expanded.add(k) }
     val zoneCount = zoneRows.count { it.mark != Mark.DELETED }
+    ListsCsvDialogs(m)
     Page("Channels (${live.size}) · $zoneCount zones", actions = {
         if (selected.isNotEmpty()) {
             TextButton(onClick = { m.openShare(ShareSelection(channels = selected.sorted()), Screen.Channels) }) { Text("Share") }
             TextButton(onClick = { if (m.edit { Ops.removeChannels(it, selected) }) selected = emptySet() }) { Text("Delete") }
         } else {
+            TextButton(onClick = { m.listsCsvOpen = true }) { Text("CSV") }
             TextButton(onClick = { addingZone = true }) { Text("+ Zone") }
             TextButton(onClick = { addingChannel = true }) { Text("+ Channel") }
         }
@@ -1355,4 +1357,49 @@ fun WriteScreen(m: AppModel) {
         text = { Text("The radio must be switched on, connected, and must not be changed on its own while writing. Do not unplug the cable until it finishes.") },
         confirmButton = { TextButton(onClick = { confirm = false; m.writeToRadio() }) { Text("Write") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+}
+
+
+/** Channel and zone lists as CSV: pick the list, import a file (checked first) or export it. */
+@Composable
+fun ListsCsvDialogs(m: AppModel) {
+    var zones by remember { mutableStateOf(false) }
+    var replace by remember { mutableStateOf(false) }
+    val openCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.previewListsCsv(u, zones, replace) }
+    val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { u: Uri? -> if (u != null) m.exportListsCsv(u, zones) }
+    val what = if (zones) "zones" else "channels"
+    if (m.listsCsvOpen && m.listsCsvPlan == null) AlertDialog(onDismissRequest = { m.listsCsvOpen = false }, title = { Text("Channels and zones as CSV") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Columns use the vendor software's names (Channel Name, RX Frequency[MHz], Power, Time Slot and so on) and are matched by header, so a file with only some columns works. Rows are matched by name: an existing name is updated with the cells that are filled in, a new name is added. The layout follows the vendor's column names but has not been checked against a file the vendor software wrote.", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!zones) AppButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("Channels") }
+                    else AppOutlinedButton(onClick = { zones = false }, modifier = Modifier.weight(1f)) { Text("Channels") }
+                    if (zones) AppButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("Zones") }
+                    else AppOutlinedButton(onClick = { zones = true }, modifier = Modifier.weight(1f)) { Text("Zones") }
+                }
+                if (zones) Text("Zone members are channel names separated by |, or #number.", style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Replace all existing $what when importing", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = replace, onCheckedChange = { replace = it })
+                }
+                AppButton(onClick = { openCsv.launch(arrayOf("text/*", "application/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a CSV file…") }
+                AppOutlinedButton(onClick = { saveCsv.launch("dm32-$what.csv") }, modifier = Modifier.fillMaxWidth()) { Text("Export CSV") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { m.listsCsvOpen = false }) { Text("Close") } })
+    m.listsCsvPlan?.let { p ->
+        val r = p.report
+        val ignored = (r["ignored_columns"] as? List<*>).orEmpty()
+        AlertDialog(onDismissRequest = { m.listsCsvPlan = null }, title = { Text(if (p.replace) "Replace the ${if (p.zones) "zones" else "channels"}?" else "Import ${if (p.zones) "zones" else "channels"}?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${r["added"]} to add · ${r["updated"]} to update · ${r["unchanged"]} unchanged")
+                    if (ignored.isNotEmpty()) Text("Columns not used: ${ignored.joinToString(", ")}.", style = MaterialTheme.typography.bodySmall)
+                    Text("Nothing changes on the radio until you write it from Review & write, and Undo reverts the import.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { m.applyListsCsv() }) { Text("Apply") } },
+            dismissButton = { TextButton(onClick = { m.listsCsvPlan = null }) { Text("Back") } })
+    }
 }

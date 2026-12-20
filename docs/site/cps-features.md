@@ -53,7 +53,7 @@ How to read the status column:
 |---|---|
 | Save and open a configuration file | Done, as images and backup bundles |
 | CSV import and export of the contact list | Done |
-| CSV import and export of channels, zones and the other lists | Not yet. The vendor columns are known (name, type, frequencies, power, bandwidth, scan list and so on), so a compatible format is possible |
+| CSV import and export of channels and zones | Done, using the vendor's column names. The layout is modelled on the vendor software's own text and has not been checked against a file it wrote, so treat compatibility as likely, not proven. Scan lists, talk groups and the other lists have no CSV yet |
 | Insert, move up, move down, delete all | Partly (add, remove and undo are done; reordering is not) |
 | Model variants with different frequency ranges | Not yet. Different variants cover different bands, so a warning when a channel is outside the radio's range would be useful |
 
@@ -61,9 +61,8 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **Channel and zone CSV import and export,** matching the vendor's columns. It needs no hardware knowledge and makes moving from the vendor software painless.
-2. **Frequency-range warnings** for a channel outside the radio's bands.
-3. **VFO, roaming, APRS position, key functions.** Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
+1. **Frequency-range warnings** for a channel outside the radio's bands.
+2. **VFO, roaming, APRS position, key functions.** Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
 4. **DTMF and the other analog signalling tables.**
 5. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 
