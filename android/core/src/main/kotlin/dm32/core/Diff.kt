@@ -5,7 +5,7 @@ package dm32.core
 class FieldChange(val field: String, val from: String, val to: String)
 
 /** One thing that was added (only on the right), removed (only on the left) or changed. */
-class ItemChange(val kind: String, val label: String, val fields: List<FieldChange> = emptyList())
+class ItemChange(val kind: String, val label: String, val fields: List<FieldChange> = emptyList(), val key: String = "")
 
 class SectionDiff(val key: String, val title: String, val items: List<ItemChange>) {
     val added get() = items.count { it.kind == "added" }
@@ -43,6 +43,13 @@ object Diff {
         else -> a == b
     }
 
+    /** How each section's items are identified when matching two documents. */
+    val KEYS: Map<String, (Map<String, Any?>) -> String> = mapOf(
+        "channels" to { it["name"].toString() }, "talk_groups" to { "${it["id"]}/${it["type"]}" }, "zones" to { it["name"].toString() },
+        "scan_lists" to { it["name"].toString() }, "rx_groups" to { it["name"].toString() }, "radio_ids" to { it["id"].toString() })
+
+    fun keyedSection(doc: Doc, section: String): LinkedHashMap<String, Map<String, Any?>> = keyed(items(doc, section), KEYS.getValue(section))
+
     private fun items(doc: Doc, key: String): List<Map<String, Any?>> = (doc[key] as? List<*>)?.map { it.obj() } ?: emptyList()
 
     /** A readable name for a reference stored as an index (or name) into another section. */
@@ -78,7 +85,7 @@ object Diff {
 
     private class ListDiff
 
-    private fun keyed(list: List<Map<String, Any?>>, key: (Map<String, Any?>) -> String): LinkedHashMap<String, Map<String, Any?>> {
+    fun keyed(list: List<Map<String, Any?>>, key: (Map<String, Any?>) -> String): LinkedHashMap<String, Map<String, Any?>> {
         val seen = HashMap<String, Int>()
         val m = LinkedHashMap<String, Map<String, Any?>>()
         for (it in list) {
@@ -93,10 +100,10 @@ object Diff {
         val out = ArrayList<ItemChange>()
         for ((k, a) in l) {
             val b = r[k]
-            if (b == null) out.add(ItemChange("removed", label(k, a)))
-            else change(a, b).let { if (it.isNotEmpty()) out.add(ItemChange("changed", label(k, b), it)) }
+            if (b == null) out.add(ItemChange("removed", label(k, a), key = k))
+            else change(a, b).let { if (it.isNotEmpty()) out.add(ItemChange("changed", label(k, b), it, k)) }
         }
-        for ((k, b) in r) if (k !in l) out.add(ItemChange("added", label(k, b)))
+        for ((k, b) in r) if (k !in l) out.add(ItemChange("added", label(k, b), key = k))
         return SectionDiff(key, title, out)
     }
 
@@ -108,7 +115,7 @@ object Diff {
             "tx_contact" -> refLabel(doc, "talk_groups", v); "rx_group" -> refLabel(doc, "rx_groups", v); "scan_list" -> refLabel(doc, "scan_lists", v)
             else -> v } }
         sections.add(compare("Channels", "channels", keyed(items(left, "channels")) { it["name"].toString() }, keyed(items(right, "channels")) { it["name"].toString() },
-            { _, c -> "${c["number"]}  ${c["name"]}" }) { a, b -> fields(a, b, chResolve(left), chResolve(right)) })
+            { _, c -> "${c["number"]}  ${c["name"]}" }) { a, b -> fields(a, b, chResolve(left), chResolve(right), skip = setOf("number")) })
 
         // talk groups, matched by ID and type
         sections.add(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups")) { "${it["id"]}/${it["type"]}" }, keyed(items(right, "talk_groups")) { "${it["id"]}/${it["type"]}" },

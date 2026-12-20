@@ -41,8 +41,8 @@ class DiffTest {
         val r = Diff.docs(live, app)
         val ch = section(r, "channels")
         assertEquals(1, ch.removed, ch.items.joinToString { it.label + it.kind })
-        // later channels only moved (their number changed), they are reported as a change of "number" and nothing else
-        for (i in ch.items.filter { it.kind == "changed" }) assertEquals(listOf("number"), i.fields.map { it.field })
+        // later channels only moved: their number is not an edit
+        assertEquals(0, ch.changed)
         assertTrue(section(r, "zones").items.all { it.kind == "changed" })        // zones lost the channel, nothing else
     }
 

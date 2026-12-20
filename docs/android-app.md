@@ -80,3 +80,14 @@ menus, one-key/Fun+), DTMF, emergency systems, encryption keys, boot image.
 - **Compare** shows differences item by item between the app's data and the live radio, the data as loaded, a backup or
   a preset. Items are matched by what they are (channels and zones by name, talk groups by ID and type, contacts by DMR
   ID), so deleting one channel does not make every later channel look changed.
+
+## Edits are visible, and undoable
+
+- Lists (channels, talk groups, zones, contacts) show the edits made since the data was loaded: a deleted item stays in
+  place, crossed out and marked "deleted" with **Undo** instead of Delete; new and edited items carry a "new" / "edited"
+  mark and an **Undo** button. Undo is `Revert.item` in the core: it makes one item match the loaded version (channels,
+  talk groups, zones, scan lists, RX groups and settings by name/ID; contacts by DMR ID), fixing up references by name.
+- The compare view has the same per-item **Undo** plus **Undo all**, against whatever it is comparing with.
+- Radio IDs are not undone one by one. Calibration is never part of any of this.
+- Actions that can't be undone ask first: deleting a preset, clearing loaded data with edits, reading the radio again or
+  closing a preset with unsaved edits, and discarding all edits.

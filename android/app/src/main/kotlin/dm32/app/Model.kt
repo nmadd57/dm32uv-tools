@@ -18,6 +18,7 @@ import dm32.core.Preset
 import dm32.core.PresetError
 import dm32.core.PresetOps
 import dm32.core.PresetStore
+import dm32.core.Revert
 import dm32.core.CsvReport
 import dm32.core.CodecError
 import dm32.core.Doc
@@ -370,7 +371,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     var editingPresetId by mutableStateOf<String?>(null)
     var comparison by mutableStateOf<Comparison?>(null)
     private var compareReturn: Screen = Screen.Home
-    class Comparison(val left: String, val result: DiffResult)
+    class Comparison(val left: String, val result: DiffResult, val ref: Doc, val refContacts: List<Contact>?)
 
     init { refreshPresets() }
 
@@ -529,9 +530,67 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         val d = doc ?: return
         val left = Codeplug(img).export()
         val lc = ct?.let { runCatching { Contacts.decode(it) }.getOrNull() }
-        comparison = Comparison(label, Diff.all(left, d, lc, if (hasContacts && contactsError == null) contactList else null))
+        comparison = Comparison(label, Diff.all(left, d, lc, if (hasContacts && contactsError == null) contactList else null), left, lc)
         compareReturn = from
         screen = Screen.Compare
+    }
+
+    // --- pending edits shown in the lists, and undoing them
+    private var baseDocCache: Pair<Image, Doc>? = null
+    private var baseContactsCache: Pair<ByteArray, List<Contact>>? = null
+
+    /** The data as it was loaded (or last saved), for showing what has been edited since. */
+    fun baseDoc(): Doc? {
+        val b = base ?: return null
+        baseDocCache?.let { if (it.first === b) return it.second }
+        return Codeplug(b).export().also { baseDocCache = b to it }
+    }
+
+    fun baseContacts(): List<Contact>? {
+        val raw = contactsBase ?: return null
+        baseContactsCache?.let { if (it.first === raw) return it.second }
+        return try { Contacts.decode(raw).also { baseContactsCache = raw to it } } catch (e: ContactError) { null }
+    }
+
+    /** Differences between what is loaded and what is edited now (cheap enough to recompute on each change). */
+    fun pendingDiff(): DiffResult? {
+        val b = baseDoc() ?: return null
+        val d = doc ?: return null
+        return Diff.all(b, d, baseContacts(), if (hasContacts && contactsError == null) contactList else null)
+    }
+
+    fun undoPending(section: String, key: String): Boolean {
+        if (section == "contacts") { val ref = baseContacts() ?: return false; return editContacts { Revert.contact(it, ref, key) } }
+        val ref = baseDoc() ?: return false
+        return edit { Revert.item(it, ref, section, key) }
+    }
+
+    /** Undo one difference shown in the compare view: make the app's item match the one it is compared with. */
+    fun undoInComparison(section: String, key: String) {
+        val c = comparison ?: return
+        val ok = if (section == "contacts") { val ref = c.refContacts ?: return; editContacts { Revert.contact(it, ref, key) } }
+                 else edit { Revert.item(it, c.ref, section, key) }
+        if (ok) refreshComparison()
+    }
+
+    fun undoAllInComparison() {
+        val c = comparison ?: return
+        var n = 0
+        if (edit { n = Revert.all(it, c.ref) }) {
+            c.refContacts?.let { ref -> if (hasContacts && contactsError == null) {
+                var cur = contactList
+                for (i in Diff.contacts(ref, cur).items) cur = Revert.contact(cur, ref, i.key)
+                if (cur != contactList) editContacts { cur }
+            } }
+            refreshComparison()
+            notice = if (n == 0 && !hasContacts) "Nothing could be undone here." else "Undid the changes that can be undone one by one."
+        }
+    }
+
+    private fun refreshComparison() {
+        val c = comparison ?: return
+        val d = doc ?: return
+        comparison = Comparison(c.left, Diff.all(c.ref, d, c.refContacts, if (hasContacts && contactsError == null) contactList else null), c.ref, c.refContacts)
     }
 
     fun compareWithLastRead(from: Screen) { val b = base ?: return; finishCompare("the data as it was loaded", b, contactsBase, from) }

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,6 +76,9 @@ import com.journeyapps.barcodescanner.ScanOptions
 import dm32.core.Codeplug
 import dm32.core.Contact
 import dm32.core.Contacts
+import dm32.core.Diff
+import dm32.core.Revert
+import androidx.compose.ui.text.style.TextDecoration
 import dm32.core.Preset
 import dm32.core.PresetOps
 import dm32.core.Ops
@@ -216,6 +221,52 @@ private fun fmtFreq(v: Any?): String = when (v) {
 private fun chans(m: AppModel) = m.doc!!["channels"].arr().map { it.obj() }
 private fun tgs(m: AppModel) = (m.doc!!["talk_groups"] as? List<*>)?.map { it.obj() } ?: emptyList()
 
+enum class Mark { NONE, NEW, EDITED, DELETED }
+class PRow(val item: Map<String, Any?>, val key: String, val mark: Mark)
+
+/** The loaded items with the edits made since overlaid: deleted ones stay in place (to be shown crossed out), new ones follow. */
+fun pendingRows(m: AppModel, section: String): List<PRow> {
+    val base = m.baseDoc() ?: return emptyList()
+    val cur = m.doc ?: return emptyList()
+    val kinds = m.pendingDiff()?.sections?.firstOrNull { it.key == section }?.items?.associate { it.key to it.kind } ?: emptyMap()
+    val b = Diff.keyedSection(base, section)
+    val c = Diff.keyedSection(cur, section)
+    val rows = ArrayList<PRow>()
+    for ((k, item) in b) {
+        if (kinds[k] == "removed") rows.add(PRow(item, k, Mark.DELETED))
+        else c[k]?.let { rows.add(PRow(it, k, if (kinds[k] == "changed") Mark.EDITED else Mark.NONE)) }
+    }
+    for ((k, item) in c) if (kinds[k] == "added") rows.add(PRow(item, k, Mark.NEW))
+    return rows
+}
+
+@Composable
+fun MarkLabel(mark: Mark) {
+    val text = when (mark) { Mark.NEW -> "new"; Mark.EDITED -> "edited"; Mark.DELETED -> "deleted"; else -> return }
+    Text(text, style = MaterialTheme.typography.labelSmall, color = if (mark == Mark.DELETED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(text) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+
+/** Contacts with the edits since loading overlaid: deleted ones stay in place (crossed out), new ones follow. */
+fun contactRows(m: AppModel): List<Pair<Contact, Mark>> {
+    val cur = m.contactList
+    val base = m.baseContacts() ?: return cur.map { it to Mark.NONE }
+    val kinds = Diff.contacts(base, cur).items.associate { it.key to it.kind }
+    val byId = cur.associateBy { it.dmrId.toString() }
+    val rows = ArrayList<Pair<Contact, Mark>>()
+    for (b in base) {
+        val k = b.dmrId.toString()
+        if (kinds[k] == "removed") rows.add(b to Mark.DELETED) else byId[k]?.let { rows.add(it to if (kinds[k] == "changed") Mark.EDITED else Mark.NONE) }
+    }
+    for (c in cur) if (kinds[c.dmrId.toString()] == "added") rows.add(c to Mark.NEW)
+    return rows
+}
+
 /** One visible way into the QR importer from every data screen. */
 @Composable
 fun ScanShareButton(m: AppModel, from: Screen, modifier: Modifier = Modifier.fillMaxWidth()) =
@@ -249,7 +300,9 @@ fun HomeScreen(m: AppModel) {
                 info = "A preset is stored on this phone. You can open it, edit it and save it at any time without a radio. Use the Channels, Talk groups, Zones, Contacts and Settings tabs as usual.") {
                 Text("'${m.presets.firstOrNull { it.id == m.editingPresetId }?.name ?: "preset"}' is open. Nothing here touches a radio.")
                 AppButton(onClick = { m.saveEditedPreset() }, modifier = Modifier.fillMaxWidth(), enabled = m.hasPendingEdits()) { Text("Save preset") }
-                AppOutlinedButton(onClick = { m.closePreset() }, modifier = Modifier.fillMaxWidth()) { Text("Close preset" + if (m.hasPendingEdits()) " (discards unsaved edits)" else "") }
+                var closing by remember { mutableStateOf(false) }
+                AppOutlinedButton(onClick = { if (m.hasPendingEdits()) closing = true else m.closePreset() }, modifier = Modifier.fillMaxWidth()) { Text("Close preset" + if (m.hasPendingEdits()) " (discards unsaved edits)" else "") }
+                if (closing) ConfirmDialog("Close without saving?", "Your unsaved edits to this preset will be lost.", "Close preset", { m.closePreset() }, { closing = false })
             }
             if (m.source == Source.FILE) Panel("Editing an offline backup") {
                 Text("Your edits are kept in the app. Save them to a backup file to keep them; this data can't be written to a radio directly.")
@@ -264,7 +317,9 @@ fun HomeScreen(m: AppModel) {
                 }
                 if (m.liveStatus.isNotBlank()) Text("Live: ${m.liveStatus}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-            AppButton(onClick = { m.readRadio() }, modifier = Modifier.fillMaxWidth()) { Text(if (img == null) "Read radio" else "Read radio again (discards edits)") }
+            var rereading by remember { mutableStateOf(false) }
+            AppButton(onClick = { if (m.hasPendingEdits()) rereading = true else m.readRadio() }, modifier = Modifier.fillMaxWidth()) { Text(if (img == null) "Read radio" else "Read radio again (discards edits)") }
+            if (rereading) ConfirmDialog("Read the radio again?", "Reading replaces the data in the app, so your unsaved edits will be lost.", "Read radio", { m.readRadio() }, { rereading = false })
             AppOutlinedButton(onClick = { m.screen = Screen.Presets }, modifier = Modifier.fillMaxWidth()) { Text("Presets (${m.presets.size})") }
             if (img != null) {
                 var choosing by remember { mutableStateOf(false) }
@@ -304,9 +359,10 @@ fun ContactsScreen(m: AppModel) {
     var confirmWrite by remember { mutableStateOf(false) }
     var replace by remember { mutableStateOf(false) }
     val all = m.contactList
-    val shown = remember(all, query) {
+    val rows = remember(all, m.base) { contactRows(m) }
+    val shown = remember(rows, query) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) all else all.filter { "${it.name} ${it.callsign} ${it.dmrId} ${it.city}".lowercase().contains(q) }
+        if (q.isEmpty()) rows else rows.filter { "${it.first.name} ${it.first.callsign} ${it.first.dmrId} ${it.first.city}".lowercase().contains(q) }
     }
     val openCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.previewCsv(u, replace) }
     val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { u: Uri? -> if (u != null) m.exportContactsCsv(u) }
@@ -339,15 +395,20 @@ fun ContactsScreen(m: AppModel) {
             }
             HorizontalDivider()
             LazyColumn(Modifier.fillMaxSize()) {
-                items(shown, key = { it.dmrId }) { c ->
-                    Row(Modifier.fillMaxWidth().clickable { if (selected.isNotEmpty()) selected = if (c.dmrId in selected) selected - c.dmrId else selected + c.dmrId else editing = c }
+                items(shown, key = { "${it.second}:${it.first.dmrId}" }) { (c, mark) ->
+                    val ghost = mark == Mark.DELETED
+                    val line = if (ghost) TextDecoration.LineThrough else null
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !ghost) { if (selected.isNotEmpty()) selected = if (c.dmrId in selected) selected - c.dmrId else selected + c.dmrId else editing = c }
                         .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = c.dmrId in selected, onCheckedChange = { selected = if (it) selected + c.dmrId else selected - c.dmrId })
-                        Column {
-                            Text(c.name, style = MaterialTheme.typography.titleSmall)
+                        if (ghost) Spacer(Modifier.width(48.dp))
+                        else Checkbox(checked = c.dmrId in selected, onCheckedChange = { selected = if (it) selected + c.dmrId else selected - c.dmrId })
+                        Column(Modifier.weight(1f)) {
+                            Text(c.name, style = MaterialTheme.typography.titleSmall, textDecoration = line, color = if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
                             Text("ID ${c.dmrId}" + (if (c.callsign.isNotEmpty()) " · ${c.callsign}" else "") + (if (c.city.isNotEmpty()) " · ${c.city}" else ""),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = line)
+                            MarkLabel(mark)
                         }
+                        if (mark != Mark.NONE) TextButton(onClick = { m.undoPending("contacts", c.dmrId.toString()) }) { Text("Undo") }
                     }
                     HorizontalDivider()
                 }
@@ -584,6 +645,11 @@ fun CompareScreen(m: AppModel) {
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Panel("This app's data vs ${c.left}", info = "Items are matched by what they are (channels and zones by name, talk groups by ID, contacts by DMR ID), so removing one channel doesn't make every later channel look changed.") {
                 Text(c.result.summary(), style = MaterialTheme.typography.bodyMedium)
+                var undoAll by remember { mutableStateOf(false) }
+                val undoable = c.result.sections.filter { Revert.supported(it.key) }.sumOf { it.items.size }
+                if (undoable > 0) AppOutlinedButton(onClick = { undoAll = true }, modifier = Modifier.fillMaxWidth()) { Text("Undo all $undoable change(s)") }
+                if (undoAll) ConfirmDialog("Undo all changes?", "Every difference listed here is undone in the app's data, so it matches ${c.left}. Radio IDs can't be undone one by one and stay as they are. Nothing is written to a radio.",
+                    "Undo all", { m.undoAllInComparison() }, { undoAll = false })
                 Text("+ only in the app    − only in ${c.left}    ~ differs", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val shown = c.result.sections.filter { it.items.isNotEmpty() }
@@ -595,7 +661,10 @@ fun CompareScreen(m: AppModel) {
                         val mark = when (it.kind) { "added" -> "+"; "removed" -> "−"; else -> "~" }
                         val color = when (it.kind) { "added" -> MaterialTheme.colorScheme.primary; "removed" -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurface }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("$mark ${it.label}", style = MaterialTheme.typography.titleSmall, color = color)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("$mark ${it.label}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = color)
+                                if (Revert.supported(sec.key)) TextButton(onClick = { m.undoInComparison(sec.key, it.key) }) { Text("Undo") }
+                            }
                             it.fields.forEach { f ->
                                 if (f.field.endsWith("(members)")) {
                                     if (f.from.isNotEmpty()) Text("   ${f.field.removeSuffix(" (members)")}: − ${f.from}", style = MaterialTheme.typography.bodySmall)
@@ -620,7 +689,8 @@ fun ChannelsScreen(m: AppModel) {
     var selected by remember { mutableStateOf(setOf<Int>()) }
     var adding by remember { mutableStateOf(false) }
     val all = chans(m)
-    val shown = all.filter { query.isBlank() || (it["name"] as String).contains(query, ignoreCase = true) }
+    val rows = pendingRows(m, "channels")
+    val shown = rows.filter { query.isBlank() || (it.item["name"] as String).contains(query, ignoreCase = true) }
     Page("Channels (${all.size})", actions = {
         if (selected.isNotEmpty()) {
             TextButton(onClick = { m.openShare(ShareSelection(channels = selected.sorted()), Screen.Channels) }) { Text("Share") }
@@ -632,17 +702,24 @@ fun ChannelsScreen(m: AppModel) {
             OutlinedTextField(query, { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             if (selected.isNotEmpty()) Text("${selected.size} selected — tap to toggle", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxSize()) {
-                items(shown, key = { asInt(it["number"])!! }) { c ->
+                items(shown, key = { "${it.mark}:${it.key}" }) { r ->
+                    val c = r.item
                     val n = asInt(c["number"])!!
-                    Column(Modifier.fillMaxWidth().clickable {
+                    val ghost = r.mark == Mark.DELETED
+                    val line = if (ghost) TextDecoration.LineThrough else null
+                    val tint = if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
+                    Column(Modifier.fillMaxWidth().clickable(enabled = !ghost) {
                         if (selected.isNotEmpty()) selected = if (n in selected) selected - n else selected + n else m.screen = Screen.ChannelEdit(n)
                     }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = n in selected, onCheckedChange = { selected = if (it) selected + n else selected - n })
-                            Column {
-                                Text("$n  ${c["name"]}", style = MaterialTheme.typography.titleSmall)
-                                Text("${fmtFreq(c["rx"])} MHz · ${c["mode"]}" + (c["rx_tone"]?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                            if (ghost) Spacer(Modifier.width(48.dp))
+                            else Checkbox(checked = n in selected, onCheckedChange = { selected = if (it) selected + n else selected - n })
+                            Column(Modifier.weight(1f)) {
+                                Text("${if (ghost) "" else "$n  "}${c["name"]}", style = MaterialTheme.typography.titleSmall, textDecoration = line, color = tint)
+                                Text("${fmtFreq(c["rx"])} MHz · ${c["mode"]}" + (c["rx_tone"]?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, textDecoration = line, color = tint)
+                                MarkLabel(r.mark)
                             }
+                            if (r.mark != Mark.NONE) TextButton(onClick = { m.undoPending("channels", r.key) }) { Text("Undo") }
                         }
                     }
                     HorizontalDivider()
@@ -757,6 +834,7 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
 fun TalkGroupsScreen(m: AppModel) {
     var adding by remember { mutableStateOf(false) }
     val list = tgs(m)
+    val rows = pendingRows(m, "talk_groups")
     Page("Talk groups (${list.size})", actions = { TextButton(onClick = { adding = true }) { Text("+ Add") } }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             if (m.hasContacts) item {
@@ -767,14 +845,23 @@ fun TalkGroupsScreen(m: AppModel) {
                 }
                 HorizontalDivider()
             }
-            items(list, key = { asInt(it["index"])!! }) { t ->
+            items(rows, key = { "${it.mark}:${it.key}" }) { r ->
+                val t = r.item
+                val ghost = r.mark == Mark.DELETED
+                val line = if (ghost) TextDecoration.LineThrough else null
+                val tint = if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${t["index"]}  ${t["name"]}", style = MaterialTheme.typography.titleSmall)
-                        Text("ID ${t["id"]} · ${t["type"]}", style = MaterialTheme.typography.bodySmall)
+                        Text("${if (ghost) "" else "${t["index"]}  "}${t["name"]}", style = MaterialTheme.typography.titleSmall, textDecoration = line, color = tint)
+                        Text("ID ${t["id"]} · ${t["type"]}", style = MaterialTheme.typography.bodySmall, textDecoration = line, color = tint)
+                        MarkLabel(r.mark)
                     }
-                    TextButton(onClick = { m.openShare(ShareSelection(talkGroups = listOf(asInt(t["index"])!!)), Screen.TalkGroups) }) { Text("Share") }
-                    TextButton(onClick = { m.edit { Ops.removeTalkGroup(it, t["index"]) } }) { Text("Delete") }
+                    if (ghost) TextButton(onClick = { m.undoPending("talk_groups", r.key) }) { Text("Undo") }
+                    else {
+                        TextButton(onClick = { m.openShare(ShareSelection(talkGroups = listOf(asInt(t["index"])!!)), Screen.TalkGroups) }) { Text("Share") }
+                        if (r.mark != Mark.NONE) TextButton(onClick = { m.undoPending("talk_groups", r.key) }) { Text("Undo") }
+                        TextButton(onClick = { m.edit { Ops.removeTalkGroup(it, t["index"]) } }) { Text("Delete") }
+                    }
                 }
                 HorizontalDivider()
             }
@@ -805,18 +892,28 @@ fun TalkGroupsScreen(m: AppModel) {
 fun ZonesScreen(m: AppModel) {
     var adding by remember { mutableStateOf(false) }
     val zones = (m.doc!!["zones"] as? List<*>)?.map { it.obj() } ?: emptyList()
+    val rows = pendingRows(m, "zones")
     Page("Zones (${zones.size})", actions = { TextButton(onClick = { adding = true }) { Text("+ Add") } }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             item { Column(Modifier.padding(16.dp)) { ScanShareButton(m, Screen.Zones) }; HorizontalDivider() }
-            items(zones, key = { asInt(it["number"])!! }) { z ->
+            items(rows, key = { "${it.mark}:${it.key}" }) { r ->
+                val z = r.item
                 val n = asInt(z["number"])!!
-                Row(Modifier.fillMaxWidth().clickable { m.screen = Screen.ZoneEdit(n) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val ghost = r.mark == Mark.DELETED
+                val line = if (ghost) TextDecoration.LineThrough else null
+                val tint = if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
+                Row(Modifier.fillMaxWidth().clickable(enabled = !ghost) { m.screen = Screen.ZoneEdit(n) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("$n  ${z["name"]}", style = MaterialTheme.typography.titleSmall)
-                        Text("${z["channels"].arr().size} channels", style = MaterialTheme.typography.bodySmall)
+                        Text("${if (ghost) "" else "$n  "}${z["name"]}", style = MaterialTheme.typography.titleSmall, textDecoration = line, color = tint)
+                        Text("${z["channels"].arr().size} channels", style = MaterialTheme.typography.bodySmall, textDecoration = line, color = tint)
+                        MarkLabel(r.mark)
                     }
-                    TextButton(onClick = { m.openShare(ShareSelection(zones = listOf(n)), Screen.Zones) }) { Text("Share") }
-                    TextButton(onClick = { m.edit { Ops.removeZone(it, n) } }) { Text("Delete") }
+                    if (ghost) TextButton(onClick = { m.undoPending("zones", r.key) }) { Text("Undo") }
+                    else {
+                        TextButton(onClick = { m.openShare(ShareSelection(zones = listOf(n)), Screen.Zones) }) { Text("Share") }
+                        if (r.mark != Mark.NONE) TextButton(onClick = { m.undoPending("zones", r.key) }) { Text("Undo") }
+                        TextButton(onClick = { m.edit { Ops.removeZone(it, n) } }) { Text("Delete") }
+                    }
                 }
                 HorizontalDivider()
             }
@@ -1018,7 +1115,9 @@ fun WriteScreen(m: AppModel) {
             else Text("This data is offline, so it can't be written to a radio from here. Save it instead, or apply it to data read from a radio.", style = MaterialTheme.typography.bodySmall)
             AppOutlinedButton(onClick = { m.compareWithLastRead(Screen.Write) }, modifier = Modifier.fillMaxWidth()) { Text("See every change, item by item") }
             SaveBackupButton(m)
-            if (m.changedBlocks.isNotEmpty()) TextButton(onClick = { m.discardEdits() }) { Text("Discard all edits") }
+            var discarding by remember { mutableStateOf(false) }
+            if (m.changedBlocks.isNotEmpty()) TextButton(onClick = { discarding = true }) { Text("Discard all edits") }
+            if (discarding) ConfirmDialog("Discard all edits?", "Every unsaved edit is removed and the data goes back to how it was loaded.", "Discard", { m.discardEdits() }, { discarding = false })
         }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Write to the radio?") },
