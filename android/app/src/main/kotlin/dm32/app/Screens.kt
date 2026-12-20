@@ -41,7 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,9 +67,17 @@ import dm32.core.obj
 import kotlinx.coroutines.delay
 
 // ============================================================================ shell
+val LocalLive = compositionLocalOf { false }
+
 @Composable
 fun App(m: AppModel) {
     BackHandler(enabled = m.screen != Screen.Home) { m.back() }
+    CompositionLocalProvider(LocalLive provides m.liveOn) { Screens(m) }
+    AppDialogs(m)
+}
+
+@Composable
+private fun Screens(m: AppModel) {
     when (val s = m.screen) {
         Screen.Home -> HomeScreen(m)
         Screen.Channels -> ChannelsScreen(m)
@@ -81,6 +91,10 @@ fun App(m: AppModel) {
         Screen.Backup -> BackupScreen(m)
         Screen.Write -> WriteScreen(m)
     }
+}
+
+@Composable
+private fun AppDialogs(m: AppModel) {
     val view = LocalView.current
     SideEffect { view.keepScreenOn = m.busy != null }          // never let the phone sleep mid-transfer
     m.busy?.let { title ->
@@ -110,7 +124,7 @@ fun App(m: AppModel) {
 @Composable
 fun Page(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
     Scaffold(topBar = {
-        TopAppBar(title = { Text(title) },
+        TopAppBar(title = { Text(if (LocalLive.current) "● LIVE  $title" else title) },
             navigationIcon = { if (onBack != null) TextButton(onClick = onBack) { Text("‹ Back") } },
             actions = { actions() })
     }, content = content)
@@ -166,6 +180,19 @@ fun HomeScreen(m: AppModel) {
                         if (m.changedBlocks.isNotEmpty()) Text("Unsaved edits touch ${m.changedBlocks.size} block(s).", color = MaterialTheme.colorScheme.primary)
                         m.lastBackup?.let { Text("Safety backup: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
                     }
+                }
+            }
+            if (m.base != null && (m.source == Source.RADIO || m.source == Source.DEMO)) Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Live update mode", style = MaterialTheme.typography.titleSmall)
+                            Text("Each edit is written to the radio as soon as you make it. The cable stays connected and the radio stays in programming mode until you switch this off.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = m.liveOn, onCheckedChange = { if (it) m.startLive() else m.stopLive() })
+                    }
+                    if (m.liveStatus.isNotBlank()) Text("Live: ${m.liveStatus}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
             Button(onClick = { m.readRadio() }, modifier = Modifier.fillMaxWidth()) { Text(if (m.base == null) "Read radio" else "Read radio again (discards edits)") }

@@ -15,6 +15,7 @@ import dm32.core.Image
 import dm32.core.ImageError
 import dm32.core.Json
 import dm32.core.LinkError
+import dm32.core.LiveSession
 import dm32.core.Ops
 import dm32.core.PlanError
 import dm32.core.Radio
@@ -67,6 +68,11 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     var notice by mutableStateOf<String?>(null)
     var lastBackup by mutableStateOf<String?>(null)
     val logLines = mutableStateListOf<String>()
+
+    // live mode: one open programming session, each edit is written as soon as it is made
+    private var liveSession: LiveSession? = null
+    var liveOn by mutableStateOf(false)
+    var liveStatus by mutableStateOf("")
 
     private var contacts: ByteArray? = null
     private var contactsStart: Int? = null
@@ -140,6 +146,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun unload() {
+        endLive()
         screen = Screen.Home                           // leave the data screens before their data disappears
         base = null; doc = null; changedBlocks = emptyList(); source = Source.NONE
     }
@@ -156,6 +163,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun doRead() = launchBusy("Reading radio…") {
+        endLive()
         val r = openRadio()
         try {
             val b = Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress)
@@ -183,10 +191,56 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             Codeplug(scratch).apply(copy)
             changedBlocks = scratch.diff(b).map { it.id }
             doc = copy
+            if (liveOn) pushLive()
             true
         } catch (e: Exception) {
             notice = describe(e)
             false
+        }
+    }
+
+    // ------------------------------------------------------------------ live mode
+    private fun endLive() {
+        val s = liveSession ?: return
+        liveSession = null
+        liveOn = false
+        runCatching { s.close() }
+    }
+
+    fun startLive() {
+        val b = base ?: return
+        if (source != Source.RADIO && source != Source.DEMO) { notice = "Live mode needs data read from the radio."; return }
+        if (changedBlocks.isNotEmpty()) { notice = "Write or discard your pending edits first (Review & write)."; return }
+        launchBusy("Starting live mode…") {
+            val r = openRadio()
+            try { liveSession = LiveSession.open(r, b, log = ::log) } catch (e: Throwable) { runCatching { r.close() }; throw e }
+            liveOn = true
+            liveStatus = "connected: edits are written to the radio as you make them"
+        }
+    }
+
+    fun stopLive() {
+        viewModelScope.launch(Dispatchers.IO) { endLive(); liveStatus = "" }
+    }
+
+    /** Write the edit that was just validated. On any failure the session ends and the edit stays pending. */
+    private fun pushLive() {
+        val s = liveSession ?: return
+        val d = doc ?: return
+        val cur = base ?: return
+        launchBusy("Updating radio…") {
+            try {
+                val work = Image(cur.raw, cur.meta)
+                Codeplug(work).apply(d)
+                val ids = s.push(work) { done, total -> progress = done / total.toFloat() }
+                base = s.current
+                changedBlocks = emptyList()
+                liveStatus = if (ids.isEmpty()) "no change to write" else "wrote ${ids.size} block(s): " + ids.joinToString { "0x%02X".format(it) }
+            } catch (e: Throwable) {
+                endLive()
+                liveStatus = "ended after an error"
+                throw e
+            }
         }
     }
 
