@@ -118,6 +118,11 @@ object Diff {
         sections.add(compare("Channels", "channels", keyed(items(left, "channels")) { it["name"].toString() }, keyed(items(right, "channels")) { it["name"].toString() },
             { _, c -> "${c["number"]}  ${c["name"]}" }) { a, b -> fields(a, b, chResolve(left), chResolve(right), skip = setOf("number")) })
 
+        // the two VFOs, matched by A / B; references compared by name like channels
+        fun vfos(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["vfo"] as? Map<*, *>)?.forEach { (k, v) -> if (v is Map<*, *>) m[k as String] = v.obj() } }
+        sections.add(compare("VFOs", "vfo", vfos(left), vfos(right), { k, _ -> "VFO ${k.uppercase()}" }) { a, b -> fields(a, b, chResolve(left), chResolve(right)) })
+
         // talk groups, matched by ID and type
         sections.add(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups")) { "${it["id"]}/${it["type"]}" }, keyed(items(right, "talk_groups")) { "${it["id"]}/${it["type"]}" },
             { _, t -> "${t["name"]}  (${t["id"]})" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })

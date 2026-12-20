@@ -342,7 +342,7 @@ class Codeplug:
 
     # ================================================================ VFO A / VFO B
     # Two ordinary 48-byte channel records at the end of block 0x41 (spec: "0x41 - VFO A / VFO B Channel Records").
-    # They are NOT part of export()/apply(); the `vfo` CLI command edits them. The VFO talk group lives in block
+    # They are the "vfo" section of export()/apply(). The VFO talk group lives in block
     # 0x43 and the reference implementation leaves it read-only, so it is not editable here either. A VFO has no
     # name of its own (the bytes are blank on a factory radio), so the name cannot be changed.
     def _vfo_rec(self, which):
@@ -356,7 +356,10 @@ class Codeplug:
         return self.img.page(VFO_PAGE)[o:o + CH_SIZE]
 
     def decode_vfo(self):
-        """{'a': {...}, 'b': {...}} in the channel field vocabulary, without 'number', 'name' or 'tx_contact'."""
+        """{'a': {...}, 'b': {...}} in the channel field vocabulary, without 'number', 'name' or 'tx_contact'.
+        Empty when the image has no block 0x41."""
+        if not self.img.has(VFO_PAGE):
+            return {}
         names = self._names()
         out = {}
         for w in VFO_OFFSETS:
@@ -380,7 +383,14 @@ class Codeplug:
                     raise PlanError("the VFO talk group is not editable (the protocol notes call it read-only)")
                 if "name" in d:
                     raise PlanError("a VFO has no name")
-                self._apply_channel(self._vfo_rec(w), d, f"VFO {w.upper()}", names)
+                rec = self._vfo_rec(w)
+                cur = self.decode_channel(bytes(rec), 0, names)
+                if "mode" in d and d["mode"] != cur["mode"]:
+                    # Switching analog <-> digital redefines some fields. Values that just repeat what the VFO had
+                    # (an edited export carries all of them) are ignored; a real change to a field the new mode
+                    # does not have is still refused by _apply_channel.
+                    d = {k: v for k, v in d.items() if k == "mode" or k not in cur or v != cur[k]}
+                self._apply_channel(rec, d, f"VFO {w.upper()}", names)
         except Exception:
             for w, b in saved.items():          # a refused edit changes nothing, not even part of it
                 self._vfo_rec(w)[:] = b
@@ -898,6 +908,7 @@ class Codeplug:
             "radio": {"model": meta.get("model"), "firmware": meta.get("firmware"),
                       "image_sha256": self.img.sha256()},
             "settings": self.decode_settings(),
+            "vfo": self.decode_vfo(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -907,7 +918,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -919,6 +930,8 @@ class Codeplug:
             self.apply_scan_lists(doc["scan_lists"])
         if "settings" in doc:
             self.apply_settings(doc["settings"])
+        if "vfo" in doc:
+            self.apply_vfo(doc["vfo"])
         if "talk_groups" in doc:
             self.apply_talk_groups(doc["talk_groups"])
         if "rx_groups" in doc:

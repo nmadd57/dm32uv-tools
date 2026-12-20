@@ -18,7 +18,7 @@ How to read the status column:
 | Area | What it holds | Status |
 |---|---|---|
 | Channel | Analog and digital channels | Done |
-| VFO A / VFO B | The two free-tuning channels | Command line only: `dm32 vfo show\|set` (frequencies, mode, power, bandwidth, tones). The VFO talk group and name are not editable. Not in the apps yet. |
+| VFO A / VFO B | The two free-tuning channels | Yes, on all three: frequencies, mode, power, bandwidth and tones (`dm32 vfo`, a VFO group on the web and Android Channels screens, and the compare and undo views). The VFO talk group and name are not editable. |
 | Zone | Named groups of channels | Done |
 | Scan | Scan lists | Done |
 | Roaming zone, roaming channel | Repeater roaming lists | Not yet (record sizes confirmed, fields derived) |
@@ -61,7 +61,7 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **Roaming, APRS position, key functions** (VFO is done on the command line; the apps still need it). Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
+1. **Roaming, APRS position, key functions.** Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
 2. **DTMF and the other analog signalling tables.**
 3. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 

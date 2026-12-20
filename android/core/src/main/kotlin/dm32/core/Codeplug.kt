@@ -32,6 +32,9 @@ class Codeplug(val img: Image) {
         const val CH_FIRST = 0x12
         const val CH_LAST = 0x41
         const val CH_SIZE = 48
+        const val VFO_PAGE = 0x41
+        val VFO_OFFSETS = linkedMapOf("a" to 0x0F9F, "b" to 0x0FCF)
+        const val VFO_MAX_CHANNELS = 4000      // the channel list can never reach the VFO records at this size (see the spec)
         const val MAX_CHANNELS = 4000
         const val TXC_A = 0x42
         const val TXC_B = 0x43
@@ -159,7 +162,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
         fun channelChoices(key: String): List<String>? =
@@ -270,6 +273,56 @@ class Codeplug(val img: Image) {
         return d
     }
 
+    // ================================================================ VFO A / VFO B
+    // Two ordinary 48-byte channel records at the end of block 0x41, the "vfo" section of export()/apply(). The VFO
+    // talk group lives in block 0x43 and is left alone (the protocol notes call it read-only); a VFO has no name.
+    private fun vfoRec(which: String): Page {
+        val o = VFO_OFFSETS[which] ?: throw PlanError("unknown VFO '$which': use 'a' or 'b'")
+        if (!img.has(VFO_PAGE)) throw PlanError("this image has no VFO block (0x${"%02X".format(VFO_PAGE)})")
+        if (channelCount() > VFO_MAX_CHANNELS) throw PlanError("the channel list reaches the VFO records: refusing to touch them")
+        return img.page(VFO_PAGE).sub(o, CH_SIZE)
+    }
+
+    /** {"a": {...}, "b": {...}} in the channel field vocabulary, without number, name or tx_contact. Empty without block 0x41. */
+    fun decodeVfo(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(VFO_PAGE)) return out
+        val names = names()
+        for (w in VFO_OFFSETS.keys) {
+            val d = decodeChannel(Page(vfoRec(w).bytes(), 0, CH_SIZE), 0, names)
+            d.remove("number"); d.remove("name")
+            out[w] = d
+        }
+        return out
+    }
+
+    fun applyVfo(vfo: Map<String, Any?>) {
+        val extra = vfo.keys - VFO_OFFSETS.keys
+        if (extra.isNotEmpty()) throw PlanError("unknown VFO key(s): ${extra.sorted()}")
+        val names = names()
+        val saved = VFO_OFFSETS.keys.associateWith { vfoRec(it).bytes() }
+        try {
+            for ((w, v) in vfo) {
+                var d = LinkedHashMap(v.obj())
+                d.remove("number")
+                if ("tx_contact" in d) throw PlanError("the VFO talk group is not editable (the protocol notes call it read-only)")
+                if ("name" in d) throw PlanError("a VFO has no name")
+                val rec = vfoRec(w)
+                val cur = decodeChannel(Page(rec.bytes(), 0, CH_SIZE), 0, names)
+                if (d.containsKey("mode") && d["mode"] != cur["mode"]) {
+                    // Switching analog <-> digital redefines some fields. Values that just repeat what the VFO had
+                    // (an edited export carries all of them) are ignored; a real change to a field the new mode
+                    // does not have is still refused by applyChannel.
+                    d = LinkedHashMap(d.filter { (k, x) -> k == "mode" || k !in cur || !numEq(x, cur[k]) })
+                }
+                applyChannel(rec, d, "VFO ${w.uppercase()}", names)
+            }
+        } catch (e: Exception) {
+            for ((w, b) in saved) vfoRec(w).put(0, b)           // a refused edit changes nothing, not even part of it
+            throw e
+        }
+    }
+
     private fun freqOrRaw(rec: Page, off: Int): Any? = try {
         Codec.decodeFreq(rec.bytes(off, 4))
     } catch (e: CodecError) {
@@ -293,8 +346,8 @@ class Codeplug(val img: Image) {
 
     private fun freqChanged(new: Any?, cur: Any?): Boolean = !numEq(new, cur)
 
-    private fun applyChannel(rec: Page, d: Map<String, Any?>, n: Int, names: Names) {
-        var cur = decodeChannel(rec, n, names)
+    private fun applyChannel(rec: Page, d: Map<String, Any?>, n: Any, names: Names) {
+        var cur = decodeChannel(rec, 0, names)
         val unknown = d.keys - CH_ALLOWED
         if (unknown.isNotEmpty()) throw PlanError("channel $n: unknown field(s) ${unknown.sorted()}")
         // mode first: it redefines bytes 0x1D / 0x1F
@@ -308,7 +361,7 @@ class Codeplug(val img: Image) {
                 if (family(raw) == "digital") rec[0x1D] = 0x01          // color code 1, TS1
             }
             rec[0x18] = (rec[0x18] and 0x0F) or (raw shl 4)
-            cur = decodeChannel(rec, n, names)
+            cur = decodeChannel(rec, 0, names)
         }
         val fam = family(rec[0x18] shr 4)
         if (d.containsKey("name") && d["name"] != cur["name"]) {
@@ -858,6 +911,7 @@ class Codeplug(val img: Image) {
         doc["radio"] = linkedMapOf<String, Any?>("model" to img.meta["model"], "firmware" to img.meta["firmware"],
             "image_sha256" to img.sha256())
         doc["settings"] = decodeSettings()
+        doc["vfo"] = decodeVfo()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -875,6 +929,7 @@ class Codeplug(val img: Image) {
         val oldNames = names()                     // before any edit: exported names refer to this state
         if ("scan_lists" in doc) applyScanLists(doc["scan_lists"].arr())
         if ("settings" in doc) applySettings(doc["settings"].obj())
+        if ("vfo" in doc) applyVfo(doc["vfo"].obj())
         if ("talk_groups" in doc) applyTalkGroups(doc["talk_groups"].arr())
         if ("rx_groups" in doc) applyRxGroups(doc["rx_groups"].arr())
         if ("radio_ids" in doc) applyRadioIds(doc["radio_ids"].arr())

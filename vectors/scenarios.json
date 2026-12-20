@@ -611,6 +611,106 @@
      }
     }
    ]
+  },
+  {
+   "name": "vfo_frequencies",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "rx": 147.435,
+      "tx": 147.435
+     }
+    },
+    {
+     "update": [
+      "vfo",
+      "b"
+     ],
+     "values": {
+      "rx": 433.5,
+      "tx": 438.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_power_bandwidth_tones",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "power": "low",
+      "bandwidth": "12.5k",
+      "rx_tone": "88.5",
+      "tx_tone": "88.5"
+     }
+    },
+    {
+     "update": [
+      "vfo",
+      "b"
+     ],
+     "values": {
+      "power": "mid",
+      "bandwidth": "25k"
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_mode_switch",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "mode": "digital"
+     }
+    },
+    {
+     "update": [
+      "vfo",
+      "b"
+     ],
+     "values": {
+      "mode": "analog"
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_tone_cleared",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "rx_tone": "100.0",
+      "tx_tone": "100.0"
+     }
+    },
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "rx_tone": null,
+      "tx_tone": null
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -1223,6 +1323,104 @@
      "op": "import_zones_csv",
      "args": {
       "text": "Zone Name,Channel Members\nZ,#9999\n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_name",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "name": "X"
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_tx_contact",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "b"
+     ],
+     "values": {
+      "tx_contact": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_bad_power",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "power": "huge"
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_bad_mode",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "mode": "warp"
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_freq_out_of_range",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "b"
+     ],
+     "values": {
+      "rx": 5000.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "vfo",
+      "a"
+     ],
+     "values": {
+      "nonsense": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "vfo_unknown_vfo",
+   "steps": [
+    {
+     "set": [
+      "vfo",
+      "c"
+     ],
+     "value": {
+      "rx": 146.5
      }
     }
    ]

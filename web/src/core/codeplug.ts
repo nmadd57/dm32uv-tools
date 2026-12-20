@@ -15,6 +15,8 @@ interface ChField { key: string; off: number; mask: number; kind: Kind; family: 
 interface SetField { key: string; off: number; mask: number; kind: Kind; add: number }
 
 export const CH_FIRST = 0x12, CH_LAST = 0x41, CH_SIZE = 48, MAX_CHANNELS = 4000;
+export const VFO_PAGE = 0x41, VFO_OFFSETS: Record<string, number> = { a: 0x0f9f, b: 0x0fcf };
+const VFO_MAX_CHANNELS = 4000;      // the channel list can never reach the VFO records at this size (see the spec)
 export const TXC_A = 0x42, TXC_B = 0x43, TG_BLOCK = 0x44, RXG_BLOCK = 0x0f, SCAN_BLOCK = 0x11;
 export const ZONE_FIRST = 0x5c, ZONE_LAST = 0x64, ZONE_SIZE = 145, ZONES_PER_BLOCK = 28, MAX_ZONES = 250;
 export const RID_BLOCK = 0x67, QT_BLOCK = 0x0a, QT_MAX = 20, QT_MAXLEN = 127, SET_BLOCK = 0x04, SCAN_MAX = 32, SCAN_SLOTS = 15;
@@ -86,7 +88,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -215,6 +217,58 @@ export class Codeplug {
     }
   }
 
+  // ================================================================ VFO A / VFO B
+  // Two ordinary 48-byte channel records at the end of block 0x41, the "vfo" section of export()/apply(). The VFO
+  // talk group lives in block 0x43 and is left alone (the protocol notes call it read-only); a VFO has no name.
+  private vfoRec(which: string): Page {
+    const o = VFO_OFFSETS[which];
+    if (o === undefined) throw new PlanError(`unknown VFO '${which}': use 'a' or 'b'`);
+    if (!this.img.has(VFO_PAGE)) throw new PlanError(`this image has no VFO block (0x${VFO_PAGE.toString(16).toUpperCase().padStart(2, "0")})`);
+    if (this.channelCount() > VFO_MAX_CHANNELS) throw new PlanError("the channel list reaches the VFO records: refusing to touch them");
+    return this.img.page(VFO_PAGE).sub(o, CH_SIZE);
+  }
+
+  /** {a: {...}, b: {...}} in the channel field vocabulary, without number, name or tx_contact. Empty without block 0x41. */
+  decodeVfo(): Doc {
+    const out: Doc = {};
+    if (!this.img.has(VFO_PAGE)) return out;
+    const names = this.names();
+    for (const w of Object.keys(VFO_OFFSETS)) {
+      const rec = this.vfoRec(w).bytes();
+      const d = this.decodeChannel(new Page(rec, 0, CH_SIZE), 0, names);
+      delete d.number; delete d.name;
+      out[w] = d;
+    }
+    return out;
+  }
+
+  applyVfo(vfo: Doc) {
+    const extra = Object.keys(vfo).filter((k) => !(k in VFO_OFFSETS));
+    if (extra.length) throw new PlanError(`unknown VFO key(s): ${JSON.stringify(extra.sort())}`);
+    const names = this.names();
+    const saved = Object.keys(VFO_OFFSETS).map((w) => [w, this.vfoRec(w).bytes()] as const);
+    try {
+      for (const [w, v] of Object.entries(vfo)) {
+        let d: Doc = { ...obj(v) };
+        delete d.number;
+        if (has(d, "tx_contact")) throw new PlanError("the VFO talk group is not editable (the protocol notes call it read-only)");
+        if (has(d, "name")) throw new PlanError("a VFO has no name");
+        const rec = this.vfoRec(w);
+        const cur = this.decodeChannel(new Page(rec.bytes(), 0, CH_SIZE), 0, names);
+        if (has(d, "mode") && d.mode !== cur.mode) {
+          // Switching analog <-> digital redefines some fields. Values that just repeat what the VFO had (an edited
+          // export carries all of them) are ignored; a real change to a field the new mode does not have is still
+          // refused by applyChannel.
+          d = Object.fromEntries(Object.entries(d).filter(([k, x]) => k === "mode" || !(k in cur) || !numEq(x, cur[k])));
+        }
+        this.applyChannel(rec, d, `VFO ${w.toUpperCase()}`, names);
+      }
+    } catch (e) {
+      for (const [w, b] of saved) this.vfoRec(w).put(0, b);           // a refused edit changes nothing, not even part of it
+      throw e;
+    }
+  }
+
   decodeChannels(names = new Names()): Doc[] {
     const out: Doc[] = [];
     for (let n = 1; n <= this.channelCount(); n++) {
@@ -230,8 +284,8 @@ export class Codeplug {
     return out;
   }
 
-  private applyChannel(rec: Page, d: Doc, n: number, names: Names) {
-    let cur = this.decodeChannel(rec, n, names);
+  private applyChannel(rec: Page, d: Doc, n: number | string, names: Names) {
+    let cur = this.decodeChannel(rec, 0, names);
     const unknown = Object.keys(d).filter((k) => !CH_ALLOWED.has(k));
     if (unknown.length) throw new PlanError(`channel ${n}: unknown field(s) ${JSON.stringify(unknown.sort())}`);
     // mode first: it redefines bytes 0x1D / 0x1F
@@ -246,7 +300,7 @@ export class Codeplug {
         if (family(raw) === "digital") rec.set(0x1d, 0x01);        // color code 1, TS1
       }
       rec.set(0x18, (rec.get(0x18) & 0x0f) | (raw << 4));
-      cur = this.decodeChannel(rec, n, names);
+      cur = this.decodeChannel(rec, 0, names);
     }
     const fam = family(rec.get(0x18) >> 4);
     if (has(d, "name") && d.name !== cur.name) {
@@ -760,6 +814,7 @@ export class Codeplug {
     return {
       radio: { model: this.img.meta.model ?? null, firmware: this.img.meta.firmware ?? null, image_sha256: this.img.sha256() },
       settings: this.decodeSettings(),
+      vfo: this.decodeVfo(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -777,6 +832,7 @@ export class Codeplug {
     const oldNames = this.names();                    // before any edit: exported names refer to this state
     if (has(doc, "scan_lists")) this.applyScanLists(arr(doc.scan_lists));
     if (has(doc, "settings")) this.applySettings(obj(doc.settings));
+    if (has(doc, "vfo")) this.applyVfo(obj(doc.vfo));
     if (has(doc, "talk_groups")) this.applyTalkGroups(arr(doc.talk_groups));
     if (has(doc, "rx_groups")) this.applyRxGroups(arr(doc.rx_groups));
     if (has(doc, "radio_ids")) this.applyRadioIds(arr(doc.radio_ids));

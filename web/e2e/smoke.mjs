@@ -23,7 +23,7 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
 
   await page.click("a[href='#/channels']");
   check(await page.locator("details.grp[open]").count() === 0, `${name}: zones start collapsed`);
-  await page.locator("details.grp:not(:has-text('Band check')) > summary").first().click();
+  await page.locator("details.grp:not(:has-text('Band check')):not(:has-text('VFO A / VFO B')) > summary").first().click();
   await page.locator("details.grp[open] li.btnrow").first().click();
   const nameBox = page.locator(".dlg input").first();
   await nameBox.fill("EDITED NAME");
@@ -81,6 +81,17 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.click("button:has-text('Undo')");
   check(await page.locator("text=SMOKE CSV").count() === 0, `${name}: undo removes the imported channel`);
   void chBefore;
+  // VFOs: open the group, edit VFO A's frequency, see it in the list, then undo it
+  await page.locator("summary:has-text('VFO A / VFO B')").click();
+  check(await page.locator("details.grp:has-text('VFO A / VFO B') li.btnrow").count() === 2, `${name}: both VFOs are listed`);
+  await page.locator("details.grp:has-text('VFO A / VFO B') li.btnrow").first().click();
+  await page.locator(".dlg input").first().fill("146.5");
+  await page.click(".dlg button:has-text('Save')");
+  await page.waitForSelector("text=VFO A changed.");
+  check((await page.locator("details.grp:has-text('VFO A / VFO B')").innerText()).includes("146.5 MHz"), `${name}: the VFO shows its new frequency`);
+  await page.click("button:has-text('Undo')");
+  check(!(await page.locator("details.grp:has-text('VFO A / VFO B')").innerText()).includes("146.5 MHz"), `${name}: undo restores the VFO`);
+  await page.locator("summary:has-text('VFO A / VFO B')").click();
   // band check: pick a narrow profile, see the advisory flag and the panel count, then turn it off again
   await page.locator("summary:has-text('Band check')").click();
   await page.selectOption("details.grp:has-text('Band check') select", "v3");

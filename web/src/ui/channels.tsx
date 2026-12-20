@@ -23,6 +23,7 @@ export function Channels() {
   const [zoneDlg, setZoneDlg] = useState<number | "new" | null>(null);
   const [q, setQ] = useState("");
   const [csv, setCsv] = useState(false);
+  const [vfoDlg, setVfoDlg] = useState<string | null>(null);
   const [band, setBand] = useState(readBand);
   if (!loaded) return <Card title="Channels">Read a radio or open a backup first (Radio tab).</Card>;
   const doc = loaded.doc;
@@ -56,6 +57,21 @@ export function Channels() {
         {outside.length > 0 && <ul class="list">{outside.slice(0, 50).map((o) => <li class="btnrow" key={o.number} onClick={() => setEditing(o.number)}><span class="n">{o.number}</span><span class="main"><div class="l1">{o.name}</div><div class="l2">TX {o.tx} MHz</div></span></li>)}</ul>}
         {outside.length > 50 && <p class="small muted">…and {outside.length - 50} more.</p>}
       </Group>
+      {doc.vfo && Object.keys(doc.vfo).length > 0 && (
+        <Group title="VFO A / VFO B" sub="the radio's two free-tuning channels">
+          <p class="small muted">The radio's VFOs are two free-tuning channels. You can change their frequencies, tones, power, bandwidth and mode here. They have no name, and the talk group of a digital VFO is set on the radio.</p>
+          <ul class="list">{Object.keys(doc.vfo as Doc).map((w) => {
+            const v = (doc.vfo as Doc)[w] as Doc;
+            return (
+              <li class="btnrow" key={w} onClick={() => setVfoDlg(w)}>
+                <span class="n">{w.toUpperCase()}</span>
+                <span class="main"><div class="l1">VFO {w.toUpperCase()}</div><div class="l2">{fmt(v.rx)} MHz{v.tx !== v.rx && v.tx !== null ? ` · TX ${fmt(v.tx)}` : v.tx === null ? " · no TX" : ""}{v.rx_tone ? ` · ${v.rx_tone}` : ""}</div></span>
+                <span class={"pill" + (isDigital(v) ? " red" : "")}>{String(v.mode)}</span>
+              </li>
+            );
+          })}</ul>
+        </Group>
+      )}
       {zones.map((z, zi) => {
         const members = chans.filter((c) => (z.channels as number[]).includes(c.number) && match(c));
         if (q && !members.length) return null;
@@ -72,7 +88,39 @@ export function Channels() {
       {adding && <AddChannelDialog kind={adding} onClose={() => setAdding(null)} />}
       {zoneDlg !== null && <ZoneDialog index={zoneDlg} onClose={() => setZoneDlg(null)} />}
       {csv && <ListsCsvDialog onClose={() => setCsv(false)} />}
+      {vfoDlg && <VfoDialog which={vfoDlg} onClose={() => setVfoDlg(null)} />}
     </div>
+  );
+}
+
+function VfoDialog({ which, onClose }: { which: string; onClose: () => void }) {
+  const { loaded } = useStore();
+  const cur: Doc = (loaded!.doc.vfo as Doc)[which] as Doc;
+  const [v, setV] = useState<Doc>({ ...cur });
+  const set = (k: string, val: unknown) => setV((o) => ({ ...o, [k]: val }));
+  const errs: Record<string, string> = {};
+  for (const k of ["rx", "tx"] as const) { try { if (!(k === "tx" && (v[k] === null || v[k] === ""))) { const n = Number(v[k]); if (!Number.isFinite(n)) throw new Error("not a number"); decodeFreq(encodeFreq(n)); } } catch (e) { errs[k] = (e as Error).message; } }
+  for (const k of ["rx_tone", "tx_tone"] as const) { try { if (v[k]) decodeTone(encodeTone(v[k])); } catch (e) { errs[k] = (e as Error).message; } }
+  const bad = Object.keys(errs).length > 0;
+  const modes = ["analog", "digital"]; if (!modes.includes(String(cur.mode))) modes.push(String(cur.mode));
+  const save = () => {
+    const out: Doc = { ...v };
+    for (const k of ["rx", "tx"]) out[k] = out[k] === "" || out[k] === null ? (k === "tx" ? null : out[k]) : Number(out[k]);
+    for (const k of ["rx_tone", "tx_tone"]) if (out[k] === "") out[k] = null;
+    if (edit((d) => { Object.assign((d.vfo as Doc)[which] as Doc, out); }, `VFO ${which.toUpperCase()} changed.`)) onClose();
+  };
+  return (
+    <Dialog title={`VFO ${which.toUpperCase()}`} onClose={onClose} actions={<><span class="grow" /><button class="btn plain" onClick={onClose}>Cancel</button><button class="btn" disabled={bad} onClick={save}>Save</button></>}>
+      <Field label="Mode" info="Analog (FM) or digital (DMR). Switching to digital resets the color code to 1 and the time slot to TS1; set the talk group on the radio."><Select value={String(v.mode)} options={modes.map((x) => [x, x])} onChange={(x) => set("mode", x)} /></Field>
+      <div class="grid">
+        <Field label="RX MHz" error={errs.rx}><TextInput inputMode="decimal" value={fmt(v.rx)} onInput={(x) => set("rx", x)} /></Field>
+        <Field label="TX MHz (blank = no transmit)" error={errs.tx}><TextInput inputMode="decimal" value={fmt(v.tx)} onInput={(x) => set("tx", x)} /></Field>
+        <Field label="RX tone" error={errs.rx_tone}><TextInput value={fmt(v.rx_tone)} placeholder="100.0 or D023N" onInput={(x) => set("rx_tone", x)} /></Field>
+        <Field label="TX tone" error={errs.tx_tone}><TextInput value={fmt(v.tx_tone)} placeholder="100.0 or D023N" onInput={(x) => set("tx_tone", x)} /></Field>
+        <Field label="Power"><Select value={String(v.power)} options={["low", "mid", "high"].map((x) => [x, x])} onChange={(x) => set("power", x)} /></Field>
+        <Field label="Bandwidth"><Select value={String(v.bandwidth)} options={["12.5k", "25k"].map((x) => [x, x])} onChange={(x) => set("bandwidth", x)} /></Field>
+      </div>
+    </Dialog>
   );
 }
 

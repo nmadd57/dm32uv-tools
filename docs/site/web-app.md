@@ -33,7 +33,12 @@ Below the talk group list, a collapsible **Quick text messages** group holds the
 
 **Save encrypted backup…** on the Radio tab asks for a new password twice (at least 8 characters) and downloads a file only that password opens. Opening a protected file, or choosing one to restore, asks for the password and asks again after a wrong one. Encryption happens in your browser with its built-in cryptography, which needs a secure page (https or localhost); the password and the data never leave the page. See [backups](#/docs/backups) for the format and what it does and doesn't protect.
 
+### VFO A / VFO B
+
+The collapsible **VFO A / VFO B** group at the top of the Channels tab lists the radio's two free-tuning channels. Tap one to change its mode (analog or digital), RX and TX frequency, tones, power and bandwidth. A VFO has no name, and the talk group of a digital VFO is set on the radio, not here. A blank TX frequency means no transmit. Switching a VFO to digital resets its color code to 1 and its time slot to TS1. VFO edits go through Review & write like any other edit, and the top-bar Undo reverts them.
+
 ### Band check
+
 
 The collapsible **Band check** group on the Channels tab flags channels whose TX frequency is outside the ranges of a model variant you choose (the five variants the vendor software lists). It is a warning only and never blocks an edit, because the radio does not report which variant it is, so you pick one from your radio's documentation. Receiving is not limited, receive-only channels are skipped, and the choice is remembered in the browser.
 

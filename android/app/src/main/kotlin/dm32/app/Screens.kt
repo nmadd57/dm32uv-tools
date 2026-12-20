@@ -91,6 +91,8 @@ import dm32.core.PresetOps
 import dm32.core.Ops
 import dm32.core.arr
 import dm32.core.asInt
+import dm32.core.Json
+import dm32.core.numEq
 import dm32.core.obj
 import kotlinx.coroutines.delay
 
@@ -956,6 +958,60 @@ private fun ChannelRowView(m: AppModel, r: PRow, selected: Set<Int>, setSelected
     HorizontalDivider()
 }
 
+@Composable
+private fun VfoRowView(m: AppModel, w: String, v: Map<String, Any?>, base: Map<String, Any?>?, onClick: () -> Unit) {
+    val edited = base != null && Json.write(v, sortKeys = true) != Json.write(base, sortKeys = true)
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 40.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("VFO ${w.uppercase()}", style = MaterialTheme.typography.titleSmall)
+                Text("${fmtFreq(v["rx"])} MHz · ${v["mode"]}" + (if (v["tx"] == null) " · no TX" else if (!numEq(v["tx"], v["rx"])) " · TX ${fmtFreq(v["tx"])}" else "") +
+                    (v["rx_tone"]?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                MarkLabel(if (edited) Mark.EDITED else Mark.NONE)
+            }
+            if (edited) TextButton(onClick = { m.undoPending("vfo", w) }) { Text("Undo") }
+        }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun VfoDialog(m: AppModel, w: String, close: () -> Unit) {
+    val v = (m.doc?.get("vfo") as? Map<*, *>)?.get(w)?.obj() ?: run { close(); return }
+    var mode by remember(w) { mutableStateOf(v["mode"].toString()) }
+    var rx by remember(w) { mutableStateOf(fmtFreq(v["rx"])) }
+    var tx by remember(w) { mutableStateOf(if (v["tx"] == null) "" else fmtFreq(v["tx"])) }
+    var rxTone by remember(w) { mutableStateOf((v["rx_tone"] as? String) ?: "") }
+    var txTone by remember(w) { mutableStateOf((v["tx_tone"] as? String) ?: "") }
+    var power by remember(w) { mutableStateOf(v["power"].toString()) }
+    var bw by remember(w) { mutableStateOf(v["bandwidth"].toString()) }
+    val modes = (listOf("analog", "digital") + v["mode"].toString()).distinct()
+    AlertDialog(onDismissRequest = close, title = { Text("VFO ${w.uppercase()}") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("The radio's VFOs are free-tuning channels with no name. The talk group of a digital VFO is set on the radio.", style = MaterialTheme.typography.bodySmall)
+            Choice("Mode", mode, modes) { mode = it }
+            Text("Switching to digital resets the color code to 1 and the time slot to TS1.", style = MaterialTheme.typography.bodySmall)
+            Field("RX MHz", rx, { rx = it }, KeyboardType.Decimal)
+            Field("TX MHz (blank = no transmit)", tx, { tx = it }, KeyboardType.Decimal)
+            Field("RX tone", rxTone, { rxTone = it })
+            Field("TX tone", txTone, { txTone = it })
+            Choice("Power", power, Codeplug.channelChoices("power").orEmpty()) { power = it }
+            Choice("Bandwidth", bw, Codeplug.channelChoices("bandwidth").orEmpty()) { bw = it }
+        }
+    }, confirmButton = {
+        TextButton(onClick = {
+            val rxF = rx.toDoubleOrNull(); val txF = if (tx.isBlank()) null else tx.toDoubleOrNull()
+            if (rxF == null || (tx.isNotBlank() && txF == null)) { m.notice = "Frequencies must be numbers."; return@TextButton }
+            val ok = m.edit { d ->
+                val x = d["vfo"].obj()[w].obj()
+                x["mode"] = mode; x["rx"] = rxF; x["tx"] = txF; x["power"] = power; x["bandwidth"] = bw
+                x["rx_tone"] = rxTone.ifBlank { null }; x["tx_tone"] = txTone.ifBlank { null }
+            }
+            if (ok) close()
+        }) { Text("Save") }
+    }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
+}
+
 /** Channels grouped by zone. Every group starts collapsed; searching opens the groups that contain a match. */
 @Composable
 fun ChannelsScreen(m: AppModel) {
@@ -963,6 +1019,7 @@ fun ChannelsScreen(m: AppModel) {
     var selected by remember { mutableStateOf(setOf<Int>()) }
     var addingChannel by remember { mutableStateOf(false) }
     var addingZone by remember { mutableStateOf(false) }
+    var vfoDlg by remember { mutableStateOf<String?>(null) }
     val channelRows = pendingRows(m, "channels")
     val zoneRows = pendingRows(m, "zones")
     val live = channelRows.filter { it.mark != Mark.DELETED }
@@ -977,6 +1034,7 @@ fun ChannelsScreen(m: AppModel) {
     fun toggle(k: String) { if (k in expanded) expanded.remove(k) else expanded.add(k) }
     val zoneCount = zoneRows.count { it.mark != Mark.DELETED }
     ListsCsvDialogs(m)
+    vfoDlg?.let { VfoDialog(m, it) { vfoDlg = null } }
     if (m.bandPickerOpen) AlertDialog(onDismissRequest = { m.bandPickerOpen = false }, title = { Text("Band check") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1015,6 +1073,12 @@ fun ChannelsScreen(m: AppModel) {
             OutlinedTextField(query, { query = it }, label = { Text("Search channels") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             if (selected.isNotEmpty()) Text("${selected.size} selected — tap to toggle", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxSize()) {
+                val vfos = (m.doc?.get("vfo") as? Map<*, *>)?.entries?.associate { (k, v) -> k.toString() to v.obj() } ?: emptyMap()
+                val vfoBase = m.baseDoc()?.get("vfo") as? Map<*, *>
+                if (q.isEmpty() && vfos.isNotEmpty()) {
+                    item(key = "h:vfo") { GroupHeader("VFO A / VFO B", "the radio's two free-tuning channels", isOpen("vfo"), onToggle = { toggle("vfo") }) }
+                    if (isOpen("vfo")) items(vfos.keys.toList(), key = { "vfo:$it" }) { w -> VfoRowView(m, w, vfos.getValue(w), vfoBase?.get(w)?.obj()) { vfoDlg = w } }
+                }
                 zoneRows.forEach { zr ->
                     val z = zr.item
                     val ghost = zr.mark == Mark.DELETED

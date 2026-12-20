@@ -65,6 +65,8 @@ def _document():
                      "sk1_short": "fm_radio", "sk2_short": "monitor", "long_press_time": 2,
                      "callsign_colour": "yellow", "menu_exit_time": 10, "auto_lock_delay_s": 10,
                      "call_hold_time_s": 3, "active_retries": 3},
+        "vfo": {"a": {"mode": "analog", "rx": 146.52, "tx": 146.52, "power": "mid", "bandwidth": "25k"},
+                "b": {"mode": "digital", "rx": 446.0, "tx": 446.0, "power": "high", "bandwidth": "12.5k"}},
         "radio_ids": [{"index": 1, "id": RADIO_ID, "name": "TESTER"}],
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],
         "talk_groups": [{"index": 1, "name": TG_LOCAL, "id": 4001, "type": "group"},

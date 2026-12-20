@@ -6,7 +6,7 @@ package dm32.core
  * `key` of a [ItemChange] is all that is needed. Works on the document only; nothing touches a radio.
  */
 object Revert {
-    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings")
+    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo")
     fun supported(section: String) = section in SECTIONS || section == "contacts"
 
     private fun copy(v: Any?): Any? = when (v) {
@@ -79,6 +79,15 @@ object Revert {
 
     fun item(target: Doc, ref: Doc, section: String, key: String) {
         if (section == "settings") { target["settings"] = copy(ref["settings"]); return }
+        if (section == "vfo") {                                   // a VFO is put back as a whole, references and all
+            val rv = (ref["vfo"] as? Map<*, *>)?.get(key)?.obj() ?: return
+            @Suppress("UNCHECKED_CAST")
+            val all = (target["vfo"] as? MutableMap<String, Any?>) ?: LinkedHashMap<String, Any?>().also { target["vfo"] = it }
+            @Suppress("UNCHECKED_CAST")
+            val dst = (all[key] as? MutableMap<String, Any?>) ?: LinkedHashMap<String, Any?>().also { all[key] = it }
+            fillChannel(dst, rv, target, ref)
+            return
+        }
         if (section !in SECTIONS) throw PlanError("this kind of change can't be undone one item at a time")
         val t = Diff.keyedSection(target, section)[key]
         val r = Diff.keyedSection(ref, section)[key]

@@ -97,3 +97,35 @@ def test_a_partly_bad_edit_changes_nothing():
     with pytest.raises(Exception):
         Codeplug(img).apply_vfo({"a": {"rx": 146.52, "power": "huge"}, "b": {"rx": 147.0}})
     assert bytes(img.raw) == before
+
+
+def test_switching_mode_in_a_full_export_ignores_the_unchanged_old_fields():
+    img = with_vfos()
+    cp = Codeplug(img)
+    doc = cp.decode_vfo()
+    doc["b"]["mode"] = "analog"                      # B is digital: its export still carries color_code, timeslot, ...
+    cp.apply_vfo(doc)
+    assert cp.decode_vfo()["b"]["mode"] == "analog"
+    assert "timeslot" not in cp.decode_vfo()["b"]
+    doc = cp.decode_vfo(); doc["b"]["mode"] = "digital"
+    cp.apply_vfo(doc)
+    assert cp.decode_vfo()["b"]["mode"] == "digital" and cp.decode_vfo()["b"]["color_code"] == 1
+
+
+def test_a_real_change_to_a_field_the_new_mode_lacks_is_still_refused():
+    img = with_vfos()
+    cp = Codeplug(img)
+    before = bytes(img.raw)
+    with pytest.raises(PlanError):
+        cp.apply_vfo({"b": {"mode": "analog", "timeslot": "TS2"}})
+    assert bytes(img.raw) == before
+
+
+def test_the_export_has_a_vfo_section_that_applies_back_unchanged():
+    img = with_vfos()
+    cp = Codeplug(img)
+    doc = cp.export()
+    assert set(doc["vfo"]) == {"a", "b"}
+    before = bytes(img.raw)
+    cp.apply(doc)
+    assert bytes(img.raw) == before

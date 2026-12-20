@@ -103,6 +103,9 @@ export function docs(left: Doc, right: Doc): DiffResult {
   }
   sections.push(compare("Channels", "channels", lch, rch2, (_, c) => `${c.number}  ${c.name}`,
     (a, b) => fields(a, b, chResolve(left), chResolve(right), ["number"])));
+  // the two VFOs, matched by A / B; references compared by name like channels
+  const vfos = (doc: Doc) => new Map(Object.entries((doc.vfo ?? {}) as Record<string, Rec>));
+  sections.push(compare("VFOs", "vfo", vfos(left), vfos(right), (k) => `VFO ${k.toUpperCase()}`, (a, b) => fields(a, b, chResolve(left), chResolve(right))));
   const tgKey = (r: Rec) => `${r.id}/${r.type}`;
   sections.push(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups"), tgKey), keyed(items(right, "talk_groups"), tgKey), (_, t) => `${t.name}  (${t.id})`,
     (a, b) => fields(a, b, id, id, ["index"])));
