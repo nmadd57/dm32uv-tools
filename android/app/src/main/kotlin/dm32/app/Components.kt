@@ -97,7 +97,7 @@ fun Panel(title: String, info: String? = null, content: @Composable ColumnScope.
 /** A collapsible card with a + / − marker. */
 @Composable
 fun Group(title: String, hint: String? = null, initiallyOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    var open by remember { mutableStateOf(initiallyOpen) }
+    var open by remember(initiallyOpen) { mutableStateOf(initiallyOpen) }
     CardSurface {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Collapse" else "Expand") { open = !open }

@@ -211,6 +211,11 @@ private fun fmtFreq(v: Any?): String = when (v) {
 private fun chans(m: AppModel) = m.doc!!["channels"].arr().map { it.obj() }
 private fun tgs(m: AppModel) = (m.doc!!["talk_groups"] as? List<*>)?.map { it.obj() } ?: emptyList()
 
+/** One visible way into the QR importer from every data screen. */
+@Composable
+fun ScanShareButton(m: AppModel, from: Screen, modifier: Modifier = Modifier.fillMaxWidth()) =
+    AppOutlinedButton(onClick = { m.openScan(from) }, modifier = modifier) { Text("Scan a QR code") }
+
 // ============================================================================ home
 @Composable
 fun HomeScreen(m: AppModel) {
@@ -246,10 +251,10 @@ fun HomeScreen(m: AppModel) {
             }
             AppButton(onClick = { m.readRadio() }, modifier = Modifier.fillMaxWidth()) { Text(if (img == null) "Read radio" else "Read radio again (discards edits)") }
             AppOutlinedButton(onClick = { m.startDemo() }, modifier = Modifier.fillMaxWidth()) { Text("Try the demo radio") }
+            ScanShareButton(m, Screen.Home)
             AppOutlinedButton(onClick = { openBackup.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Open a backup file") }
-            Group("More", "Backup & restore, shared channels, review & write", initiallyOpen = img != null) {
+            Group("More", "Review & write, contacts, backup & restore", initiallyOpen = img != null) {
                 if (img != null) {
-                    AppOutlinedButton(onClick = { m.screen = Screen.ShareScan }, modifier = Modifier.fillMaxWidth()) { Text("Scan a QR code (channels, talk groups, zones, contacts)") }
                     AppOutlinedButton(onClick = { m.screen = Screen.Write }, modifier = Modifier.fillMaxWidth()) { Text("Review & write to radio") }
                 }
                 if (img != null && m.hasContacts) AppOutlinedButton(onClick = { m.screen = Screen.Contacts }, modifier = Modifier.fillMaxWidth()) { Text("DMR contacts (${m.contactList.size})") }
@@ -290,6 +295,7 @@ fun ContactsScreen(m: AppModel) {
                     Text("${m.contactBlocksChanged} contact block(s) differ from the radio.", style = MaterialTheme.typography.bodyMedium)
                     AppButton(onClick = { confirmWrite = true }, modifier = Modifier.fillMaxWidth(), enabled = m.source == Source.RADIO || m.source == Source.DEMO) { Text("Write contacts to radio") }
                 }
+                ScanShareButton(m, Screen.Contacts)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppOutlinedButton(onClick = { openCsv.launch(arrayOf("text/*", "application/*")) }, modifier = Modifier.weight(1f)) { Text("Import CSV") }
                     AppOutlinedButton(onClick = { saveCsv.launch("dm32-contacts.csv") }, modifier = Modifier.weight(1f)) { Text("Export CSV") }
@@ -387,6 +393,7 @@ fun ChannelsScreen(m: AppModel) {
         } else TextButton(onClick = { adding = true }) { Text("+ Add") }
     }) { pad ->
         Column(Modifier.padding(pad)) {
+            ScanShareButton(m, Screen.Channels, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             OutlinedTextField(query, { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             if (selected.isNotEmpty()) Text("${selected.size} selected — tap to toggle", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxSize()) {
@@ -520,6 +527,8 @@ fun TalkGroupsScreen(m: AppModel) {
             if (m.hasContacts) item {
                 Column(Modifier.padding(16.dp)) {
                     AppOutlinedButton(onClick = { m.screen = Screen.Contacts }, modifier = Modifier.fillMaxWidth()) { Text("DMR contacts (${m.contactList.size})") }
+                    Spacer(Modifier.height(8.dp))
+                    ScanShareButton(m, Screen.TalkGroups)
                 }
                 HorizontalDivider()
             }
@@ -563,6 +572,7 @@ fun ZonesScreen(m: AppModel) {
     val zones = (m.doc!!["zones"] as? List<*>)?.map { it.obj() } ?: emptyList()
     Page("Zones (${zones.size})", actions = { TextButton(onClick = { adding = true }) { Text("+ Add") } }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+            item { Column(Modifier.padding(16.dp)) { ScanShareButton(m, Screen.Zones) }; HorizontalDivider() }
             items(zones, key = { asInt(it["number"])!! }) { z ->
                 val n = asInt(z["number"])!!
                 Row(Modifier.fillMaxWidth().clickable { m.screen = Screen.ZoneEdit(n) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -110,6 +110,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         screen = when (screen) {
             is Screen.ChannelEdit -> Screen.Channels
             is Screen.ShareShow -> shareReturn
+            Screen.ShareScan -> scanReturn
             is Screen.ZoneEdit -> Screen.Zones
             Screen.Contacts -> Screen.TalkGroups
             else -> Screen.Home
@@ -353,6 +354,13 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ share
     var shareReturn: Screen = Screen.Channels
+    private var scanReturn: Screen = Screen.Home
+
+    /** Open the QR scanner/import screen; needs loaded data to import into. */
+    fun openScan(from: Screen) {
+        if (doc == null) { notice = "Read the radio, open a backup or try the demo radio first (Radio tab), then scan."; return }
+        scanReturn = from; screen = Screen.ShareScan
+    }
 
     fun openShare(sel: ShareSelection, from: Screen) { shareReturn = from; screen = Screen.ShareShow(sel) }
 
