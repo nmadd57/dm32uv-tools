@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,7 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.journeyapps.barcodescanner.ScanContract
@@ -94,8 +97,12 @@ fun App(m: AppModel) {
         })
     }
     m.notice?.let { msg ->
-        AlertDialog(onDismissRequest = { m.notice = null }, confirmButton = { TextButton(onClick = { m.notice = null }) { Text("OK") } },
-            text = { Text(msg, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyMedium) })
+        val clipboard = LocalClipboardManager.current
+        var copied by remember(msg) { mutableStateOf(false) }
+        AlertDialog(onDismissRequest = { m.notice = null },
+            confirmButton = { TextButton(onClick = { m.notice = null }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { clipboard.setText(AnnotatedString(msg)); copied = true }) { Text(if (copied) "Copied" else "Copy") } },
+            text = { SelectionContainer { Text(msg, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyMedium) } })
     }
 }
 
@@ -146,13 +153,13 @@ fun HomeScreen(m: AppModel) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val img = m.base
-                    if (img == null) {
+                    val d = m.doc
+                    if (img == null || d == null) {
                         Text("No radio data loaded", style = MaterialTheme.typography.titleMedium)
                         Text(cable, style = MaterialTheme.typography.bodySmall)
                         Text("Connect the programming cable through a USB-OTG adapter and switch the radio on normally. " +
                             "Reading takes about 80 seconds.", style = MaterialTheme.typography.bodySmall)
                     } else {
-                        val d = m.doc!!
                         Text("${img.meta["model"] ?: "Radio"}  ${img.meta["firmware"] ?: ""}", style = MaterialTheme.typography.titleMedium)
                         Text("Source: " + when (m.source) { Source.RADIO -> "radio"; Source.DEMO -> "demo radio (fictional data)"; Source.FILE -> "backup file (offline)"; else -> "" })
                         Text("${d["channels"].arr().size} channels · ${(d["zones"] as? List<*>)?.size ?: 0} zones · ${(d["talk_groups"] as? List<*>)?.size ?: 0} talk groups")

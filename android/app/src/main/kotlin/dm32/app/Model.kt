@@ -129,8 +129,9 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ loading
     private fun load(img: Image, ct: ByteArray?, ctStart: Int?, src: Source) {
+        val exported = Codeplug(img).export()          // build everything first, then publish it, doc before base:
+        doc = exported                                 // the UI treats "base != null" as "loaded" and reads doc
         base = img
-        doc = Codeplug(img).export()
         contacts = ct
         contactsStart = ctStart
         changedBlocks = emptyList()
@@ -139,7 +140,8 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun unload() {
-        base = null; doc = null; changedBlocks = emptyList(); source = Source.NONE; screen = Screen.Home
+        screen = Screen.Home                           // leave the data screens before their data disappears
+        base = null; doc = null; changedBlocks = emptyList(); source = Source.NONE
     }
 
     fun readRadio() { useDemo = false; doRead() }
