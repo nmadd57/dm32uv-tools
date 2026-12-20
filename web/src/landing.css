@@ -11,15 +11,16 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--font); }
 a { color: var(--red); }
-.hero { max-width: 760px; margin: 0 auto; padding: 3rem 1.25rem 1rem; text-align: center; }
-.hero img { border-radius: 16px; }
-h1 { font-size: 2.1rem; font-weight: 800; margin: .75rem 0 .5rem; line-height: 1.15; }
+.hero { max-width: 760px; margin: 0 auto; padding: max(2.5rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) 1rem max(1.25rem, env(safe-area-inset-left)); text-align: center; }
+.logo { display: block; margin: 0 auto; width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+h1 { font-size: clamp(1.75rem, 7vw, 2.1rem); overflow-wrap: anywhere; font-weight: 800; margin: .75rem 0 .5rem; line-height: 1.15; }
 h2 { font-size: 1.25rem; font-weight: 800; margin: 2rem 0 .5rem; }
-.lead { font-size: 1.1rem; margin: 0 0 .75rem; }
+.lead { font-size: clamp(1rem, 4.2vw, 1.1rem); margin: 0 0 .75rem; text-align: left; }
+@media (min-width: 600px) { .lead { text-align: center; } }
 .note { color: var(--muted); font-size: .875rem; margin: 0; }
-main { max-width: 760px; margin: 0 auto; padding: 0 1.25rem 1rem; }
-.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .75rem; margin-top: 1.5rem; }
-.card { display: block; background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r); padding: 1rem; text-decoration: none; color: var(--fg); }
+main { max-width: 760px; margin: 0 auto; padding: 0 max(1.25rem, env(safe-area-inset-right)) 1rem max(1.25rem, env(safe-area-inset-left)); }
+.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: .75rem; margin-top: 1.5rem; }
+.card { display: block; min-height: 44px; -webkit-tap-highlight-color: transparent; background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r); padding: 1rem; text-decoration: none; color: var(--fg); }
 .card b { display: block; color: var(--red); font-size: 1.1rem; margin-bottom: .25rem; }
 .card span { color: var(--muted); font-size: .92rem; }
 .card:hover, .card:focus-visible { border-color: var(--red); }
@@ -27,5 +28,9 @@ main { max-width: 760px; margin: 0 auto; padding: 0 1.25rem 1rem; }
 .card.primary b, .card.primary span { color: var(--on-red); }
 ul { padding-left: 1.2rem; margin: 0; }
 li { margin: .35rem 0; }
-footer { max-width: 760px; margin: 2rem auto 0; padding: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; text-align: center; }
+footer { max-width: 760px; margin: 2rem auto 0; padding: 1rem 1rem max(1.25rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; text-align: center; }
 @media (prefers-reduced-motion: no-preference) { .card { transition: border-color .15s; } }
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .75rem; }
+footer a { display: inline-block; padding: .65rem .5rem; min-height: 44px; }
+.card:active { border-color: var(--red); }
+@media (max-width: 380px) { .card { padding: .85rem; } li { margin: .5rem 0; } }

@@ -41,6 +41,7 @@ export function App() {
   return (
     <div class="app">
       <header class="top">
+        <a class="logo-link" href="/" aria-label="DM-32UV Tools home"><img class="logo-sm" src="/favicon-48.png" width="32" height="32" alt="" /></a>
         <div class="grow"><div class="brand">DM-32UV Tools</div><div class="title">{TITLES[route] ?? "Radio"}</div></div>
         {st.loaded && <span class="pill">{st.loaded.source === "demo" ? "demo data" : st.loaded.source}</span>}
         {st.history.length > 0 && <button class="btn sm plain" onClick={undo}>Undo</button>}

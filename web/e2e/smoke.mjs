@@ -65,7 +65,7 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await ctx.close();
 }
 // The landing page: static, no scripts, links to the app, docs, releases and source.
-for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 800 }, "light"], ["desktop-dark", { width: 1200, height: 800 }, "dark"]]) {
+for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 800 }, "light"], ["narrow-dark", { width: 320, height: 640 }, "dark"], ["desktop-dark", { width: 1200, height: 800 }, "dark"]]) {
   const ctx = await browser.newContext({ viewport, colorScheme: scheme });
   const page = await ctx.newPage();
   page.on("console", (m) => { if (m.type() === "error" || /Content Security Policy/i.test(m.text())) problems.push(`[landing ${name}] console: ${m.text()}`); });
@@ -75,6 +75,8 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   for (const [text, href] of [["Web app", "/app/"], ["Android app", "/releases"], ["Documentation", "/app/#/docs"], ["Source code", "/dm32uv-tools"]])
     check((await page.locator("a.card", { has: page.getByText(text, { exact: true }) }).getAttribute("href"))?.endsWith(href), `landing ${name}: ${text} link`);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `landing ${name}: no sideways scroll`);
+  check(await page.evaluate(() => [...document.querySelectorAll("a.card, footer a")].every((a) => a.getBoundingClientRect().height >= 44)), `landing ${name}: tap targets are at least 44px tall`);
+  check(await page.evaluate(() => { const i = document.querySelector("img.logo"); return !!i && i.complete && i.naturalWidth >= 192; }), `landing ${name}: app icon loads`);
   await page.screenshot({ path: `e2e/shots/landing-${name}.png`, fullPage: true });
   await page.click("a.card.primary");
   await page.waitForSelector("text=Nothing loaded");
