@@ -75,9 +75,23 @@ jobs:
         with:
           packages: platforms;android-35 build-tools;35.0.0
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: restore signing key
+        env:
+          KS_B64: ${{ secrets.DM32_KEYSTORE_B64 }}
+          KS_PASSWORD: ${{ secrets.DM32_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/dm32.jks"
+            keytool -list -keystore "$RUNNER_TEMP/dm32.jks" -storepass "$KS_PASSWORD" -alias dm32 > /dev/null
+            echo "signing key restored and verified"
+          else
+            echo "no signing key available (pull request?): using the debug key"
+          fi
       - run: ./gradlew -PwithApp :app:assembleDebug -PversionCode="$RUN_NUMBER" -PversionName="0.1.$RUN_NUMBER"
         env:
           RUN_NUMBER: ${{ github.run_number }}
+          DM32_KEYSTORE: ${{ runner.temp }}/dm32.jks
+          DM32_KEYSTORE_PASSWORD: ${{ secrets.DM32_KEYSTORE_PASSWORD }}
         working-directory: android
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -109,4 +123,4 @@ jobs:
           cp apk/*.apk "dm32-programmer-0.1.$RUN_NUMBER-debug.apk"
           gh release create "$tag" "dm32-programmer-0.1.$RUN_NUMBER-debug.apk" \
             --target "$SHA" --prerelease --title "$tag (debug build)" \
-            --notes "Automatic build of commit ${SHA:0:7}. Debug-signed APK: sideload it. The key changes between builds, so uninstall the previous version first. USB, camera scanning and writing to a radio from the app are unverified on hardware; back up the radio first."
+            --notes "Automatic build of commit ${SHA:0:7}. Sideload it. Signed with the project's stable key, so it installs over earlier builds signed the same way (builds before v0.1.6 used a throwaway key: uninstall those once). USB, camera scanning and writing to a radio from the app are unverified on hardware; back up the radio first."

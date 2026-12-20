@@ -16,6 +16,21 @@ android {
         versionName = (findProperty("versionName") as String?) ?: "0.1.0"
     }
 
+    // Stable signing key (CI restores it from a secret) so each build installs over the previous one.
+    // Without it (local builds, pull requests) the ordinary debug key is used.
+    val keystorePath = System.getenv("DM32_KEYSTORE")
+    if (keystorePath != null && File(keystorePath).exists()) {
+        signingConfigs {
+            create("dm32") {
+                storeFile = File(keystorePath)
+                storePassword = System.getenv("DM32_KEYSTORE_PASSWORD")
+                keyAlias = "dm32"
+                keyPassword = System.getenv("DM32_KEYSTORE_PASSWORD")
+            }
+        }
+        buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("dm32") } }
+    }
+
     buildFeatures { compose = true }
 
     compileOptions {
