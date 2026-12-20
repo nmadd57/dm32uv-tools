@@ -311,8 +311,21 @@ def cmd_zone(a):
 def cmd_share_export(a):
     doc = Codeplug(load(a.image)).export()
     try:
-        payload = share.export_channels(doc, parse_numbers(a.channels))
-    except PlanError as e:
+        chosen = []
+        if a.contact:
+            if not a.contacts_file:
+                sys.exit("error: --contact needs --contacts-file")
+            allc = contacts.decode(_load_contacts(a.contacts_file))
+            refs = [_ref(x) for x in a.contact.split(",")]
+            for r in refs:
+                hit = [c for c in allc if (isinstance(r, int) and c["dmr_id"] == r) or (isinstance(r, str) and c["name"] == r)]
+                if not hit:
+                    sys.exit(f"error: no contact {r!r}")
+                chosen += hit
+        payload = share.export(doc, parse_numbers(a.channels) if a.channels else [],
+                               [_ref(x) for x in a.tg.split(",")] if a.tg else [],
+                               [_ref(x) for x in a.zones.split(",")] if a.zones else [], chosen)
+    except (PlanError, contacts.ContactError) as e:
         sys.exit(f"error: {e}")
     codes = share.encode(payload, a.max_chunk)
     if a.png or a.terminal:
@@ -325,19 +338,39 @@ def cmd_share_export(a):
             err(f"wrote {path}")
         if a.terminal:
             segno.make(c, error="l", mode="alphanumeric").terminal(compact=True)
-    err(f"{len(payload['ch'])} channel(s) in {len(codes)} code(s)")
+    err(f"{len(payload.get('ch', []))} channel(s), {len(payload.get('tg', []))} talk group(s), "
+        f"{len(payload.get('zn', []))} zone(s), {len(payload.get('ct', []))} contact(s) in {len(codes)} code(s)")
 
 
 def cmd_share_import(a):
     codes = list(a.code or [])
     if a.file:
-        codes += [ln.strip() for ln in open(a.file) if ln.strip()]
+        codes += [ln.rstrip("\r\n") for ln in open(a.file) if ln.strip()]
     try:
         payload = share.decode(codes)
     except PlanError as e:
         sys.exit(f"error: {e}")
-    new = edit(a, lambda d: share.import_channels(d, payload, a.zone))
-    err(f"imported channel(s) {new}")
+    def run(d):
+        rep = share.import_all(d, payload)
+        if a.zone and rep["channels"]:
+            ops.zone_add_channels(d, a.zone, rep["channels"])
+        return rep
+    if any(payload.get(k) for k in ("ch", "tg", "zn")):
+        rep = edit(a, run)
+        err(f"imported channel(s) {rep['channels']}, talk groups +{rep['talk_groups_added']} "
+            f"({rep['talk_groups_existing']} already present), zone(s) {rep['zones']}")
+    if payload.get("ct"):
+        if not (a.contacts and a.contacts_out):
+            err(f"this share has {len(payload['ct'])} contact(s); pass --contacts FILE --contacts-out FILE to import them")
+            return
+        old = _load_contacts(a.contacts)
+        try:
+            merged, crep = contacts.merge_shared(contacts.decode(old), payload["ct"])
+            new = contacts.apply(old, merged)
+        except (PlanError, contacts.ContactError) as e:
+            sys.exit(f"error: {e}")
+        open(a.contacts_out, "wb").write(new)
+        err(f"contacts: added {crep['added']}, updated {crep['updated']}, unchanged {crep['unchanged']} -> {a.contacts_out}")
 
 
 # ======================================================================= backup / restore
@@ -551,11 +584,15 @@ def main(argv=None):
     s = zn.add_parser("addch"); s.add_argument("image"); s.add_argument("ref"); s.add_argument("channels")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_zone)
     sh = sub.add_parser("share", help="share channels as QR codes").add_subparsers(dest="scmd", required=True)
-    s = sh.add_parser("export"); s.add_argument("image"); s.add_argument("-c", "--channels", required=True)
+    s = sh.add_parser("export"); s.add_argument("image"); s.add_argument("-c", "--channels", help="channel numbers, e.g. 1,3-5")
+    s.add_argument("--tg", help="talk groups (index or name, comma separated)"); s.add_argument("--zones", help="zones (number or name); their channels travel along")
+    s.add_argument("--contacts-file"); s.add_argument("--contact", help="DMR IDs or exact names from --contacts-file")
     s.add_argument("--png", help="write QR image(s) with this path prefix"); s.add_argument("--terminal", action="store_true")
     s.add_argument("--max-chunk", type=int, default=800); s.set_defaults(f=cmd_share_export)
     s = sh.add_parser("import"); s.add_argument("image"); s.add_argument("-o", "--out")
-    s.add_argument("--code", nargs="*"); s.add_argument("--file"); s.add_argument("--zone"); s.set_defaults(f=cmd_share_import)
+    s.add_argument("--code", nargs="*"); s.add_argument("--file"); s.add_argument("--zone")
+    s.add_argument("--contacts", help="contacts file to merge shared contacts into"); s.add_argument("--contacts-out")
+    s.set_defaults(f=cmd_share_import)
     # --- live backup / restore
     s = sub.add_parser("backup", help="back up the radio to one .dm32bak file (read-only)")
     s.add_argument("-o", "--out", required=True); s.add_argument("--contacts", action="store_true"); s.set_defaults(f=cmd_backup)

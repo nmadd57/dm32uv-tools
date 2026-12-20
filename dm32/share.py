@@ -1,8 +1,9 @@
-"""Channel sharing via QR codes (format "DM32:1").
+"""Sharing channels, talk groups, contacts and zones via QR codes (frame format "DM32:1").
 
   text    := "DM32:1:" part "/" total ":" chunk        (one per QR code)
   payload := base45( zlib( canonical-json ) )          (chunks concatenated in order)
-  json    := {"v": 1, "ch": [channel, ...]}
+  json    := {"v": 1, "ch": [channel, ...]}                                    channels only
+           | {"v": 2, "ch": [...], "tg": [...], "ct": [...], "zn": [...]}      any mix, each list optional
 
 A shared channel carries *values*, never slot numbers: the transmit talk group is
 {"name","id","type"}, the RX group {"name","ids"}. Per-radio fields (radio-ID index, scan list,
@@ -17,6 +18,10 @@ from . import ops
 PREFIX = "DM32:1:"
 B45 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
 MAX_CHANNELS_PER_SHARE = 64
+MAX_TG_PER_SHARE = 64
+MAX_CT_PER_SHARE = 200
+MAX_ZN_PER_SHARE = 16
+CONTACT_KEYS = {"name", "dmr_id", "callsign", "city", "state", "country", "remark"}
 MAX_JSON = 64 * 1024
 STRIP = {"number", "radio_id_index", "scan_list", "scan_add", "encryption", "encryption_key"}
 
@@ -77,10 +82,60 @@ def export_channels(doc, numbers):
     return {"v": 1, "ch": chans}
 
 
+def export(doc, channels=(), talk_groups=(), zones=(), contacts=()):
+    """Build a share payload. `channels`: channel numbers; `talk_groups`: indexes or names; `zones`: numbers or
+    names (their channels travel with them); `contacts`: contact dicts (name, dmr_id, ...). Channel-only
+    shares keep the original v1 shape."""
+    numbers = list(dict.fromkeys(channels))
+    zn = []
+    for z in zones:
+        zz = ops.zone_by(doc, z)
+        for n in zz["channels"]:
+            if n not in numbers:
+                numbers.append(n)
+        zn.append({"name": zz["name"], "members": [numbers.index(n) for n in zz["channels"]]})
+    payload = export_channels(doc, numbers)
+    tg = []
+    for ref in dict.fromkeys(talk_groups):
+        idx = ops.ref_index(doc, "talk_groups", ref, "talk group")
+        t = next(t for t in doc["talk_groups"] if t["index"] == idx)
+        tg.append({"name": t["name"], "id": t["id"], "type": t["type"]})
+    ct = [{k: c[k] for k in sorted(CONTACT_KEYS) if k in c} for c in contacts]
+    if not tg and not ct and not zn:
+        if not payload["ch"]:
+            raise PlanError("nothing selected to share")
+        return payload
+    out = {"v": 2}
+    for key, val in (("ch", payload["ch"]), ("tg", tg), ("ct", ct), ("zn", zn)):
+        if val:
+            out[key] = val
+    _check_sizes(out)
+    return out
+
+
+def _check_sizes(p):
+    if len(p.get("ch", [])) > MAX_CHANNELS_PER_SHARE:
+        raise PlanError(f"a share holds at most {MAX_CHANNELS_PER_SHARE} channels")
+    if len(p.get("tg", [])) > MAX_TG_PER_SHARE:
+        raise PlanError(f"a share holds at most {MAX_TG_PER_SHARE} talk groups")
+    if len(p.get("ct", [])) > MAX_CT_PER_SHARE:
+        raise PlanError(f"a share holds at most {MAX_CT_PER_SHARE} contacts")
+    if len(p.get("zn", [])) > MAX_ZN_PER_SHARE:
+        raise PlanError(f"a share holds at most {MAX_ZN_PER_SHARE} zones")
+
+
 def encode(payload, max_chunk=800):
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("ascii")
     data = b45encode(zlib.compress(raw, 9))
-    parts = [data[i:i + max_chunk] for i in range(0, len(data), max_chunk)] or [""]
+    # Base45 has a space in its alphabet: never end a part with one, or tools that trim text would corrupt it
+    parts, i = [], 0
+    while i < len(data):
+        j = min(i + max_chunk, len(data))
+        while j < len(data) and data[j - 1] == " ":
+            j += 1
+        parts.append(data[i:j])
+        i = j
+    parts = parts or [""]
     return [f"{PREFIX}{k}/{len(parts)}:{p}" for k, p in enumerate(parts, 1)]
 
 
@@ -89,7 +144,7 @@ def decode(strings):
     """Reassemble parts (any order, duplicates ok) and return the payload dict."""
     parts, total = {}, None
     for s in strings:
-        s = s.strip()
+        s = s.strip("\r\n")                     # not .strip(): a part may legitimately end with a space
         if not s.startswith(PREFIX):
             raise PlanError("not a DM32 share code")
         try:
@@ -116,11 +171,56 @@ def decode(strings):
         payload = json.loads(raw)
     except ValueError:
         raise PlanError("corrupt share data")
-    if not isinstance(payload, dict) or payload.get("v") != 1 or not isinstance(payload.get("ch"), list):
+    if not isinstance(payload, dict) or payload.get("v") not in (1, 2):
         raise PlanError("unsupported share version")
-    if not 1 <= len(payload["ch"]) <= MAX_CHANNELS_PER_SHARE:
-        raise PlanError("share must contain 1..64 channels")
+    if payload["v"] == 1:
+        if not isinstance(payload.get("ch"), list):
+            raise PlanError("unsupported share version")
+        if not 1 <= len(payload["ch"]) <= MAX_CHANNELS_PER_SHARE:
+            raise PlanError("share must contain 1..64 channels")
+        return payload
+    if set(payload) - {"v", "ch", "tg", "ct", "zn"}:
+        raise PlanError(f"share contains unsupported part(s): {sorted(set(payload) - {'v', 'ch', 'tg', 'ct', 'zn'})}")
+    for k in ("ch", "tg", "ct", "zn"):
+        if k in payload and not isinstance(payload[k], list):
+            raise PlanError(f"malformed share ({k} is not a list)")
+    if not any(payload.get(k) for k in ("ch", "tg", "ct", "zn")):
+        raise PlanError("the share is empty")
+    _check_sizes(payload)
+    for z in payload.get("zn", []):
+        if (not isinstance(z, dict) or set(z) != {"name", "members"} or not isinstance(z["name"], str)
+                or not isinstance(z["members"], list) or len(z["members"]) > 64
+                or any(type(i) is not int or not 0 <= i < len(payload.get("ch", [])) for i in z["members"])):
+            raise PlanError("malformed zone in share")
     return payload
+
+
+def import_all(doc, payload):
+    """Apply the talk groups, channels and zones of a decoded share to `doc` (contacts live elsewhere: see
+    contacts.merge_shared). Returns {"channels": [new numbers], "talk_groups_added": n, "talk_groups_existing": n,
+    "zones": [names]}; a zone whose name is taken is imported under a numbered variant."""
+    rep = {"channels": [], "talk_groups_added": 0, "talk_groups_existing": 0, "zones": []}
+    for t in payload.get("tg", []):
+        if not isinstance(t, dict) or set(t) != {"name", "id", "type"} or type(t["id"]) is not int \
+                or not isinstance(t["name"], str) or t["type"] not in ("group", "private", "all"):
+            raise PlanError("malformed talk group in share")
+        before = len(doc.get("talk_groups", []))
+        ops.find_or_add_talk_group(doc, t["name"], t["id"], t["type"])
+        if len(doc["talk_groups"]) > before:
+            rep["talk_groups_added"] += 1
+        else:
+            rep["talk_groups_existing"] += 1
+    new = import_channels(doc, {"ch": payload.get("ch", [])})
+    rep["channels"] = new
+    for z in payload.get("zn", []):
+        name, k = z["name"], 1
+        taken = {zz["name"] for zz in doc.get("zones", [])}
+        while name in taken:
+            k += 1
+            name = f"{z['name'][:11 - len(str(k)) - 1]} {k}"
+        ops.add_zone(doc, name, [new[i] for i in z["members"]])
+        rep["zones"].append(name)
+    return rep
 
 
 def import_channels(doc, payload, zone=None):

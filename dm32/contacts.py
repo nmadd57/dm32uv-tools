@@ -193,6 +193,30 @@ def run_steps(contacts, steps):
     return contacts
 
 
+def merge_shared(contacts, items):
+    """Merge contacts from a share (dicts with name, dmr_id, ...) on the DMR ID. Returns (list, report)."""
+    from .codeplug import PlanError
+    out = [dict(c) for c in contacts]
+    by_id = {c["dmr_id"]: c for c in out}
+    added = updated = unchanged = 0
+    for it in items:
+        if not isinstance(it, dict) or not {"name", "dmr_id"} <= set(it) or set(it) - {"name", "dmr_id", "callsign", "city", "state", "country", "remark"}:
+            raise PlanError("malformed contact in share")
+        if type(it["dmr_id"]) is not int or any(not isinstance(it[k], str) for k in it if k != "dmr_id"):
+            raise PlanError("malformed contact in share")
+        rec = _clean(it)
+        cur = by_id.get(rec["dmr_id"])
+        if cur is None:
+            out.append(rec); by_id[rec["dmr_id"]] = rec; added += 1
+        elif _same(cur, rec):
+            unchanged += 1
+        else:
+            rec["flag"] = cur.get("flag", 0)
+            cur.update(rec); updated += 1
+    validate(out)
+    return out, {"added": added, "updated": updated, "unchanged": unchanged}
+
+
 # ------------------------------------------------------------------ CSV
 _ALIASES = {
     "dmr_id": ("radio id", "radioid", "dmr id", "dmrid", "id", "dmr_id", "radio_id"),

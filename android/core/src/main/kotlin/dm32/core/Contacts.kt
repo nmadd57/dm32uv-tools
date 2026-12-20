@@ -159,6 +159,27 @@ object Contacts {
         return out
     }
 
+    /** Merge contacts from a share (maps with name, dmr_id, ...) on the DMR ID. */
+    fun mergeShared(contacts: List<Contact>, items: List<Any?>): Pair<List<Contact>, CsvReport> {
+        val out = ArrayList(contacts)
+        val byId = HashMap<Int, Int>()
+        out.forEachIndexed { k, c -> byId[c.dmrId] = k }
+        var added = 0; var updated = 0; var unchanged = 0
+        for (it in items) {
+            val m = it as? Map<*, *>
+            if (m == null || !m.keys.containsAll(listOf("name", "dmr_id")) || (m.keys.map { k -> k as String }.toSet() - Share.CONTACT_KEYS).isNotEmpty() ||
+                !isInt(m["dmr_id"]) || m.entries.any { e -> e.key != "dmr_id" && e.value !is String }) throw PlanError("malformed contact in share")
+            fun s(k: String) = (m[k] as? String) ?: ""
+            val rec = clean(Contact(s("name"), asInt(m["dmr_id"])!!, s("callsign"), s("city"), s("state"), s("country"), s("remark")))
+            val at = byId[rec.dmrId]
+            if (at == null) { byId[rec.dmrId] = out.size; out.add(rec); added++ }
+            else if (same(out[at], rec)) unchanged++
+            else { out[at] = rec.copy(flag = out[at].flag); updated++ }
+        }
+        validate(out)
+        return out to CsvReport(added, updated, unchanged, emptyList())
+    }
+
     // ------------------------------------------------------------------ CSV
     private val ALIASES = linkedMapOf(
         "dmr_id" to listOf("radio id", "radioid", "dmr id", "dmrid", "id", "dmr_id", "radio_id"),

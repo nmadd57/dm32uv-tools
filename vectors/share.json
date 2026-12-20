@@ -162,5 +162,1908 @@
   "DM32:1:x/y:ABC",
   "DM32:1:1/1:!!!",
   "DM32:1:2/1:AAA"
+ ],
+ "v2_cases": [
+  {
+   "name": "talk_groups",
+   "payload": {
+    "v": 2,
+    "tg": [
+     {
+      "name": "NEW TG",
+      "id": 9001,
+      "type": "group"
+     },
+     {
+      "name": "TG LOCAL",
+      "id": 4001,
+      "type": "group"
+     },
+     {
+      "name": "PRIV",
+      "id": 9002,
+      "type": "private"
+     }
+    ]
+   },
+   "codes": [
+    "DM32:1:1/1:NCFWTLPF5+3B.NHX/A7T9QQM+Q6Z76DFA9Q9.Y9KOMCTU+U1131R4BXBAIHLG50KXQHSU*K1SKDV34B 9S+IWCNGLV/L79WVYGARU6H41D47-DP%Q1 EMO65BT5VQ4SHL$+A5IL/MPABLJ40K5KK5"
+   ],
+   "codes_chunked": [
+    "DM32:1:1/1:NCFWTLPF5+3B.NHX/A7T9QQM+Q6Z76DFA9Q9.Y9KOMCTU+U1131R4BXBAIHLG50KXQHSU*K1SKDV34B 9S+IWCNGLV/L79WVYGARU6H41D47-DP%Q1 EMO65BT5VQ4SHL$+A5IL/MPABLJ40K5KK5"
+   ],
+   "report": {
+    "channels": [],
+    "talk_groups_added": 2,
+    "talk_groups_existing": 1,
+    "zones": []
+   },
+   "after": {
+    "talk_groups": [
+     {
+      "index": 1,
+      "name": "TG LOCAL",
+      "id": 4001,
+      "type": "group"
+     },
+     {
+      "index": 2,
+      "name": "TG WORLD",
+      "id": 91,
+      "type": "group"
+     },
+     {
+      "index": 3,
+      "name": "PARROT",
+      "id": 9990,
+      "type": "private"
+     },
+     {
+      "index": 4,
+      "name": "NEW TG",
+      "id": 9001,
+      "type": "group"
+     },
+     {
+      "index": 5,
+      "name": "PRIV",
+      "id": 9002,
+      "type": "private"
+     }
+    ],
+    "zones": [
+     {
+      "number": 1,
+      "name": "OPS",
+      "channels": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     },
+     {
+      "number": 2,
+      "name": "ZONE-ELEVEN",
+      "channels": [
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     },
+     {
+      "number": 3,
+      "name": "SIMPLEX",
+      "channels": [
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34
+      ]
+     },
+     {
+      "number": 4,
+      "name": "MIXED",
+      "channels": [
+       1,
+       6,
+       7,
+       20,
+       27
+      ]
+     }
+    ],
+    "new_channels": []
+   }
+  },
+  {
+   "name": "zone_with_channels",
+   "payload": {
+    "v": 2,
+    "ch": [
+     {
+      "name": "OPS DMR 1",
+      "mode": "digital",
+      "rx": 451.8125,
+      "tx": 451.8125,
+      "rx_tone": null,
+      "tx_tone": null,
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "timeslot": "TS1",
+      "color_code": 1,
+      "private_confirm": false,
+      "tx_contact": {
+       "name": "TG LOCAL",
+       "id": 4001,
+       "type": "group"
+      },
+      "rx_group": {
+       "name": "RXG ONE",
+       "ids": [
+        4001,
+        4002
+       ]
+      }
+     },
+     {
+      "name": "OPS DMR 2",
+      "mode": "digital",
+      "rx": 451.8375,
+      "tx": 451.8375,
+      "rx_tone": null,
+      "tx_tone": null,
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "timeslot": "TS1",
+      "color_code": 2,
+      "private_confirm": false,
+      "tx_contact": {
+       "name": "TG LOCAL",
+       "id": 4001,
+       "type": "group"
+      },
+      "rx_group": {
+       "name": "RXG TWO",
+       "ids": [
+        91,
+        4001,
+        4003
+       ]
+      }
+     },
+     {
+      "name": "OPS DMR 3",
+      "mode": "digital",
+      "rx": 451.8625,
+      "tx": 451.8625,
+      "rx_tone": null,
+      "tx_tone": null,
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "timeslot": "TS1",
+      "color_code": 1,
+      "private_confirm": false,
+      "tx_contact": {
+       "name": "TG LOCAL",
+       "id": 4001,
+       "type": "group"
+      },
+      "rx_group": {
+       "name": "RXG ONE",
+       "ids": [
+        4001,
+        4002
+       ]
+      }
+     },
+     {
+      "name": "OPS DMR 4",
+      "mode": "digital",
+      "rx": 451.8875,
+      "tx": 451.8875,
+      "rx_tone": null,
+      "tx_tone": null,
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "timeslot": "TS2",
+      "color_code": 2,
+      "private_confirm": false,
+      "tx_contact": {
+       "name": "TG LOCAL",
+       "id": 4001,
+       "type": "group"
+      },
+      "rx_group": {
+       "name": "RXG TWO",
+       "ids": [
+        91,
+        4001,
+        4003
+       ]
+      }
+     },
+     {
+      "name": "REPEATER 01",
+      "mode": "analog",
+      "rx": 145.45,
+      "tx": 144.85,
+      "rx_tone": null,
+      "tx_tone": "74.4",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     }
+    ],
+    "zn": [
+     {
+      "name": "OPS",
+      "members": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ]
+     }
+    ]
+   },
+   "codes": [
+    "DM32:1:1/2:NCFR1UCDABQRK52 6OJPN:SH9DIZR5P A+VV9+H%F4KJANR5-SJ OSRHJMAK-1T 8QY42L/G4$EYKBT6VZW47ESC9UD6K.2SR*JL8VN70ELJVK3AKD 74NZ7AG00NR8B4HE2.CEVL2KFRD862R7.OHIPTY.LGJB0TG++C MMX60AGN2LNIPD0JT8EEQ8BIKC9G2C:P JN2 B8-B*3R 761-CQ53JV81JH/L18QJE V3N8KHAY:HWTRCMV17DXQUW%48MS-CNHU2U NUKUGJRZ+U*GRA J0$QU9UGN69DQ.5M%N9IINBY8O$G*MJV.KCGRZCN6EFA HJQ4-TKK06%RAP5HB6J1B1AY0CVL4YJL5L/843+OI0D3OSQXN:FSP14LFMKVVPHSB7QK%54J9RB2:XFE1JSJTPQN+34MI1Q82ZM6P*4H82C1GQ*L9INAKA.+R2AA5:OR3N/C4RPN-VPIKAPL73UP/MGO661QRT8GFW0K%KD09LOFIQK7:2ZLRBAOJZ45YOP8TUWFF V*+8Y:LANOJ0Q1FV6SPE0R7%1Q3HRKD+*3ZSS/KS6%7G5C7ZT9XF%P19+GEXVQLMICRJ-OA%2.QFYAH:%9IZT6A1KUL8ZRN5M:9NPBO+K59K2%.NX6R+RSX$OYEW0-G-O7XOHYC3JA5:2SPRCGMPLWU%LCL6W.CWX QU1N:9L%BCC3LK2WLK5.NL1QI:3E0THM$M* K*:4XE37S97CWA/BL+6JQCO*D6R4$EVVWK%-GB%K426 LABW0IZ3LYP6/13GL210Y8FIOSQ3CW$",
+    "DM32:1:2/2:1A8A1ON-7342C7FLO0V*W5R/R"
+   ],
+   "codes_chunked": [
+    "DM32:1:1/4:NCFR1UCDABQRK52 6OJPN:SH9DIZR5P A+VV9+H%F4KJANR5-SJ OSRHJMAK-1T 8QY42L/G4$EYKBT6VZW47ESC9UD6K.2SR*JL8VN70ELJVK3AKD 74NZ7AG00NR8B4HE2.CEVL2KFRD862R7.OHIPTY.LGJB0TG++C MMX60AGN2LNIPD0JT8EEQ8BIKC9G2C:P JN2 B8-B*3R 761-CQ53JV81JH/L18QJE V3N8KHAY:HWTRCMV1",
+    "DM32:1:2/4:7DXQUW%48MS-CNHU2U NUKUGJRZ+U*GRA J0$QU9UGN69DQ.5M%N9IINBY8O$G*MJV.KCGRZCN6EFA HJQ4-TKK06%RAP5HB6J1B1AY0CVL4YJL5L/843+OI0D3OSQXN:FSP14LFMKVVPHSB7QK%54J9RB2:XFE1JSJTPQN+34MI1Q82ZM6P*4H82C1GQ*L9INAKA.+R2AA5:OR3N/C4RPN-VPIKAPL73UP/MGO661QRT8GFW0K%KD09LO",
+    "DM32:1:3/4:FIQK7:2ZLRBAOJZ45YOP8TUWFF V*+8Y:LANOJ0Q1FV6SPE0R7%1Q3HRKD+*3ZSS/KS6%7G5C7ZT9XF%P19+GEXVQLMICRJ-OA%2.QFYAH:%9IZT6A1KUL8ZRN5M:9NPBO+K59K2%.NX6R+RSX$OYEW0-G-O7XOHYC3JA5:2SPRCGMPLWU%LCL6W.CWX QU1N:9L%BCC3LK2WLK5.NL1QI:3E0THM$M* K*:4XE37S97CWA/BL+6JQCO*D",
+    "DM32:1:4/4:6R4$EVVWK%-GB%K426 LABW0IZ3LYP6/13GL210Y8FIOSQ3CW$1A8A1ON-7342C7FLO0V*W5R/R"
+   ],
+   "report": {
+    "channels": [
+     61,
+     62,
+     63,
+     64,
+     65
+    ],
+    "talk_groups_added": 0,
+    "talk_groups_existing": 0,
+    "zones": [
+     "OPS 2"
+    ]
+   },
+   "after": {
+    "talk_groups": [
+     {
+      "index": 1,
+      "name": "TG LOCAL",
+      "id": 4001,
+      "type": "group"
+     },
+     {
+      "index": 2,
+      "name": "TG WORLD",
+      "id": 91,
+      "type": "group"
+     },
+     {
+      "index": 3,
+      "name": "PARROT",
+      "id": 9990,
+      "type": "private"
+     }
+    ],
+    "zones": [
+     {
+      "number": 1,
+      "name": "OPS",
+      "channels": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     },
+     {
+      "number": 2,
+      "name": "ZONE-ELEVEN",
+      "channels": [
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     },
+     {
+      "number": 3,
+      "name": "SIMPLEX",
+      "channels": [
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34
+      ]
+     },
+     {
+      "number": 4,
+      "name": "MIXED",
+      "channels": [
+       1,
+       6,
+       7,
+       20,
+       27
+      ]
+     },
+     {
+      "number": 5,
+      "name": "OPS 2",
+      "channels": [
+       61,
+       62,
+       63,
+       64,
+       65
+      ]
+     }
+    ],
+    "new_channels": [
+     {
+      "mode": "digital",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "color_code": 1,
+      "timeslot": "TS1",
+      "encryption": false,
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "private_confirm": false,
+      "rx_group": 1,
+      "rx_tone": null,
+      "tx_tone": null,
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "OPS DMR 1",
+      "rx": 451.8125,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 451.8125,
+      "tx_contact": 1,
+      "radio_id_index": 0,
+      "number": 61
+     },
+     {
+      "mode": "digital",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "color_code": 2,
+      "timeslot": "TS1",
+      "encryption": false,
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "private_confirm": false,
+      "rx_group": 2,
+      "rx_tone": null,
+      "tx_tone": null,
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "OPS DMR 2",
+      "rx": 451.8375,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 451.8375,
+      "tx_contact": 1,
+      "radio_id_index": 0,
+      "number": 62
+     },
+     {
+      "mode": "digital",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "color_code": 1,
+      "timeslot": "TS1",
+      "encryption": false,
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "private_confirm": false,
+      "rx_group": 1,
+      "rx_tone": null,
+      "tx_tone": null,
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "OPS DMR 3",
+      "rx": 451.8625,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 451.8625,
+      "tx_contact": 1,
+      "radio_id_index": 0,
+      "number": 63
+     },
+     {
+      "mode": "digital",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "color_code": 2,
+      "timeslot": "TS2",
+      "encryption": false,
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "private_confirm": false,
+      "rx_group": 2,
+      "rx_tone": null,
+      "tx_tone": null,
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "OPS DMR 4",
+      "rx": 451.8875,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 451.8875,
+      "tx_contact": 1,
+      "radio_id_index": 0,
+      "number": 64
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "74.4",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 01",
+      "rx": 145.45,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 144.85,
+      "radio_id_index": 0,
+      "number": 65
+     }
+    ]
+   }
+  },
+  {
+   "name": "mixed",
+   "payload": {
+    "v": 2,
+    "ch": [
+     {
+      "name": "OPS DMR 1",
+      "mode": "digital",
+      "rx": 451.8125,
+      "tx": 451.8125,
+      "rx_tone": null,
+      "tx_tone": null,
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "timeslot": "TS1",
+      "color_code": 1,
+      "private_confirm": false,
+      "tx_contact": {
+       "name": "TG LOCAL",
+       "id": 4001,
+       "type": "group"
+      },
+      "rx_group": {
+       "name": "RXG ONE",
+       "ids": [
+        4001,
+        4002
+       ]
+      }
+     },
+     {
+      "name": "REPEATER 02",
+      "mode": "analog",
+      "rx": 145.37,
+      "tx": 144.77,
+      "rx_tone": null,
+      "tx_tone": "136.5",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 03",
+      "mode": "analog",
+      "rx": 147.315,
+      "tx": 147.915,
+      "rx_tone": null,
+      "tx_tone": "100.0",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 04",
+      "mode": "analog",
+      "rx": 145.41,
+      "tx": 144.81,
+      "rx_tone": null,
+      "tx_tone": "74.4",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 05",
+      "mode": "analog",
+      "rx": 146.655,
+      "tx": 146.055,
+      "rx_tone": null,
+      "tx_tone": "74.4",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 06",
+      "mode": "analog",
+      "rx": 442.3,
+      "tx": 447.3,
+      "rx_tone": null,
+      "tx_tone": "74.4",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 07",
+      "mode": "analog",
+      "rx": 442.1,
+      "tx": 447.1,
+      "rx_tone": null,
+      "tx_tone": "88.5",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 08",
+      "mode": "analog",
+      "rx": 441.95,
+      "tx": 446.95,
+      "rx_tone": null,
+      "tx_tone": "82.5",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 09",
+      "mode": "analog",
+      "rx": 146.97,
+      "tx": 146.37,
+      "rx_tone": null,
+      "tx_tone": "114.8",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 10",
+      "mode": "analog",
+      "rx": 146.925,
+      "tx": 146.325,
+      "rx_tone": null,
+      "tx_tone": "100.0",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 11",
+      "mode": "analog",
+      "rx": 145.31,
+      "tx": 144.71,
+      "rx_tone": null,
+      "tx_tone": "100.0",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 12",
+      "mode": "analog",
+      "rx": 449.025,
+      "tx": 444.025,
+      "rx_tone": null,
+      "tx_tone": "88.5",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     },
+     {
+      "name": "REPEATER 13",
+      "mode": "analog",
+      "rx": 449.875,
+      "tx": 444.875,
+      "rx_tone": null,
+      "tx_tone": "103.5",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "emergency_indicator": false,
+      "emergency_ack": false,
+      "emergency_system": 0,
+      "squelch": 3,
+      "aprs_report": "off",
+      "rx_squelch_mode": "carrier/ctc",
+      "step": "2.5k",
+      "signaling": "none",
+      "ptt_id_type": "off",
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "ptt_id": 0
+     }
+    ],
+    "tg": [
+     {
+      "name": "TG LOCAL",
+      "id": 4001,
+      "type": "group"
+     }
+    ],
+    "ct": [
+     {
+      "callsign": "",
+      "city": "",
+      "country": "",
+      "dmr_id": 900001,
+      "name": "AD",
+      "remark": "",
+      "state": ""
+     },
+     {
+      "callsign": "W1AW",
+      "city": "Newington",
+      "country": "",
+      "dmr_id": 4242,
+      "name": "NEW ONE",
+      "remark": "",
+      "state": ""
+     }
+    ],
+    "zn": [
+     {
+      "name": "ZONE-ELEVEN",
+      "members": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12
+      ]
+     }
+    ]
+   },
+   "codes": [
+    "DM32:1:1/2:NCFU1U7PBBQRSQ2+AWVUU%8J*FHN44Z9D+VV2MQL:AY$MYLHIKC:Y85TEHL17LV/K7$N25*D4+E/L859FTJH%TEY1IHV3RTKJ3I69K2CHFMLO%IBL13II+OHCS1-$9LN2D2DC*L3+8C3KS4I63RRHG9*D5I1PI2-FDHRO 8HSRU:%81J2I92CYMGHF1ER/5UBZC*WPGXT%:N.0BSK5NJ69L2A/CQPJD87IS729EV-RTNUNHV8CQ VLEEP HVVDLWERQ/PC4GXP5M71$GOYYJG4L-VUZPN37VDSQ7FQF%2C%8L/PUF697M9+7WV5WYI3%4C2N-ZAPU3YTG+IADK2%MEXUBVW1V1U67NP60XQ98:7793.AII%821P7SC4 DT3A1AK5-5V70Z1R-TL-AVB.HIOSSAQKK58.GLT3MFL1%3+8H3RVO*FHJC4:P$A9ZSE:5CW/A.T4/KLWM2MFI192HJBK.8UL0%JBMOA M8T7PO.1.HL2$K+F12$P6%IU*0B0QGD916SYS9MA3VLJS611O3%JJ.-BIONWBU8VBD93T53E%E55RGABXOIK33+KV11VB5EQK5WHKI NY%5S35$*1S06% B.Z9.TLFUE3U9$$ORVK%RTUQLO4ECH5/ A VU$2CB%HTARV$NU1BTZK-%6O/OU2RF*S*QRMQM8Y7L3J1$6SI44*U$/2%/7..59M7D%R-WNO 7GIKP07MTFFDI0TF6A1JHPGJ0V*D13E.TNX6O2$M3XRL 2+NF.:DQ*M9:AW2UH/U2RBG$E%YN7DF.ZRR:PG DS$BY0",
+    "DM32:1:2/2:QUPNDKC5HO7RDZ 65H1*0OEPUEIS$X9*RG7DB*SDG-EO0F58VTE8G.7N+4E2N%1UJBRI$8+KR2RG$HRDV3J.DJLBX$DO/CB8T86LYEREISB1V S58C7ZIFN G452O2S2RS1$ML0S80RB-LVB7+7R:8FM+DF%37/JA%B6SQ+IS3D43M7CAL9VLICHGKL.G11P1ZJLTRJX89V.AC5JZOAB/C4WG23848I/S9LI4/LDR$39GD9X9-E6G1R4WF:29-P7PSC+015MG2DU1DCHWMS.8HKO8+FOOUUU4IX8M ELDWS GZE6.CP%M3IYU*E6GLR555-IN3KMNY3FEMW$VITOVU74YI3H9:*D:5NT20$$760398N2R13.A3304CD91"
+   ],
+   "codes_chunked": [
+    "DM32:1:1/5:NCFU1U7PBBQRSQ2+AWVUU%8J*FHN44Z9D+VV2MQL:AY$MYLHIKC:Y85TEHL17LV/K7$N25*D4+E/L859FTJH%TEY1IHV3RTKJ3I69K2CHFMLO%IBL13II+OHCS1-$9LN2D2DC*L3+8C3KS4I63RRHG9*D5I1PI2-FDHRO 8HSRU:%81J2I92CYMGHF1ER/5UBZC*WPGXT%:N.0BSK5NJ69L2A/CQPJD87IS729EV-RTNUNHV8CQ VLEEP H",
+    "DM32:1:2/5:VVDLWERQ/PC4GXP5M71$GOYYJG4L-VUZPN37VDSQ7FQF%2C%8L/PUF697M9+7WV5WYI3%4C2N-ZAPU3YTG+IADK2%MEXUBVW1V1U67NP60XQ98:7793.AII%821P7SC4 DT3A1AK5-5V70Z1R-TL-AVB.HIOSSAQKK58.GLT3MFL1%3+8H3RVO*FHJC4:P$A9ZSE:5CW/A.T4/KLWM2MFI192HJBK.8UL0%JBMOA M8T7PO.1.HL2$K+F1",
+    "DM32:1:3/5:2$P6%IU*0B0QGD916SYS9MA3VLJS611O3%JJ.-BIONWBU8VBD93T53E%E55RGABXOIK33+KV11VB5EQK5WHKI NY%5S35$*1S06% B.Z9.TLFUE3U9$$ORVK%RTUQLO4ECH5/ A VU$2CB%HTARV$NU1BTZK-%6O/OU2RF*S*QRMQM8Y7L3J1$6SI44*U$/2%/7..59M7D%R-WNO 7GIKP07MTFFDI0TF6A1JHPGJ0V*D13E.TNX6O2$M3",
+    "DM32:1:4/5:XRL 2+NF.:DQ*M9:AW2UH/U2RBG$E%YN7DF.ZRR:PG DS$BY0QUPNDKC5HO7RDZ 65H1*0OEPUEIS$X9*RG7DB*SDG-EO0F58VTE8G.7N+4E2N%1UJBRI$8+KR2RG$HRDV3J.DJLBX$DO/CB8T86LYEREISB1V S58C7ZIFN G452O2S2RS1$ML0S80RB-LVB7+7R:8FM+DF%37/JA%B6SQ+IS3D43M7CAL9VLICHGKL.G11P1ZJLTRJX8",
+    "DM32:1:5/5:9V.AC5JZOAB/C4WG23848I/S9LI4/LDR$39GD9X9-E6G1R4WF:29-P7PSC+015MG2DU1DCHWMS.8HKO8+FOOUUU4IX8M ELDWS GZE6.CP%M3IYU*E6GLR555-IN3KMNY3FEMW$VITOVU74YI3H9:*D:5NT20$$760398N2R13.A3304CD91"
+   ],
+   "report": {
+    "channels": [
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73
+    ],
+    "talk_groups_added": 0,
+    "talk_groups_existing": 1,
+    "zones": [
+     "ZONE-ELEV 2"
+    ]
+   },
+   "after": {
+    "talk_groups": [
+     {
+      "index": 1,
+      "name": "TG LOCAL",
+      "id": 4001,
+      "type": "group"
+     },
+     {
+      "index": 2,
+      "name": "TG WORLD",
+      "id": 91,
+      "type": "group"
+     },
+     {
+      "index": 3,
+      "name": "PARROT",
+      "id": 9990,
+      "type": "private"
+     }
+    ],
+    "zones": [
+     {
+      "number": 1,
+      "name": "OPS",
+      "channels": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     },
+     {
+      "number": 2,
+      "name": "ZONE-ELEVEN",
+      "channels": [
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     },
+     {
+      "number": 3,
+      "name": "SIMPLEX",
+      "channels": [
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34
+      ]
+     },
+     {
+      "number": 4,
+      "name": "MIXED",
+      "channels": [
+       1,
+       6,
+       7,
+       20,
+       27
+      ]
+     },
+     {
+      "number": 5,
+      "name": "ZONE-ELEV 2",
+      "channels": [
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69,
+       70,
+       71,
+       72,
+       73
+      ]
+     }
+    ],
+    "new_channels": [
+     {
+      "mode": "digital",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "12.5k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "color_code": 1,
+      "timeslot": "TS1",
+      "encryption": false,
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "private_confirm": false,
+      "rx_group": 1,
+      "rx_tone": null,
+      "tx_tone": null,
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "OPS DMR 1",
+      "rx": 451.8125,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 451.8125,
+      "tx_contact": 1,
+      "radio_id_index": 0,
+      "number": 61
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "136.5",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 02",
+      "rx": 145.37,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 144.77,
+      "radio_id_index": 0,
+      "number": 62
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "100.0",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 03",
+      "rx": 147.315,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 147.915,
+      "radio_id_index": 0,
+      "number": 63
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "74.4",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 04",
+      "rx": 145.41,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 144.81,
+      "radio_id_index": 0,
+      "number": 64
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "74.4",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 05",
+      "rx": 146.655,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 146.055,
+      "radio_id_index": 0,
+      "number": 65
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "74.4",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 06",
+      "rx": 442.3,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 447.3,
+      "radio_id_index": 0,
+      "number": 66
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "88.5",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 07",
+      "rx": 442.1,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 447.1,
+      "radio_id_index": 0,
+      "number": 67
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "82.5",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 08",
+      "rx": 441.95,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 446.95,
+      "radio_id_index": 0,
+      "number": 68
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "114.8",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 09",
+      "rx": 146.97,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 146.37,
+      "radio_id_index": 0,
+      "number": 69
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "100.0",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 10",
+      "rx": 146.925,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 146.325,
+      "radio_id_index": 0,
+      "number": 70
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "100.0",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 11",
+      "rx": 145.31,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 144.71,
+      "radio_id_index": 0,
+      "number": 71
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "88.5",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 12",
+      "rx": 449.025,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 444.025,
+      "radio_id_index": 0,
+      "number": 72
+     },
+     {
+      "mode": "analog",
+      "forbid_tx": false,
+      "power": "high",
+      "lone_worker": false,
+      "bandwidth": "25k",
+      "scan_add": false,
+      "scan_list": 0,
+      "forbid_talkaround": false,
+      "aprs_rx": false,
+      "squelch": 3,
+      "rx_squelch_mode": "carrier/ctc",
+      "ptt_id_type": "off",
+      "ptt_id": 0,
+      "vox": false,
+      "scramble": false,
+      "compander": false,
+      "talkback": false,
+      "ptt_id_display": false,
+      "rx_tone": null,
+      "tx_tone": "103.5",
+      "aprs_report": "off",
+      "emergency_ack": false,
+      "emergency_indicator": false,
+      "emergency_system": 0,
+      "name": "REPEATER 13",
+      "rx": 449.875,
+      "signaling": "none",
+      "step": "2.5k",
+      "tx": 444.875,
+      "radio_id_index": 0,
+      "number": 73
+     }
+    ]
+   },
+   "contacts_after": [
+    {
+     "name": "AD",
+     "dmr_id": 900001,
+     "callsign": "",
+     "city": "",
+     "state": "",
+     "country": "",
+     "remark": "",
+     "flag": 0
+    },
+    {
+     "name": "TT",
+     "dmr_id": 900002,
+     "callsign": "",
+     "city": "",
+     "state": "",
+     "country": "",
+     "remark": "",
+     "flag": 0
+    },
+    {
+     "name": "MM",
+     "dmr_id": 900003,
+     "callsign": "",
+     "city": "",
+     "state": "",
+     "country": "",
+     "remark": "",
+     "flag": 0
+    },
+    {
+     "name": "NEW ONE",
+     "dmr_id": 4242,
+     "callsign": "W1AW",
+     "city": "Newington",
+     "state": "",
+     "country": "",
+     "remark": "",
+     "flag": 0
+    }
+   ],
+   "contacts_report": {
+    "added": 1,
+    "updated": 0,
+    "unchanged": 1
+   }
+  },
+  {
+   "name": "contacts_only",
+   "payload": {
+    "v": 2,
+    "ct": [
+     {
+      "name": "AD",
+      "dmr_id": 900001,
+      "city": "Elsewhere"
+     },
+     {
+      "name": "ZZ",
+      "dmr_id": 777
+     }
+    ]
+   },
+   "codes": [
+    "DM32:1:1/1:NCFWTL0H9YEA.NH++A+2QDILKOM4NE:95RZ5R59*H9LQQKK93Y5D9QYEAZNM200 L8%.K-*OJVA:D2N:2MKB5MDR$LWINETBQF5SHL$+A5IL/MPABL950U7PB4"
+   ],
+   "codes_chunked": [
+    "DM32:1:1/1:NCFWTL0H9YEA.NH++A+2QDILKOM4NE:95RZ5R59*H9LQQKK93Y5D9QYEAZNM200 L8%.K-*OJVA:D2N:2MKB5MDR$LWINETBQF5SHL$+A5IL/MPABL950U7PB4"
+   ],
+   "report": {
+    "channels": [],
+    "talk_groups_added": 0,
+    "talk_groups_existing": 0,
+    "zones": []
+   },
+   "after": {
+    "talk_groups": [
+     {
+      "index": 1,
+      "name": "TG LOCAL",
+      "id": 4001,
+      "type": "group"
+     },
+     {
+      "index": 2,
+      "name": "TG WORLD",
+      "id": 91,
+      "type": "group"
+     },
+     {
+      "index": 3,
+      "name": "PARROT",
+      "id": 9990,
+      "type": "private"
+     }
+    ],
+    "zones": [
+     {
+      "number": 1,
+      "name": "OPS",
+      "channels": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     },
+     {
+      "number": 2,
+      "name": "ZONE-ELEVEN",
+      "channels": [
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     },
+     {
+      "number": 3,
+      "name": "SIMPLEX",
+      "channels": [
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34
+      ]
+     },
+     {
+      "number": 4,
+      "name": "MIXED",
+      "channels": [
+       1,
+       6,
+       7,
+       20,
+       27
+      ]
+     }
+    ],
+    "new_channels": []
+   },
+   "contacts_after": [
+    {
+     "name": "AD",
+     "dmr_id": 900001,
+     "callsign": "",
+     "city": "Elsewhere",
+     "state": "",
+     "country": "",
+     "remark": "",
+     "flag": 0
+    },
+    {
+     "name": "TT",
+     "dmr_id": 900002,
+     "callsign": "",
+     "city": "",
+     "state": "",
+     "country": "",
+     "remark": "",
+     "flag": 0
+    },
+    {
+     "name": "MM",
+     "dmr_id": 900003,
+     "callsign": "",
+     "city": "",
+     "state": "",
+     "country": "",
+     "remark": "",
+     "flag": 0
+    },
+    {
+     "name": "ZZ",
+     "dmr_id": 777,
+     "callsign": "",
+     "city": "",
+     "state": "",
+     "country": "",
+     "remark": "",
+     "flag": 0
+    }
+   ],
+   "contacts_report": {
+    "added": 1,
+    "updated": 1,
+    "unchanged": 0
+   }
+  }
+ ],
+ "v2_bad": [
+  [
+   "DM32:1:1/1:NCFWTLZF5XNMAML800V$IV0"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPK939AANHO/QZF5XNMAMLZ00*98V1"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPF5+3BCKAZ9AXBA6QAAI6KS0M%4+O0"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPK939A.NH03MO/QZF5XNM::L310M0NO1"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLZF5XNMLQQRQL6QA.NHX/AR$9VY9.V54%06V1+%E5RU3QEL-IPZIEYIQPCY50$5MK3"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPK939A.NHX/A9Q9.Y9KOM%H9BPLO/QZF5XNMLQQRQLQL0Y+SD4T7*KOT2EKR9 8%HL2FBPPQ+EK0HBF FAO2"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPK939A.NHX/A9Q9.Y9KOM%H9BPLO/QZF5XNMLQQRQLQL0Y+SD4T7*KOT2SJR058*ELH35TX3WC1/N5:TR0HBY9L*M2"
+  ],
+  [
+   "DM32:1:1/1:NCFW2U284B9G1129MO*YLKM0G2O%21R25+AA5B482LX9TF9HYC710WY5JQ+D9/EYIEO4M+$1$NO5ES3-F.CV5ES3-F.CVDES-OUSJO/6Q.J000Q54"
+  ],
+  [
+   "DM32:1:1/1:NCF*-H*K7JPOQ229OS%U9FQOBZB3NBRSHHD2Y Q0EABJS %A%.JC2SPSA7WOB:244935FZWJPSQ3J7IS1WWK2G6C25ZTE6.7E R8.7HXLMW4Z/4//4U/4%/4W05M/9P*EVJLPY5DN49EOR90OD0 W00F18U2IL5N/AY$LFMROVMZK722QYWJ847G8EWGS4HO7CG:70I:05%1J%JS 0C1F%-TGMRHSM51DA2QOWJX37L7E.ESDWCJGG650Q40790EI0E.0W/9X J6C7COE.9T71C+8EZHSODOJGGNG0R$04L320ELHNRETDAQ4DSNWS+6HX17VEWY4"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPK939A.NHX/A9Q9.Y9KOM%H9BPLO/Q$J9L35%H9XNM%$QZF5XNMAML 40GJ470"
+  ]
+ ],
+ "v2_bad_import": [
+  [
+   "DM32:1:1/1:NCFWTLPF5+3B.NHX/A7T9KOMEG6LQQ$PPB$PPT0/K2Z%P9OP7224-NQAO%785*6U29$V9+RP7Z24XFT*1"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPF5+3B.NHX/A7T9XNM%$Q$PPB$PN$A6IAOWAXBAIHL410TVI1WQ3THAKD+%EKRPR L2ID%GD%$1"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPF5+3B.NHX/A7T9XNM%$Q$PPB$PN$A6IATVA*-HXBA6QAAI6KS005MLA1"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPF5+3B.NHX/A7T9XNM%$Q$PPB$PN$A8J6XBAIHL510S I6VH-L9EYI PCK IZZI XHN70/Y101"
+  ],
+  [
+   "DM32:1:1/1:NCFWTLPF5+3B.NHX/A7T9XNM%$Q$PPB$PN$A6IAOWAXBAIHL410KXQHSUJK1Z R:CK-%DT:HTIJK*I0V53SOU02"
+  ],
+  [
+   "DM32:1:1/1:NCFWTL0H9YEA.NHX/A9Q9.Y9KOM%H9BPLO/QZF5XNMAMLR20VV6K0"
+  ],
+  [
+   "DM32:1:1/1:NCFWTL0H9YEA.NH++ALJPUOH7T9XNME.LO/QZF5XNMAMLW20 5BO2"
+  ],
+  [
+   "DM32:1:1/1:NCFWTL0H9YEA.NH++ALJPUOH7T9KOMFG6LQQ$PPB$PPT0IL2AKD+%EKRPR L2IDPFVCL1"
+  ],
+  [
+   "DM32:1:1/1:NCFWTL0H9YEA.NH++ALJPUOH7T9XNMO/QMK9:B9+3B9J6DFA9Q9.Y9KOM%H9BPLO/QZF5XNMAML/10T:K$4"
+  ],
+  [
+   "DM32:1:1/1:NCFWTL0H9YEA.NH++A+2QDILXNMA4RKK93Y5D9QYEA8J6DFA9Q9.Y9KOM%H9BPLO/QZF5XNMAML020N%8N5"
+  ],
+  [
+   "DM32:1:1/1:NCFWTL0H9YEA.NH++ALJPUOH7T9XNMO/Q$PPB$PN$AEIABPLO/QZF5XNMAML%40EYB10"
+  ],
+  [
+   "DM32:1:1/1:NCFWTL0H9YEA.NH++ALJPUOH7T9XNM4FQ$PPB$PN$A6IATVA*-HXBA6QAAI6KS0F5TTJ1"
+  ]
  ]
 }

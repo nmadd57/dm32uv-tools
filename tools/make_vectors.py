@@ -27,8 +27,48 @@ json.dump(vec, open(f"{out}/codecs.json", "w"), indent=1)
 
 doc = Codeplug(Image.load(img_path)).export()
 payload = share.export_channels(doc, [1, 3, 6, 27])
+
+# ---- v2 shares: talk groups, zones, contacts (decode is normative; the import effect on the synthetic codeplug is pinned)
+def v2_case(name, payload):
+    d = Codeplug(Image.load(img_path)).export()
+    cs = C.decode(synthetic.contacts_realistic())
+    n0 = len(d["channels"])
+    rep = share.import_all(d, share.decode(share.encode(payload)))
+    case = {"name": name, "payload": payload, "codes": share.encode(payload), "codes_chunked": share.encode(payload, 250),
+            "report": rep, "after": {"talk_groups": d["talk_groups"], "zones": d["zones"], "new_channels": d["channels"][n0:]}}
+    if payload.get("ct"):
+        merged, crep = C.merge_shared(cs, payload["ct"])
+        case["contacts_after"] = [{k: c[k] for k in ("name", "dmr_id", "callsign", "city", "state", "country", "remark", "flag")} for c in merged]
+        case["contacts_report"] = crep
+    return case
+
+
+_d = Codeplug(Image.load(img_path)).export()
+_cs = C.decode(synthetic.contacts_realistic())
+v2_cases = [
+    v2_case("talk_groups", {"v": 2, "tg": [{"name": "NEW TG", "id": 9001, "type": "group"},
+                                            {"name": _d["talk_groups"][0]["name"], "id": _d["talk_groups"][0]["id"], "type": _d["talk_groups"][0]["type"]},
+                                            {"name": "PRIV", "id": 9002, "type": "private"}]}),
+    v2_case("zone_with_channels", share.export(_d, zones=[_d["zones"][0]["name"]])),
+    v2_case("mixed", share.export(_d, channels=[1], talk_groups=[_d["talk_groups"][0]["index"]], zones=[_d["zones"][1]["name"]],
+                                  contacts=[_cs[0], {"name": "NEW ONE", "dmr_id": 4242, "callsign": "W1AW", "city": "Newington", "state": "", "country": "", "remark": ""}])),
+    v2_case("contacts_only", {"v": 2, "ct": [{"name": "AD", "dmr_id": 900001, "city": "Elsewhere"}, {"name": "ZZ", "dmr_id": 777}]}),
+]
+v2_bad = [{"v": 2}, {"v": 2, "ch": []}, {"v": 2, "tg": "x"}, {"v": 3, "ch": [{}]}, {"v": 2, "zn": [{"name": "Z", "members": [0]}]},
+          {"v": 2, "ch": [{"name": "a"}], "zn": [{"name": "Z", "members": [True]}]},
+          {"v": 2, "ch": [{"name": "a"}], "zn": [{"name": "Z", "members": [0], "x": 1}]},
+          {"v": 2, "ct": [{"name": "a", "dmr_id": 1}] * 201},
+          {"v": 2, "tg": [{"name": "a", "id": i, "type": "group"} for i in range(65)]},
+          {"v": 2, "ch": [{"name": "a"}], "extra": 1}]
+v2_bad_import = [{"v": 2, "tg": [t]} for t in (
+    {"name": "a", "id": "1", "type": "group"}, {"name": "a", "id": 1, "type": "bogus"}, {"name": "a", "id": 1},
+    {"name": 5, "id": 1, "type": "group"}, {"name": "a", "id": 1, "type": "group", "x": 1})] + [
+    {"v": 2, "ct": [c]} for c in (
+    {"name": "a"}, {"dmr_id": 5}, {"name": "a", "dmr_id": "5"}, {"name": "a", "dmr_id": 5, "flag": 3},
+    {"name": "a", "dmr_id": 5, "city": 3}, {"name": "", "dmr_id": 5}, {"name": "a", "dmr_id": 0})]
 json.dump({"payload": payload, "codes": share.encode(payload), "codes_chunked": share.encode(payload, 200),
-           "bad": ["", "hello", "DM32:2:1/1:ABC", "DM32:1:x/y:ABC", "DM32:1:1/1:!!!", "DM32:1:2/1:AAA"]},
+           "bad": ["", "hello", "DM32:2:1/1:ABC", "DM32:1:x/y:ABC", "DM32:1:1/1:!!!", "DM32:1:2/1:AAA"],
+           "v2_cases": v2_cases, "v2_bad": [share.encode(b) for b in v2_bad], "v2_bad_import": [share.encode(b) for b in v2_bad_import]},
           open(f"{out}/share.json", "w"), indent=1)
 
 spec = json.load(open(f"{out}/scenarios.json"))

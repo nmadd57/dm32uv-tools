@@ -37,6 +37,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** What to put in a share: channel numbers, talk group indexes, zone numbers and contact DMR IDs. */
+data class ShareSelection(val channels: List<Int> = emptyList(), val talkGroups: List<Int> = emptyList(),
+                          val zones: List<Int> = emptyList(), val contacts: List<Int> = emptyList()) {
+    val isEmpty get() = channels.isEmpty() && talkGroups.isEmpty() && zones.isEmpty() && contacts.isEmpty()
+}
+
 sealed interface Screen {
     object Home : Screen
     object Channels : Screen
@@ -45,7 +51,7 @@ sealed interface Screen {
     object Zones : Screen
     data class ZoneEdit(val number: Int) : Screen
     object Settings : Screen
-    data class ShareShow(val numbers: List<Int>) : Screen
+    data class ShareShow(val sel: ShareSelection) : Screen
     object ShareScan : Screen
     object Backup : Screen
     object Write : Screen
@@ -102,7 +108,8 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     fun back() {
         screen = when (screen) {
-            is Screen.ChannelEdit, is Screen.ShareShow -> Screen.Channels
+            is Screen.ChannelEdit -> Screen.Channels
+            is Screen.ShareShow -> shareReturn
             is Screen.ZoneEdit -> Screen.Zones
             Screen.Contacts -> Screen.TalkGroups
             else -> Screen.Home
@@ -345,16 +352,23 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     // ------------------------------------------------------------------ share
-    fun shareCodes(numbers: List<Int>): List<String> = Share.encode(Share.exportChannels(doc!!, numbers), 600)
+    var shareReturn: Screen = Screen.Channels
+
+    fun openShare(sel: ShareSelection, from: Screen) { shareReturn = from; screen = Screen.ShareShow(sel) }
+
+    fun shareCodes(sel: ShareSelection): List<String> {
+        val ids = sel.contacts.toSet()
+        return Share.encode(Share.export(doc!!, sel.channels, sel.talkGroups, sel.zones, contactList.filter { it.dmrId in ids }), 600)
+    }
 
     fun onScanned(text: String) {
-        val t = text.trim()
-        if (!t.startsWith(Share.PREFIX)) { scanStatus = "That QR code is not a DM32 channel share."; return }
+        val t = text.trim('\r', '\n')
+        if (!t.startsWith(Share.PREFIX)) { scanStatus = "That QR code is not a DM32 share."; return }
         if (t !in scanned) scanned.add(t)
         try {
             val p = Share.decode(scanned.toList())
             scanPayload = p
-            scanStatus = "Ready: ${p["ch"].arr().size} channel(s)"
+            scanStatus = "Ready: " + describeShare(p)
         } catch (e: PlanError) {
             scanPayload = null
             scanStatus = e.message ?: ""
@@ -364,14 +378,48 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     fun resetScan() { scanned.clear(); scanPayload = null; scanStatus = "" }
 
+    private fun count(p: Map<String, Any?>, k: String) = (p[k] as? List<*>)?.size ?: 0
+
+    fun describeShare(p: Map<String, Any?>): String = listOf("ch" to "channel", "tg" to "talk group", "zn" to "zone", "ct" to "contact")
+        .filter { count(p, it.first) > 0 }.joinToString(", ") { "${count(p, it.first)} ${it.second}" + if (count(p, it.first) == 1) "" else "s" }
+
+    /** Add everything in the scanned share. Contacts are checked first so a bad share changes nothing. */
     fun importScanned(zoneName: String) {
         val p = scanPayload ?: return
-        val ok = edit { d ->
-            val z = zoneName.trim()
-            if (z.isNotEmpty() && (d["zones"] as? List<*>)?.none { it.obj()["name"] == z } != false) Ops.addZone(d, z)
-            Share.importChannels(d, p, zone = z.ifEmpty { null })
+        val ct = (p["ct"] as? List<*>) ?: emptyList<Any?>()
+        var merged: List<Contact>? = null
+        var contactReport: CsvReport? = null
+        if (ct.isNotEmpty()) {
+            if (!hasContacts) { notice = "This share contains contacts, but no contact list is loaded. Read the radio first."; return }
+            try { Contacts.mergeShared(contactList, ct).let { merged = it.first; contactReport = it.second } }
+            catch (e: PlanError) { notice = e.message; return } catch (e: ContactError) { notice = e.message; return }
         }
-        if (ok) { resetScan(); screen = Screen.Channels }
+        var report: Share.ImportReport? = null
+        val touchesConfig = count(p, "ch") + count(p, "tg") + count(p, "zn") > 0
+        if (touchesConfig) {
+            val ok = edit { d ->
+                val r = Share.importAll(d, p)
+                val z = zoneName.trim()
+                if (z.isNotEmpty() && r.channels.isNotEmpty()) {
+                    if ((d["zones"] as? List<*>)?.none { it.obj()["name"] == z } != false) Ops.addZone(d, z)
+                    Ops.zoneAddChannels(d, z, r.channels)
+                }
+                report = r
+            }
+            if (!ok) return
+        }
+        if (merged != null && !editContacts { merged!! }) return
+        val parts = ArrayList<String>()
+        report?.let { r ->
+            if (r.channels.isNotEmpty()) parts.add("${r.channels.size} channel(s)")
+            if (r.talkGroupsAdded + r.talkGroupsExisting > 0) parts.add("${r.talkGroupsAdded} new talk group(s) (${r.talkGroupsExisting} already present)")
+            if (r.zones.isNotEmpty()) parts.add("zone(s) " + r.zones.joinToString())
+        }
+        contactReport?.let { parts.add("contacts: ${it.added} added, ${it.updated} updated, ${it.unchanged} unchanged") }
+        resetScan()
+        screen = if (touchesConfig) Screen.Channels else Screen.Contacts
+        notice = "Imported " + parts.joinToString("; ") + ". Nothing is written to the radio until you use Review & write" +
+            (if (merged != null) " (and, for contacts, Write contacts)." else ".")
     }
 
     // ------------------------------------------------------------------ backup / restore

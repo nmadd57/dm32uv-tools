@@ -88,7 +88,8 @@ private val TABS = listOf("Radio" to Icons.Default.Home, "Channels" to Icons.Def
 
 private fun tabOf(s: Screen) = when (s) {
     Screen.Home, Screen.ShareScan, Screen.Backup, Screen.Write -> 0
-    Screen.Channels, is Screen.ChannelEdit, is Screen.ShareShow -> 1
+    Screen.Channels, is Screen.ChannelEdit -> 1
+    is Screen.ShareShow -> -1                       // the tab it was opened from (see App)
     Screen.TalkGroups, Screen.Contacts -> 2
     Screen.Zones, is Screen.ZoneEdit -> 3
     Screen.Settings -> 4
@@ -102,7 +103,8 @@ fun App(m: AppModel) {
     CompositionLocalProvider(LocalLive provides m.liveOn) {
         Scaffold(bottomBar = {
             NavigationBar {
-                val cur = tabOf(m.screen)
+                val sc = m.screen
+                val cur = tabOf(if (sc is Screen.ShareShow) m.shareReturn else sc)
                 TABS.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(cur == i, {
                         if (i > 0 && m.doc == null) m.notice = "Read the radio, open a backup or try the demo radio first (Radio tab)."
@@ -125,7 +127,7 @@ private fun Screens(m: AppModel) {
         Screen.Zones -> ZonesScreen(m)
         is Screen.ZoneEdit -> ZoneEditScreen(m, s.number)
         Screen.Settings -> SettingsScreen(m)
-        is Screen.ShareShow -> ShareShowScreen(m, s.numbers)
+        is Screen.ShareShow -> ShareShowScreen(m, s.sel)
         Screen.ShareScan -> ShareScanScreen(m)
         Screen.Backup -> BackupScreen(m)
         Screen.Write -> WriteScreen(m)
@@ -247,7 +249,7 @@ fun HomeScreen(m: AppModel) {
             AppOutlinedButton(onClick = { openBackup.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Open a backup file") }
             Group("More", "Backup & restore, shared channels, review & write", initiallyOpen = img != null) {
                 if (img != null) {
-                    AppOutlinedButton(onClick = { m.screen = Screen.ShareScan }, modifier = Modifier.fillMaxWidth()) { Text("Scan a shared channel QR code") }
+                    AppOutlinedButton(onClick = { m.screen = Screen.ShareScan }, modifier = Modifier.fillMaxWidth()) { Text("Scan a QR code (channels, talk groups, zones, contacts)") }
                     AppOutlinedButton(onClick = { m.screen = Screen.Write }, modifier = Modifier.fillMaxWidth()) { Text("Review & write to radio") }
                 }
                 if (img != null && m.hasContacts) AppOutlinedButton(onClick = { m.screen = Screen.Contacts }, modifier = Modifier.fillMaxWidth()) { Text("DMR contacts (${m.contactList.size})") }
@@ -274,8 +276,10 @@ fun ContactsScreen(m: AppModel) {
     val openCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.previewCsv(u, replace) }
     val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { u: Uri? -> if (u != null) m.exportContactsCsv(u) }
     Page("Contacts (${all.size})", onBack = { m.back() }, actions = {
-        if (selected.isNotEmpty()) TextButton(onClick = { if (m.editContacts { Contacts.remove(it, selected.toList()) }) selected = emptySet() }) { Text("Delete ${selected.size}") }
-        else TextButton(onClick = { adding = true }) { Text("+ Add") }
+        if (selected.isNotEmpty()) {
+            TextButton(onClick = { m.openShare(ShareSelection(contacts = selected.toList()), Screen.Contacts) }) { Text("Share") }
+            TextButton(onClick = { if (m.editContacts { Contacts.remove(it, selected.toList()) }) selected = emptySet() }) { Text("Delete ${selected.size}") }
+        } else TextButton(onClick = { adding = true }) { Text("+ Add") }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -378,7 +382,7 @@ fun ChannelsScreen(m: AppModel) {
     val shown = all.filter { query.isBlank() || (it["name"] as String).contains(query, ignoreCase = true) }
     Page("Channels (${all.size})", actions = {
         if (selected.isNotEmpty()) {
-            TextButton(onClick = { m.screen = Screen.ShareShow(selected.sorted()) }) { Text("Share") }
+            TextButton(onClick = { m.openShare(ShareSelection(channels = selected.sorted()), Screen.Channels) }) { Text("Share") }
             TextButton(onClick = { if (m.edit { Ops.removeChannels(it, selected) }) selected = emptySet() }) { Text("Delete") }
         } else TextButton(onClick = { adding = true }) { Text("+ Add") }
     }) { pad ->
@@ -471,6 +475,7 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
         mutableStateOf(if (v == null || asInt(v) == 0) 0 else runCatching { Ops.refIndex(m.doc!!, "talk_groups", v, "tx_contact") }.getOrDefault(0))
     }
     Page("Channel $n", onBack = { m.back() }, actions = {
+        TextButton(onClick = { m.openShare(ShareSelection(channels = listOf(n)), Screen.ChannelEdit(n)) }) { Text("Share") }
         TextButton(onClick = {
             val rxF = rx.toDoubleOrNull(); val txF = tx.toDoubleOrNull()
             if (rxF == null || txF == null) { m.notice = "Frequencies must be numbers."; return@TextButton }
@@ -524,6 +529,7 @@ fun TalkGroupsScreen(m: AppModel) {
                         Text("${t["index"]}  ${t["name"]}", style = MaterialTheme.typography.titleSmall)
                         Text("ID ${t["id"]} · ${t["type"]}", style = MaterialTheme.typography.bodySmall)
                     }
+                    TextButton(onClick = { m.openShare(ShareSelection(talkGroups = listOf(asInt(t["index"])!!)), Screen.TalkGroups) }) { Text("Share") }
                     TextButton(onClick = { m.edit { Ops.removeTalkGroup(it, t["index"]) } }) { Text("Delete") }
                 }
                 HorizontalDivider()
@@ -564,6 +570,7 @@ fun ZonesScreen(m: AppModel) {
                         Text("$n  ${z["name"]}", style = MaterialTheme.typography.titleSmall)
                         Text("${z["channels"].arr().size} channels", style = MaterialTheme.typography.bodySmall)
                     }
+                    TextButton(onClick = { m.openShare(ShareSelection(zones = listOf(n)), Screen.Zones) }) { Text("Share") }
                     TextButton(onClick = { m.edit { Ops.removeZone(it, n) } }) { Text("Delete") }
                 }
                 HorizontalDivider()
@@ -639,21 +646,28 @@ fun SettingsScreen(m: AppModel) {
 
 // ============================================================================ share
 @Composable
-fun ShareShowScreen(m: AppModel, numbers: List<Int>) {
-    val codes = remember(numbers) { runCatching { m.shareCodes(numbers) }.getOrElse { m.notice = it.message; emptyList() } }
+fun ShareShowScreen(m: AppModel, sel: ShareSelection) {
+    val codes = remember(sel) { runCatching { m.shareCodes(sel) }.getOrElse { m.notice = it.message; emptyList() } }
     var part by remember { mutableIntStateOf(0) }
     LaunchedEffect(codes) { while (codes.size > 1) { delay(2500); part = (part + 1) % codes.size } }
-    Page("Share ${numbers.size} channel(s)", onBack = { m.back() }) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val what = listOf(sel.channels.size to "channel", sel.talkGroups.size to "talk group", sel.zones.size to "zone", sel.contacts.size to "contact")
+        .filter { it.first > 0 }.joinToString(", ") { "${it.first} ${it.second}" + if (it.first == 1) "" else "s" }
+    Page("Share: $what", onBack = { m.back() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             if (codes.isNotEmpty()) {
                 val bmp = remember(codes, part) { qrBitmap(codes[part]) }
                 Image(bmp, contentDescription = "QR code", modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 if (codes.size > 1) {
-                    Text("Code ${part + 1} of ${codes.size} — it changes every few seconds. The other phone must scan all of them.")
+                    Text("Code ${part + 1} of ${codes.size}. It changes every few seconds; the other phone must scan all of them.")
                     Row { TextButton(onClick = { part = (part + codes.size - 1) % codes.size }) { Text("‹ Previous") }
                         TextButton(onClick = { part = (part + 1) % codes.size }) { Text("Next ›") } }
-                } else Text("Scan this with DM32 Programmer on another phone. It contains frequencies and talk groups only — no keys or IDs.")
+                } else Text("Scan this with DM32 Programmer on another phone.")
+                Text(if (sel.contacts.isNotEmpty()) "It contains the DMR IDs and names of the contacts you chose, but never your radio's own IDs, scan lists or keys."
+                    else "It contains frequencies, tones and talk groups only: no radio IDs, scan lists or keys.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (sel.zones.isNotEmpty()) Text("A zone is shared together with its channels.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -664,18 +678,24 @@ fun ShareScanScreen(m: AppModel) {
     var zone by remember { mutableStateOf("") }
     val scan = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { m.onScanned(it) } }
     val launch = { scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false).setOrientationLocked(false)
-        .setPrompt("Scan a DM32 channel share code")) }
-    Page("Import shared channels", onBack = { m.back() }) { pad ->
+        .setPrompt("Scan a DM32 share code")) }
+    Page("Import a share", onBack = { m.back() }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AppButton(onClick = { launch() }, modifier = Modifier.fillMaxWidth()) { Text(if (m.scanned.isEmpty()) "Scan QR code" else "Scan next code") }
             if (m.scanStatus.isNotBlank()) Text(m.scanStatus)
             val p = m.scanPayload
             if (p != null) {
-                Text("Channels in this share:", style = MaterialTheme.typography.titleSmall)
-                p["ch"].arr().forEach { c -> Text("• ${c.obj()["name"]}  ${fmtFreq(c.obj()["rx"])} MHz  ${c.obj()["mode"] ?: "analog"}") }
-                Field("Add to zone (optional, max 11 chars)", zone, { zone = it })
-                AppButton(onClick = { m.importScanned(zone) }, modifier = Modifier.fillMaxWidth()) { Text("Add to my channels") }
-                Text("Nothing is written to the radio until you use Review & write.", style = MaterialTheme.typography.bodySmall)
+                fun items(k: String) = (p[k] as? List<*>)?.map { it.obj() } ?: emptyList()
+                Panel("In this share") {
+                    items("ch").forEach { c -> Text("Channel: ${c["name"]}  ${fmtFreq(c["rx"])} MHz  ${c["mode"] ?: "analog"}") }
+                    items("tg").forEach { t -> Text("Talk group: ${t["name"]}  ID ${t["id"]}  ${t["type"]}") }
+                    items("zn").forEach { z -> Text("Zone: ${z["name"]}  (${z["members"].arr().size} channels)") }
+                    items("ct").forEach { c -> Text("Contact: ${c["name"]}  ID ${c["dmr_id"]}" + ((c["callsign"] as? String)?.takeIf { it.isNotEmpty() }?.let { "  $it" } ?: "")) }
+                }
+                if (items("ch").isNotEmpty()) Field("Also add the channels to a zone (optional, max 11 chars)", zone, { zone = it })
+                AppButton(onClick = { m.importScanned(zone) }, modifier = Modifier.fillMaxWidth()) { Text("Add to my radio data") }
+                Text("Nothing is written to the radio until you use Review & write" + (if (items("ct").isNotEmpty()) " (contacts: Write contacts)." else "."),
+                    style = MaterialTheme.typography.bodySmall)
             }
             if (m.scanned.isNotEmpty()) TextButton(onClick = { m.resetScan() }) { Text("Start over") }
         }
