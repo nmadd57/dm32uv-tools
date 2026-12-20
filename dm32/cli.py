@@ -212,6 +212,42 @@ def cmd_qt_rm(a):
     _qt_edit(a, go)
 
 
+def _vfo_fmt(w, d):
+    return (f"VFO {w.upper()}  {d['mode']:<14} rx {d['rx']}  tx {d['tx']}  power {d['power']}  bw {d['bandwidth']}  "
+            f"rx_tone {d['rx_tone']}  tx_tone {d['tx_tone']}")
+
+
+def cmd_vfo_show(a):
+    for w, d in Codeplug(load(a.image)).decode_vfo().items():
+        print(_vfo_fmt(w, d))
+
+
+def cmd_vfo_set(a):
+    """Change a VFO's frequencies, mode, power, bandwidth or tones (its other bytes are kept)."""
+    img = load(a.image)
+    cp = Codeplug(img)
+    d = {}
+    for key, val in (("rx", a.rx), ("tx", a.tx), ("mode", a.mode), ("power", a.power), ("bandwidth", a.bandwidth)):
+        if val is not None:
+            d[key] = val
+    for key, val in (("rx_tone", a.rx_tone), ("tx_tone", a.tx_tone)):
+        if val is not None:
+            d[key] = None if val.lower() == "none" else val
+    if not d:
+        sys.exit("error: nothing to change (use --rx, --tx, --mode, --power, --bandwidth, --rx-tone or --tx-tone)")
+    try:
+        cp.apply_vfo({a.which: d})
+    except (PlanError, CodecError) as e:
+        sys.exit(f"error: {e}")
+    print(_vfo_fmt(a.which, cp.decode_vfo()[a.which]))
+    err("changed pages: " + (", ".join(f"0x{p:02X}" for p, _, _ in img.diff(load(a.image))) or "none"))
+    if a.out:
+        img.save(a.out)
+        err(f"wrote {a.out}")
+    else:
+        err("(dry run: pass -o to save)")
+
+
 def cmd_check(a):
     probs = Codeplug(load(a.image)).check()
     for p in probs:
@@ -854,6 +890,12 @@ def main(argv=None):
     s = qt.add_parser("add", help="add one in the next free slot"); s.add_argument("image"); s.add_argument("text"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_qt_add)
     s = qt.add_parser("set", help="change the text in a slot"); s.add_argument("image"); s.add_argument("slot", type=int); s.add_argument("text"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_qt_set)
     s = qt.add_parser("rm", help="remove a slot (later ones move up)"); s.add_argument("image"); s.add_argument("slot", type=int); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_qt_rm)
+    vf = sub.add_parser("vfo", help="VFO A / VFO B (the radio's two free-tuning channels)").add_subparsers(dest="vcmd", required=True)
+    s = vf.add_parser("show", help="print both VFOs"); s.add_argument("image"); s.set_defaults(f=cmd_vfo_show)
+    s = vf.add_parser("set", help="change one VFO"); s.add_argument("image"); s.add_argument("which", choices=["a", "b"])
+    s.add_argument("--rx", type=float, metavar="MHZ"); s.add_argument("--tx", type=float, metavar="MHZ")
+    s.add_argument("--mode", choices=["analog", "digital"]); s.add_argument("--power", choices=["low", "mid", "high"]); s.add_argument("--bandwidth", choices=["12.5k", "25k"])
+    s.add_argument("--rx-tone", metavar="TONE|none"); s.add_argument("--tx-tone", metavar="TONE|none"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_vfo_set)
     zn = sub.add_parser("zone", help="zone operations").add_subparsers(dest="zcmd", required=True)
     s = zn.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out"); s.add_argument("--name", required=True)
     s.add_argument("--channels"); s.set_defaults(f=cmd_zone)

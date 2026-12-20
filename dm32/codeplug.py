@@ -15,6 +15,9 @@ from .image import PAGE, ImageError
 # ----------------------------------------------------------------- constants
 CH_FIRST, CH_LAST = 0x12, 0x41
 CH_SIZE = 48
+VFO_PAGE = 0x41
+VFO_OFFSETS = {"a": 0x0F9F, "b": 0x0FCF}
+VFO_MAX_CHANNELS = 4000      # the channel list can never reach the VFO records at this size (see the spec)
 MAX_CHANNELS = 4000
 TXC_A, TXC_B = 0x42, 0x43
 TG_BLOCK = 0x44
@@ -336,6 +339,52 @@ class Codeplug:
                     d["tx_contact"] = _unique_ref(tg, idx) if idx else 0
             out.append(d)
         return out
+
+    # ================================================================ VFO A / VFO B
+    # Two ordinary 48-byte channel records at the end of block 0x41 (spec: "0x41 - VFO A / VFO B Channel Records").
+    # They are NOT part of export()/apply(); the `vfo` CLI command edits them. The VFO talk group lives in block
+    # 0x43 and the reference implementation leaves it read-only, so it is not editable here either. A VFO has no
+    # name of its own (the bytes are blank on a factory radio), so the name cannot be changed.
+    def _vfo_rec(self, which):
+        if which not in VFO_OFFSETS:
+            raise PlanError(f"unknown VFO {which!r}: use 'a' or 'b'")
+        if not self.img.has(VFO_PAGE):
+            raise PlanError(f"this image has no VFO block (0x{VFO_PAGE:02X})")
+        if self.channel_count() > VFO_MAX_CHANNELS:
+            raise PlanError("the channel list reaches the VFO records: refusing to touch them")
+        o = VFO_OFFSETS[which]
+        return self.img.page(VFO_PAGE)[o:o + CH_SIZE]
+
+    def decode_vfo(self):
+        """{'a': {...}, 'b': {...}} in the channel field vocabulary, without 'number', 'name' or 'tx_contact'."""
+        names = self._names()
+        out = {}
+        for w in VFO_OFFSETS:
+            d = self.decode_channel(bytes(self._vfo_rec(w)), 0, names)
+            for k in ("number", "name"):
+                d.pop(k, None)
+            out[w] = d
+        return out
+
+    def apply_vfo(self, vfo):
+        extra = set(vfo) - set(VFO_OFFSETS)
+        if extra:
+            raise PlanError(f"unknown VFO key(s): {sorted(extra)}")
+        names = self._names()
+        saved = {w: bytes(self._vfo_rec(w)) for w in VFO_OFFSETS}
+        try:
+            for w, d in vfo.items():
+                d = dict(d)
+                d.pop("number", None)
+                if "tx_contact" in d:
+                    raise PlanError("the VFO talk group is not editable (the protocol notes call it read-only)")
+                if "name" in d:
+                    raise PlanError("a VFO has no name")
+                self._apply_channel(self._vfo_rec(w), d, f"VFO {w.upper()}", names)
+        except Exception:
+            for w, b in saved.items():          # a refused edit changes nothing, not even part of it
+                self._vfo_rec(w)[:] = b
+            raise
 
     def apply_channels(self, chans, names):
         if len(chans) > MAX_CHANNELS:
