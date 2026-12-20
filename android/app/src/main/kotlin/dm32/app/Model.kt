@@ -69,6 +69,7 @@ sealed interface Screen {
     object Backup : Screen
     object Write : Screen
     object Contacts : Screen
+    object QuickMessages : Screen
     object Presets : Screen
     data class PresetDetail(val id: String) : Screen
     object Compare : Screen
@@ -133,7 +134,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             is Screen.PresetDetail -> Screen.Presets
             Screen.Compare -> compareReturn
             is Screen.ZoneEdit -> Screen.Channels
-            Screen.Contacts -> Screen.TalkGroups
+            Screen.Contacts, Screen.QuickMessages -> Screen.TalkGroups
             else -> Screen.Home
         }
     }

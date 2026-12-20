@@ -186,6 +186,8 @@ export const HELP = {
  "CHANNEL_NAME": "The name shown on the radio's screen, up to 16 characters.",
  "TALK_GROUP_NAME": "A label for this talk group, up to 16 characters, shown on the radio when you select or receive it.",
  "CONTACT_NAME": "The contact's name as the radio shows it, up to 15 characters, plain letters and numbers only.",
+ "QUICK_MESSAGES": "Canned text messages you can send from the radio with one pick, such as \"Running late\". The radio keeps up to 20, each up to 127 characters of plain letters, numbers and punctuation. Removing one moves the later ones up.",
+ "QUICK_MESSAGE_TEXT": "The message as it will be sent, up to 127 characters, plain letters, numbers and punctuation only.",
  "ZONE_NAME": "The name of this zone, up to 11 characters. A zone is a group of channels you can switch between together.",
  "PRESET_NAME": "A name for the preset, up to 40 characters. Names must be unique."
 } as const;

@@ -850,6 +850,7 @@ class Codeplug:
                       "image_sha256": self.img.sha256()},
             "settings": self.decode_settings(),
             "radio_ids": self.decode_radio_ids(),
+            "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
             "rx_groups": self.decode_rx_groups(),
             "scan_lists": self.decode_scan_lists(),
@@ -857,7 +858,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "radio_ids", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -875,6 +876,8 @@ class Codeplug:
             self.apply_rx_groups(doc["rx_groups"])
         if "radio_ids" in doc:
             self.apply_radio_ids(doc["radio_ids"])
+        if "quick_messages" in doc:
+            self.apply_quick_messages(doc["quick_messages"])
         names = self._names()                       # after talk/rx groups are applied
         names.update({k + "_old": v for k, v in old_names.items()})
         if "channels" in doc:

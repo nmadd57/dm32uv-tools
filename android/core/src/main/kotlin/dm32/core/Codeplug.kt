@@ -44,6 +44,9 @@ class Codeplug(val img: Image) {
         const val ZONES_PER_BLOCK = 28
         const val MAX_ZONES = 250
         const val RID_BLOCK = 0x67
+        const val QT_BLOCK = 0x0A      // quick text messages: 20 slots of 1 status byte + 128 text bytes, from offset 0x10
+        const val QT_MAX = 20
+        const val QT_MAXLEN = 127
         const val SET_BLOCK = 0x04
         const val SCAN_MAX = 32
         const val SCAN_SLOTS = 15
@@ -156,7 +159,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "radio_ids", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
         fun channelChoices(key: String): List<String>? =
@@ -484,6 +487,60 @@ class Codeplug(val img: Image) {
     }
 
     // =============================================================== radio ids
+    // ================================================================ quick text messages
+    private fun qtSlot(n: Int) = n * 0x81 - 0x71      // offset of the status byte of 1-based slot n; 128 text bytes follow
+
+    /** The canned messages in slot order: [{"index": 1, "text": "..."}]. */
+    fun decodeQuickMessages(): MutableList<Any?> {
+        if (!img.has(QT_BLOCK)) return ArrayList()
+        val p = img.page(QT_BLOCK)
+        val n = if (p[0] != 0xFF) p[0] else 0
+        val out = ArrayList<Any?>()
+        for (i in 1..minOf(n, QT_MAX)) {
+            val o = qtSlot(i)
+            val text = decodeStr(p.bytes(o + 1, 0x80))
+            if (text.isNotEmpty()) out.add(linkedMapOf<String, Any?>("index" to i, "text" to text))
+        }
+        return out
+    }
+
+    /** Replace the message list. Slots must be 1..N with no gaps; only changed slots are rewritten. */
+    fun applyQuickMessages(msgs: List<Any?>) {
+        val want = sortedMapOf<Int, String>()
+        for (x in msgs) {
+            val m = x.obj()
+            if ((m.keys - setOf("index", "text")).isNotEmpty()) throw PlanError("quick message: unknown field(s)")
+            val idx = asInt(m["index"])
+            if (idx == null || idx !in 1..QT_MAX) throw PlanError("quick message slot must be 1..$QT_MAX")
+            if (idx in want) throw PlanError("duplicate quick message slot $idx")
+            val text = m["text"] as? String
+            if (text == null || text.trim().isEmpty()) throw PlanError("quick message $idx: text must not be empty")
+            checkAscii(text, QT_MAXLEN, "quick message $idx")
+            if (text != text.trim()) throw PlanError("quick message $idx: leading or trailing spaces are not kept by the radio")
+            want[idx] = text
+        }
+        val n = want.size
+        if (want.keys.toList() != (1..n).toList()) throw PlanError("quick messages must fill slots 1..N with no gaps")
+        if (n == 0 && !img.has(QT_BLOCK)) return
+        val p = img.page(QT_BLOCK, create = true)
+        val cur = decodeQuickMessages().associate { asInt(it.obj()["index"])!! to (it.obj()["text"] as String) }
+        for (i in 1..QT_MAX) {
+            val o = qtSlot(i)
+            val text = want[i]
+            if (text != null) {
+                if (cur[i] != text) {
+                    val raw = text.toByteArray(Charsets.US_ASCII)
+                    p[o] = raw.size                          // the status byte is the character count
+                    p.fill(o + 1, 0x80, 0)
+                    p.put(o + 1, raw)
+                }
+            } else if (!isBlank(p, o, 0x81)) {
+                p.fill(o, 0x81, 0)                           // a removed message, or one hidden past the count
+            }
+        }
+        if (p[0] != n) p[0] = n
+    }
+
     fun decodeRadioIds(): MutableList<Any?> {
         if (!img.has(RID_BLOCK)) return ArrayList()
         val p = img.page(RID_BLOCK)
@@ -802,6 +859,7 @@ class Codeplug(val img: Image) {
             "image_sha256" to img.sha256())
         doc["settings"] = decodeSettings()
         doc["radio_ids"] = decodeRadioIds()
+        doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
         doc["rx_groups"] = decodeRxGroups()
         doc["scan_lists"] = decodeScanLists()
@@ -820,6 +878,7 @@ class Codeplug(val img: Image) {
         if ("talk_groups" in doc) applyTalkGroups(doc["talk_groups"].arr())
         if ("rx_groups" in doc) applyRxGroups(doc["rx_groups"].arr())
         if ("radio_ids" in doc) applyRadioIds(doc["radio_ids"].arr())
+        if ("quick_messages" in doc) applyQuickMessages(doc["quick_messages"].arr())
         val names = names()                        // after talk/rx groups are applied
         for ((k, v) in oldNames.tables) names.tables[k + "_old"] = v
         if ("channels" in doc) applyChannels(doc["channels"].arr(), names)

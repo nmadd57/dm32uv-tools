@@ -49,6 +49,27 @@ def free_index(items, limit, what):
     raise PlanError(f"no free {what} slot")
 
 
+# ------------------------------------------------------------------ quick text messages
+MAX_QUICK = 20
+
+
+def add_quick_message(doc, text):
+    msgs = _sec(doc, "quick_messages")
+    if len(msgs) >= MAX_QUICK:
+        raise PlanError(f"all {MAX_QUICK} quick message slots are used")
+    msgs.append({"index": len(msgs) + 1, "text": text})
+    return len(msgs)
+
+
+def remove_quick_message(doc, slot):
+    """Remove a message; later ones move up so the slots stay contiguous."""
+    msgs = doc.get("quick_messages", [])
+    keep = [m for m in msgs if m["index"] != slot]
+    if len(keep) == len(msgs):
+        raise PlanError(f"no quick message in slot {slot}")
+    doc["quick_messages"] = [{"index": i, "text": m["text"]} for i, m in enumerate(keep, 1)]
+
+
 # ------------------------------------------------------------------ channels
 def add_channel(doc, name, rx, tx=None, **fields):
     """Append an analog channel (digital ones: use add_dmr_channel). Returns its number."""

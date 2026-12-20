@@ -121,6 +121,8 @@ object Help {
     const val CHANNEL_NAME = "The name shown on the radio's screen, up to 16 characters."
     const val TALK_GROUP_NAME = "A label for this talk group, up to 16 characters, shown on the radio when you select or receive it."
     const val CONTACT_NAME = "The contact's name as the radio shows it, up to 15 characters, plain letters and numbers only."
+    const val QUICK_MESSAGES = "Canned text messages you can send from the radio with one pick, such as \"Running late\". The radio keeps up to 20, each up to 127 characters of plain letters, numbers and punctuation. Removing one moves the later ones up."
+    const val QUICK_MESSAGE_TEXT = "The message as it will be sent, up to 127 characters, plain letters, numbers and punctuation only."
     const val ZONE_NAME = "The name of this zone, up to 11 characters. A zone is a group of channels you can switch between together."
     const val PRESET_NAME = "A name for the preset, up to 40 characters. Names must be unique."
 }

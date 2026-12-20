@@ -355,6 +355,172 @@
   {
    "name": "noop",
    "steps": []
+  },
+  {
+   "name": "quick_message_add",
+   "steps": [
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "On my way"
+     }
+    }
+   ]
+  },
+  {
+   "name": "quick_message_edit",
+   "steps": [
+    {
+     "set": [
+      "quick_messages",
+      1,
+      "text"
+     ],
+     "value": "Roger, copy"
+    }
+   ]
+  },
+  {
+   "name": "quick_message_remove_first",
+   "steps": [
+    {
+     "op": "remove_quick_message",
+     "args": {
+      "slot": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "quick_message_fill_all_twenty",
+   "steps": [
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 4"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 5"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 6"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 7"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 8"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 9"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 10"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 11"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 12"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 13"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 14"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 15"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 16"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 17"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 18"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 19"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "Message 20"
+     }
+    }
+   ]
+  },
+  {
+   "name": "quick_message_longest",
+   "steps": [
+    {
+     "set": [
+      "quick_messages",
+      0,
+      "text"
+     ],
+     "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ]
+  },
+  {
+   "name": "quick_message_clear",
+   "steps": [
+    {
+     "set": [
+      "quick_messages"
+     ],
+     "value": []
+    }
+   ]
   }
  ],
  "errors": [
@@ -598,6 +764,211 @@
       "tx_contact"
      ],
      "value": "NOPE"
+    }
+   ]
+  },
+  {
+   "name": "quick_message_21st",
+   "steps": [
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M4"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M5"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M6"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M7"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M8"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M9"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M10"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M11"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M12"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M13"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M14"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M15"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M16"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M17"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M18"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M19"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M20"
+     }
+    },
+    {
+     "op": "add_quick_message",
+     "args": {
+      "text": "M21"
+     }
+    }
+   ]
+  },
+  {
+   "name": "quick_message_128_chars",
+   "steps": [
+    {
+     "set": [
+      "quick_messages",
+      0,
+      "text"
+     ],
+     "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ]
+  },
+  {
+   "name": "quick_message_non_ascii",
+   "steps": [
+    {
+     "set": [
+      "quick_messages",
+      0,
+      "text"
+     ],
+     "value": "caf\u00e9"
+    }
+   ]
+  },
+  {
+   "name": "quick_message_empty",
+   "steps": [
+    {
+     "set": [
+      "quick_messages",
+      0,
+      "text"
+     ],
+     "value": ""
+    }
+   ]
+  },
+  {
+   "name": "quick_message_padded",
+   "steps": [
+    {
+     "set": [
+      "quick_messages",
+      0,
+      "text"
+     ],
+     "value": " lead"
+    }
+   ]
+  },
+  {
+   "name": "quick_message_gap",
+   "steps": [
+    {
+     "set": [
+      "quick_messages",
+      1,
+      "index"
+     ],
+     "value": 5
+    }
+   ]
+  },
+  {
+   "name": "quick_message_duplicate_slot",
+   "steps": [
+    {
+     "set": [
+      "quick_messages",
+      1,
+      "index"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "quick_message_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "quick_messages",
+      0
+     ],
+     "values": {
+      "extra": 1
+     }
     }
    ]
   }

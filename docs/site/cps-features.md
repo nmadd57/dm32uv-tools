@@ -10,7 +10,7 @@ This page lists everything the manufacturer's programming software offers, taken
 How to read the status column:
 
 - **Done** means read, edit and write are implemented and tested in the command line, the web app and the Android app.
-- **Command line** means it works there but the apps don't have it yet.
+- **Command line** means it works there but the apps don't have it yet (nothing is in that state right now).
 - **Not yet** means the layout is documented in the protocol notes (some only "derived" from the vendor software) but nothing is implemented.
 
 ## Editors
@@ -31,7 +31,7 @@ How to read the status column:
 | CSV contacts | The large contact database | Done |
 | RX group list | Receive groups | Done |
 | Digital emergency, digital encrypt | Emergency systems and privacy keys | Not yet (keys are secrets and need extra care) |
-| Quick text messages | Canned messages, up to 20 | Command line |
+| Quick text messages | Canned messages, up to 20 | Done |
 | DTMF, two-tone, five-tone, MDC-style signalling | Analog signalling tables | Not yet |
 | Analog contacts | Names for analog calls | Not yet |
 
@@ -61,11 +61,10 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **Quick text messages in the apps.** The command-line version is done and checked against real data, so only the apps' screens and parity tests remain.
-2. **Channel and zone CSV import and export,** matching the vendor's columns. It needs no hardware knowledge and makes moving from the vendor software painless.
-3. **Frequency-range warnings** for a channel outside the radio's bands.
-4. **VFO, roaming, APRS position, key functions.** Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
-5. **DTMF and the other analog signalling tables.**
-6. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
+1. **Channel and zone CSV import and export,** matching the vendor's columns. It needs no hardware knowledge and makes moving from the vendor software painless.
+2. **Frequency-range warnings** for a channel outside the radio's bands.
+3. **VFO, roaming, APRS position, key functions.** Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
+4. **DTMF and the other analog signalling tables.**
+5. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 
 Call recordings and the voice and font download are only worth attempting after capturing the vendor software's serial traffic for them. See [methodology](#/docs/methodology).

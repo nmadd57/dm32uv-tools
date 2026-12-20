@@ -17,7 +17,7 @@ interface SetField { key: string; off: number; mask: number; kind: Kind; add: nu
 export const CH_FIRST = 0x12, CH_LAST = 0x41, CH_SIZE = 48, MAX_CHANNELS = 4000;
 export const TXC_A = 0x42, TXC_B = 0x43, TG_BLOCK = 0x44, RXG_BLOCK = 0x0f, SCAN_BLOCK = 0x11;
 export const ZONE_FIRST = 0x5c, ZONE_LAST = 0x64, ZONE_SIZE = 145, ZONES_PER_BLOCK = 28, MAX_ZONES = 250;
-export const RID_BLOCK = 0x67, SET_BLOCK = 0x04, SCAN_MAX = 32, SCAN_SLOTS = 15;
+export const RID_BLOCK = 0x67, QT_BLOCK = 0x0a, QT_MAX = 20, QT_MAXLEN = 127, SET_BLOCK = 0x04, SCAN_MAX = 32, SCAN_SLOTS = 15;
 
 const MODES = en(["analog", "digital", "fixed_analog", "fixed_digital"]);
 const POWER = en(["low", "mid", "high"]);
@@ -86,7 +86,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "radio_ids", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -414,6 +414,59 @@ export class Codeplug {
   }
 
   // =============================================================== radio ids
+  // ================================================================ quick text messages
+  private qtSlot(n: number) { return n * 0x81 - 0x71; }   // offset of the status byte of 1-based slot n; 128 text bytes follow
+
+  /** The canned messages in slot order: [{index: 1, text: "..."}]. */
+  decodeQuickMessages(): Doc[] {
+    if (!this.img.has(QT_BLOCK)) return [];
+    const p = this.img.page(QT_BLOCK);
+    const n = p.get(0) !== 0xff ? p.get(0) : 0;
+    const out: Doc[] = [];
+    for (let i = 1; i <= Math.min(n, QT_MAX); i++) {
+      const text = decodeStr(p.bytes(this.qtSlot(i) + 1, 0x80));
+      if (text) out.push({ index: i, text });
+    }
+    return out;
+  }
+
+  /** Replace the message list. Slots must be 1..N with no gaps; only changed slots are rewritten. */
+  applyQuickMessages(msgs: unknown[]) {
+    const want = new Map<number, string>();
+    for (const x of msgs) {
+      const m = obj(x);
+      if (Object.keys(m).some((k) => k !== "index" && k !== "text")) throw new PlanError("quick message: unknown field(s)");
+      const idx = asInt(m.index);
+      if (idx === null || idx < 1 || idx > QT_MAX) throw new PlanError(`quick message slot must be 1..${QT_MAX}`);
+      if (want.has(idx)) throw new PlanError(`duplicate quick message slot ${idx}`);
+      const text = m.text;
+      if (typeof text !== "string" || text.trim() === "") throw new PlanError(`quick message ${idx}: text must not be empty`);
+      checkAscii(text, QT_MAXLEN, `quick message ${idx}`);
+      if (text !== text.trim()) throw new PlanError(`quick message ${idx}: leading or trailing spaces are not kept by the radio`);
+      want.set(idx, text);
+    }
+    const n = want.size;
+    for (let i = 1; i <= n; i++) if (!want.has(i)) throw new PlanError("quick messages must fill slots 1..N with no gaps");
+    if (n === 0 && !this.img.has(QT_BLOCK)) return;
+    const p = this.img.page(QT_BLOCK, true);
+    const cur = new Map(this.decodeQuickMessages().map((m) => [m.index as number, m.text as string]));
+    for (let i = 1; i <= QT_MAX; i++) {
+      const o = this.qtSlot(i);
+      const text = want.get(i);
+      if (text !== undefined) {
+        if (cur.get(i) !== text) {
+          const raw = Uint8Array.from(text, (c) => c.charCodeAt(0));
+          p.set(o, raw.length);                             // the status byte is the character count
+          p.fill(o + 1, 0x80, 0);
+          p.put(o + 1, raw);
+        }
+      } else if (!isBlank(p, o, 0x81)) {
+        p.fill(o, 0x81, 0);                                 // a removed message, or one hidden past the count
+      }
+    }
+    if (p.get(0) !== n) p.set(0, n);
+  }
+
   decodeRadioIds(): Doc[] {
     if (!this.img.has(RID_BLOCK)) return [];
     const p = this.img.page(RID_BLOCK);
@@ -708,6 +761,7 @@ export class Codeplug {
       radio: { model: this.img.meta.model ?? null, firmware: this.img.meta.firmware ?? null, image_sha256: this.img.sha256() },
       settings: this.decodeSettings(),
       radio_ids: this.decodeRadioIds(),
+      quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
       rx_groups: this.decodeRxGroups(),
       scan_lists: this.decodeScanLists(),
@@ -726,6 +780,7 @@ export class Codeplug {
     if (has(doc, "talk_groups")) this.applyTalkGroups(arr(doc.talk_groups));
     if (has(doc, "rx_groups")) this.applyRxGroups(arr(doc.rx_groups));
     if (has(doc, "radio_ids")) this.applyRadioIds(arr(doc.radio_ids));
+    if (has(doc, "quick_messages")) this.applyQuickMessages(arr(doc.quick_messages));
     const names = this.names();                       // after talk/rx groups are applied
     for (const [k, v] of Object.entries(oldNames.tables)) names.tables[k + "_old"] = v;
     if (has(doc, "channels")) this.applyChannels(arr(doc.channels), names);

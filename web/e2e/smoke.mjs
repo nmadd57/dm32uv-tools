@@ -50,6 +50,21 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
 
   await page.click("a[href='#/talk']");
   check(await page.locator("ul.list li").count() > 0, `${name}: talk groups listed`);
+  // quick text messages: open the group, add one, see it listed and counted in Review, then undo it
+  const qt = page.locator("details.grp", { hasText: "Quick text messages" });
+  await qt.locator("summary").click();
+  const qtBefore = await qt.locator("li.btnrow").count();
+  check(qtBefore > 0, `${name}: quick messages listed (${qtBefore})`);
+  await qt.locator("button:has-text('+ Add')").click();
+  await page.fill("input[maxlength='127']", "Smoke test message");
+  await page.click("button:has-text('Save')");
+  check(await qt.locator("li.btnrow").count() === qtBefore + 1 && await qt.locator("text=Smoke test message").count() === 1, `${name}: quick message added`);
+  await page.click("a[href='#/review']");
+  check(await page.locator("text=Smoke test message").count() >= 1, `${name}: review lists the new quick message`);
+  await page.goBack();
+  await page.click("button:has-text('Undo')");
+  await page.click("summary:has-text('Quick text messages')").catch(() => {});
+  check(await page.locator("details.grp", { hasText: "Quick text messages" }).locator("li.btnrow").count() === qtBefore, `${name}: undo removes it`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

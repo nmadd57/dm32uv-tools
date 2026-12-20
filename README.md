@@ -107,6 +107,5 @@ git-ignored `.private-terms` file, to run before publishing anything.
 See `docs/site/cps-features.md` for the full map of what the vendor software edits and what we cover.
 Missing: VFO A/B, roaming zones and channels, key functions, APRS and the fixed position, DTMF and the other
 analog signalling tables, emergency systems, encryption keys, channel/zone CSV import and export, and the
-contact list's flag byte and its "packed" variant. Quick text messages (`dm32 qt`) work on the command line
-only so far. Firmware flashing is shelved. The apps' USB layer and camera scanning could not be tested without
+contact list's flag byte and its "packed" variant. Firmware flashing is shelved. The apps' USB layer and camera scanning could not be tested without
 hardware: treat the first real write from a phone as unverified, and keep a backup.

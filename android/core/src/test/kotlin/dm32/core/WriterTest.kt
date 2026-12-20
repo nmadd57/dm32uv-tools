@@ -31,6 +31,18 @@ class WriterTest {
     }
 
     @Test
+    fun aQuickMessageEditWritesOnlyItsOwnBlockAndReadsBack() {
+        val base = Vectors.image()
+        val sim = SimSerial(base.raw)
+        val work = edit { Ops.addQuickMessage(it, "On my way"); it["quick_messages"].arr()[0].obj()["text"] = "Edited first one" }
+        val changes = Writer.prepareEdits(work, base)
+        assertEquals(listOf(0x0A), changes.map { it.id })
+        Writer.writeEdits(radio(sim), changes, base)
+        val back = Codeplug(Image(sim.mem, base.meta)).decodeQuickMessages().map { it.obj()["text"] }
+        assertEquals(listOf("Edited first one", "Copy that", "Call me when you are free", "On my way"), back)
+    }
+
+    @Test
     fun nothingToWrite() {
         val base = Vectors.image()
         assertFailsWith<PlanError> { Writer.prepareEdits(Image(base.raw, base.meta), base) }

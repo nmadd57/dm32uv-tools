@@ -46,7 +46,8 @@ object Diff {
     /** How each section's items are identified when matching two documents. */
     val KEYS: Map<String, (Map<String, Any?>) -> String> = mapOf(
         "channels" to { it["name"].toString() }, "talk_groups" to { "${it["id"]}/${it["type"]}" }, "zones" to { it["name"].toString() },
-        "scan_lists" to { it["name"].toString() }, "rx_groups" to { it["name"].toString() }, "radio_ids" to { it["id"].toString() })
+        "scan_lists" to { it["name"].toString() }, "rx_groups" to { it["name"].toString() }, "radio_ids" to { it["id"].toString() },
+        "quick_messages" to { it["text"].toString() })
 
     fun keyedSection(doc: Doc, section: String): LinkedHashMap<String, Map<String, Any?>> = keyed(items(doc, section), KEYS.getValue(section))
 
@@ -148,6 +149,10 @@ object Diff {
         // this radio's own IDs
         sections.add(compare("Radio IDs", "radio_ids", keyed(items(left, "radio_ids")) { it["id"].toString() }, keyed(items(right, "radio_ids")) { it["id"].toString() },
             { _, x -> "${x["name"] ?: ""}  (${x["id"]})".trim() }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })
+
+        // canned messages, matched by text so removing one (which renumbers the rest) isn't read as many edits
+        sections.add(compare("Quick messages", "quick_messages", keyed(items(left, "quick_messages")) { it["text"].toString() }, keyed(items(right, "quick_messages")) { it["text"].toString() },
+            { _, x -> x["text"].toString() }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })
 
         // radio settings: one item with a line per differing setting
         val ls = left["settings"] as? Map<*, *> ?: emptyMap<String, Any?>()

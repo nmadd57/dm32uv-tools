@@ -11,7 +11,7 @@ RADIO_ID = 3100001
 TG_LOCAL, TG_WORLD = "TG LOCAL", "TG WORLD"
 FIRMWARE = "DM32.NRF.01.049"
 
-BLOCKS = ([0x02, 0x04, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67])
+BLOCKS = ([0x02, 0x04, 0x0A, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67])
 
 
 def _blank(raw):
@@ -66,6 +66,7 @@ def _document():
                      "callsign_colour": "yellow", "menu_exit_time": 10, "auto_lock_delay_s": 10,
                      "call_hold_time_s": 3, "active_retries": 3},
         "radio_ids": [{"index": 1, "id": RADIO_ID, "name": "TESTER"}],
+        "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],
         "talk_groups": [{"index": 1, "name": TG_LOCAL, "id": 4001, "type": "group"},
                         {"index": 2, "name": TG_WORLD, "id": 91, "type": "group"},
                         {"index": 3, "name": "PARROT", "id": 9990, "type": "private"}],

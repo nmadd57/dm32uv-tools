@@ -1,3 +1,4 @@
+import * as Ops from "../src/core/ops";
 import { zipSync, strToU8 } from "fflate";
 import { describe, expect, it } from "vitest";
 import { Codeplug } from "../src/core/codeplug";
@@ -41,6 +42,18 @@ describe("radio link against the simulator", () => {
     expect(sim.writes.length).toBe(1);
     const back = new Codeplug(new Image(sim.mem, base.meta));
     expect(back.decodeChannels()[5].name).toBe("RENAMED");
+  });
+  it("a quick message edit writes only its own block and reads back", async () => {
+    const { sim, radio } = fresh();
+    const base = image(), work = image(), cp = new Codeplug(work), d = cp.export();
+    Ops.addQuickMessage(d, "On my way");
+    d.quick_messages[0].text = "Edited first one";
+    cp.apply(d);
+    const changes = Writer.prepareEdits(work, base);
+    expect(changes.map((c) => c.id)).toEqual([0x0a]);
+    await Writer.writeEdits(radio, changes, base);
+    const back = new Codeplug(new Image(sim.mem, base.meta)).decodeQuickMessages();
+    expect(back.map((m) => m.text)).toEqual(["Edited first one", "Copy that", "Call me when you are free", "On my way"]);
   });
   it("refuses when the radio no longer matches the base, and writes nothing", async () => {
     const { sim, radio } = fresh();

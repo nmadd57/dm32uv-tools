@@ -152,6 +152,24 @@ object Ops {
         return channels(doc).size
     }
 
+    // ------------------------------------------------------------------ quick text messages
+    const val MAX_QUICK = 20
+
+    fun addQuickMessage(doc: Doc, text: String): Int {
+        val msgs = section(doc, "quick_messages")
+        if (msgs.size >= MAX_QUICK) throw PlanError("all $MAX_QUICK quick message slots are used")
+        msgs.add(linkedMapOf<String, Any?>("index" to msgs.size + 1, "text" to text))
+        return msgs.size
+    }
+
+    /** Remove a message; later ones move up so the slots stay contiguous. */
+    fun removeQuickMessage(doc: Doc, slot: Int) {
+        val msgs = (doc["quick_messages"] as? List<*>) ?: emptyList<Any?>()
+        val keep = msgs.filter { asInt(it.obj()["index"]) != slot }
+        if (keep.size == msgs.size) throw PlanError("no quick message in slot $slot")
+        doc["quick_messages"] = ArrayList<Any?>(keep.mapIndexed { i, m -> linkedMapOf<String, Any?>("index" to i + 1, "text" to m.obj()["text"]) })
+    }
+
     // ------------------------------------------------------------------ zones
     fun addZone(doc: Doc, name: String, chans: List<Int> = emptyList()): Int {
         val zones = section(doc, "zones")

@@ -32,6 +32,7 @@ const items = (doc: Doc, key: string): Rec[] => (Array.isArray(doc[key]) ? (doc[
 export const KEYS: Record<string, (r: Rec) => string> = {
   channels: (r) => String(r.name), talk_groups: (r) => `${r.id}/${r.type}`, zones: (r) => String(r.name),
   scan_lists: (r) => String(r.name), rx_groups: (r) => String(r.name), radio_ids: (r) => String(r.id),
+  quick_messages: (r) => String(r.text),
 };
 
 export function keyed(list: Rec[], key: (r: Rec) => string): Keyed {
@@ -121,6 +122,10 @@ export function docs(left: Doc, right: Doc): DiffResult {
   }));
   const ridKey = (r: Rec) => String(r.id);
   sections.push(compare("Radio IDs", "radio_ids", keyed(items(left, "radio_ids"), ridKey), keyed(items(right, "radio_ids"), ridKey), (_, x) => `${x.name ?? ""}  (${x.id})`.trim(),
+    (a, b) => fields(a, b, id, id, ["index"])));
+  // canned messages, matched by text so removing one (which renumbers the rest) isn't read as many edits
+  const qtKey = (r: Rec) => String(r.text);
+  sections.push(compare("Quick messages", "quick_messages", keyed(items(left, "quick_messages"), qtKey), keyed(items(right, "quick_messages"), qtKey), (_, x) => String(x.text),
     (a, b) => fields(a, b, id, id, ["index"])));
   const sf = fields((left.settings ?? {}) as Rec, (right.settings ?? {}) as Rec, id, id);
   sections.push({ key: "settings", title: "Settings", items: sf.length ? [{ kind: "changed", label: "Radio settings", fields: sf, key: "settings" }] : [] });

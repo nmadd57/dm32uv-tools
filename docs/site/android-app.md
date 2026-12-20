@@ -18,6 +18,7 @@ Keep the app open and the screen on while a read or write is running (about 80 s
 - **Live update mode**: holds one connection open and writes each edit as you make it, verified. Useful when tuning a channel while listening on the radio.
 - **Presets**: named copies of a configuration built from a backup, from a live radio, from the data currently loaded, or from scratch. Presets are always editable offline and can be applied to a radio.
 - **Compare**: any source against any other, item by item (the loaded data, a backup file, a preset, or the radio), with an **Undo** per item.
+- **Quick text messages**: on the **Talk groups** tab (and under **More** on the Radio tab). Up to 20 canned messages; each can be added, edited, deleted and undone like any other item.
 - **Crossed-out deletions**: deleting a channel, talk group, zone or contact leaves it visible, crossed out, with an **Undo** instead of a delete button, until you write.
 - **Camera scanning** of QR codes.
 - **Info buttons** beside titles and settings.

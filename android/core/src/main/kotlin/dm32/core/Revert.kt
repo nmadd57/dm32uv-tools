@@ -6,7 +6,7 @@ package dm32.core
  * `key` of a [ItemChange] is all that is needed. Works on the document only; nothing touches a radio.
  */
 object Revert {
-    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "settings")
+    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings")
     fun supported(section: String) = section in SECTIONS || section == "contacts"
 
     private fun copy(v: Any?): Any? = when (v) {
@@ -111,6 +111,15 @@ object Revert {
                 }
                 t == null -> Ops.addScanList(target, r["name"] as String, mapMembers(ref, target, r["channels"]).map { asInt(it)!! })
                 else -> (t as MutableMap<String, Any?>)["channels"] = mapMembers(ref, target, r["channels"])
+            }
+            "quick_messages" -> {
+                val msgs = list(target, "quick_messages")
+                if (r == null) msgs.removeAll { it === t }                                   // an added message: undo removes it
+                else if (t == null) {                                                         // a removed one: put it back where it was
+                    val at = items(ref, "quick_messages").indexOfFirst { it["text"] == key }
+                    msgs.add(minOf(at, msgs.size), linkedMapOf<String, Any?>("index" to 0, "text" to r["text"]))
+                }
+                msgs.forEachIndexed { i, m -> m.obj()["index"] = i + 1 }
             }
             "rx_groups" -> when {
                 r == null -> {

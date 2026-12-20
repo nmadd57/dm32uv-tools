@@ -143,6 +143,24 @@ export function addDmrChannel(doc: Doc, name: string, rx: unknown, tx: unknown =
   return channels(doc).length;
 }
 
+// ------------------------------------------------------------------ quick text messages
+export const MAX_QUICK = 20;
+
+export function addQuickMessage(doc: Doc, text: string): number {
+  const msgs = section(doc, "quick_messages");
+  if (msgs.length >= MAX_QUICK) throw new PlanError(`all ${MAX_QUICK} quick message slots are used`);
+  msgs.push({ index: msgs.length + 1, text });
+  return msgs.length;
+}
+
+/** Remove a message; later ones move up so the slots stay contiguous. */
+export function removeQuickMessage(doc: Doc, slot: number) {
+  const msgs = Array.isArray(doc.quick_messages) ? (doc.quick_messages as Doc[]) : [];
+  const keep = msgs.filter((m) => m.index !== slot);
+  if (keep.length === msgs.length) throw new PlanError(`no quick message in slot ${slot}`);
+  doc.quick_messages = keep.map((m, i) => ({ index: i + 1, text: m.text }));
+}
+
 // ------------------------------------------------------------------ zones
 export function addZone(doc: Doc, name: string, chans: number[] = []): number {
   const zones = section(doc, "zones");

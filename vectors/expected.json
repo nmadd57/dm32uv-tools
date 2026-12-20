@@ -1,10 +1,10 @@
 {
- "image_sha256": "fe7c77dab979fb4634ecbc97a4b588b91cbe99133b99706e19c3d1b04c4b1eec",
+ "image_sha256": "98d9e47a778faf2243713613145ce78705c05cf459bbc267b700ee84a24ddf08",
  "export_doc": {
   "radio": {
    "model": "DP570UV",
    "firmware": "DM32.NRF.01.049",
-   "image_sha256": "fe7c77dab979fb4634ecbc97a4b588b91cbe99133b99706e19c3d1b04c4b1eec"
+   "image_sha256": "98d9e47a778faf2243713613145ce78705c05cf459bbc267b700ee84a24ddf08"
   },
   "settings": {
    "power_on_line1": "WELCOME",
@@ -51,6 +51,20 @@
     "index": 1,
     "id": 3100001,
     "name": "TESTER"
+   }
+  ],
+  "quick_messages": [
+   {
+    "index": 1,
+    "text": "Running late"
+   },
+   {
+    "index": 2,
+    "text": "Copy that"
+   },
+   {
+    "index": 3,
+    "text": "Call me when you are free"
    }
   ],
   "talk_groups": [
@@ -2212,33 +2226,33 @@
    "changed_pages": [
     18
    ],
-   "result_sha256": "8f0a7a680ad036afd4823adffa48ee8c8b27c22aa0979b5af4ef208ac858324d"
+   "result_sha256": "b066c1ca9f8f3ee01508ae83495e3a887ebccfcf116fd497fe636834ad68291b"
   },
   "channel_fields": {
    "changed_pages": [
     18
    ],
-   "result_sha256": "1f84da844e82aa84a4e73f71e8eab093a1bc451b05dd1e095ea4cbcffef2637a"
+   "result_sha256": "743e120fcb6608801fb93d49eaee7744d20002d20d24bb08e56fd7c412a796d9"
   },
   "digital_fields": {
    "changed_pages": [
     18
    ],
-   "result_sha256": "8f89d4e9126fa2ce83e1a1080651b7d514ca0deab6a53cdebaa9cd9376fc6a77"
+   "result_sha256": "b16807291e651a282fb98bb9a18ee3972dba11442e90bd130a2cbcc5c17f7247"
   },
   "mode_analog_to_digital": {
    "changed_pages": [
     18,
     66
    ],
-   "result_sha256": "b2a46e143e212a58583fa8cb52cc7e01e20c1822f69d837448e3ab8181911694"
+   "result_sha256": "f8d22b15557bd91996af1cd43389728bd911638fc60c8f0b5fd4d22cde3ce23c"
   },
   "add_analog": {
    "changed_pages": [
     18,
     66
    ],
-   "result_sha256": "175a1ae507d73028ae3e6be2787d4e7e1b8d363674c4182337f19dc89abd900c"
+   "result_sha256": "8d27b4351c225d5fe9aa13750dda6d9f088aa1c33a652341e1346bc1c521bf94"
   },
   "add_dmr_new_tg": {
    "changed_pages": [
@@ -2246,7 +2260,7 @@
     66,
     68
    ],
-   "result_sha256": "a3c51fb2246edb1933b2420272d2862c7e89cedd88e61a7d6897c5918aa3bf68"
+   "result_sha256": "20eb6d7b7d09749cf550374b3bcc68d0c1d6f6658abfa9cbd8be23a482ab0adb"
   },
   "add_dmr_existing_tg_twice": {
    "changed_pages": [
@@ -2254,7 +2268,7 @@
     66,
     68
    ],
-   "result_sha256": "e0ba04d8032ab4791e51cc2f8f9655e251fd013c9d7af5171245252c828bb292"
+   "result_sha256": "1f8b3b77b8fecad9be736e667e9cb851a7f8a18a9a76f5594ad054533cadc715"
   },
   "add_dmr_rx_group": {
    "changed_pages": [
@@ -2262,7 +2276,7 @@
     18,
     66
    ],
-   "result_sha256": "9b7c666e2dbc008a191367dd188965834d3a2a1a424fa952965f0a06628e2f6a"
+   "result_sha256": "3f7644d1d6b8f4c9670ad19fd7c18e09357c1e640f8158d715565315804702e0"
   },
   "remove_channels": {
    "changed_pages": [
@@ -2271,7 +2285,7 @@
     66,
     92
    ],
-   "result_sha256": "fe6e232720086005e7eb09765e26ffd070b3566517906495abbe05b7bd4855ca"
+   "result_sha256": "1bbddcdc08124971c3b20125a02ea06cf1b1be0c156c82ad0d19e5a5f04c71d5"
   },
   "remove_many": {
    "changed_pages": [
@@ -2280,62 +2294,62 @@
     66,
     92
    ],
-   "result_sha256": "4c0f71b09d42c591da5f474e195ef57c9783fe1a582887fdfb34161fddd1bd63"
+   "result_sha256": "fe85c66c1b65187c446eedf84581717b7163a15a0ef8d95ff7c67d7028d264b4"
   },
   "add_talk_group": {
    "changed_pages": [
     68
    ],
-   "result_sha256": "98c875cce165b89dda2b2e63280dfda38b87b65af305b5eb2b040051fa0fd8b0"
+   "result_sha256": "1c6be370ccf54f31ed6f8dde51339068a9402bcb607b40ee1ab696baec896faf"
   },
   "remove_talk_group_reassign": {
    "changed_pages": [
     66,
     68
    ],
-   "result_sha256": "e313eaadb0b573c280f183cb17a168468fc9acd67d546ec26ccd5d83aeadebf7"
+   "result_sha256": "f4f769b0dc8ccc5e55734667c123761eac405f61d46df7e1fa75153762cb3b7f"
   },
   "add_zone": {
    "changed_pages": [
     92
    ],
-   "result_sha256": "70353c71edba430150519b4eeab06c1136b557b48f091273693950b1a80703e1"
+   "result_sha256": "257e613bc54438e31e61f982b7cf0c4bafa5070e46692563c79820f12678f6f4"
   },
   "remove_zone": {
    "changed_pages": [
     92
    ],
-   "result_sha256": "3c3e093c2047aae09b3d7e3dd19fca3917c2d9aafe48138c00b699c81d1f4dc4"
+   "result_sha256": "df7fade3e33cab3b0bac2835c256d4b7d79edd8835a3c5686d0fc52a1733c4d7"
   },
   "settings": {
    "changed_pages": [
     4
    ],
-   "result_sha256": "37d39efea08b99ce049a8453a1029613489d4c181e2ebfbe0f006e16cd7ef666"
+   "result_sha256": "cb7de9318e7a4ed60c14990db530e587efda2bbf809676ecd8c2e2b9ee6a1629"
   },
   "scan_list_edit": {
    "changed_pages": [
     17
    ],
-   "result_sha256": "7d49fd6ce0bfe056cddc6b5779cc8a10c4948b08eff5b727e15e566280e42efc"
+   "result_sha256": "7dd01390bdc70c212b349ae745992a421b2133d311d843e752f69b06bf597038"
   },
   "scan_list_new": {
    "changed_pages": [
     17
    ],
-   "result_sha256": "745e4bf21a628931aae80d79d95177b1988b870aad1edb85d91d350f8f965bd7"
+   "result_sha256": "613c0cd6772bbc6bcd08f8eaa76e0ad4783691fa99a4cee97d88344dfb385cff"
   },
   "rx_group_ids": {
    "changed_pages": [
     15
    ],
-   "result_sha256": "7787128e9b09b9c0312837044afd89c2c9a8ad6bc86c860f6f5ee39978043855"
+   "result_sha256": "5729ed5cabec4dae9c08cadbc6a07b1d3eb699cfd2a703aaded606230af60a05"
   },
   "radio_id_rename": {
    "changed_pages": [
     103
    ],
-   "result_sha256": "6b8f29988400b024d7249ca06fa60fa7a64921971d947ba752e3f2c09f3d0130"
+   "result_sha256": "96199d816ee2925796587a391f81ace53d463b213086fe9c6b77bd73bc152e2a"
   },
   "full_width_names": {
    "changed_pages": [
@@ -2343,11 +2357,47 @@
     68,
     92
    ],
-   "result_sha256": "1750bbba2a9c72c01c804ba3a98c8d8d4925b7b1d2370ec4af642e3e5dc0ea5e"
+   "result_sha256": "2dc7c0aac859a9d5e3fe64d5f4ec7251a7e64725ff222df3911ea24b52cbff90"
   },
   "noop": {
    "changed_pages": [],
-   "result_sha256": "fe7c77dab979fb4634ecbc97a4b588b91cbe99133b99706e19c3d1b04c4b1eec"
+   "result_sha256": "98d9e47a778faf2243713613145ce78705c05cf459bbc267b700ee84a24ddf08"
+  },
+  "quick_message_add": {
+   "changed_pages": [
+    10
+   ],
+   "result_sha256": "3ba99172eb3d1ce976cfb77e82ff7ff980c91d5ea121065c1fc9ac49d2809791"
+  },
+  "quick_message_edit": {
+   "changed_pages": [
+    10
+   ],
+   "result_sha256": "2994f44541e64fa74237ccaadf9c68a9652376b7c95388699fa99ef0972a6a31"
+  },
+  "quick_message_remove_first": {
+   "changed_pages": [
+    10
+   ],
+   "result_sha256": "2eda032cccdb326d16e431fbca8fab9a37852b40896983e5a938be8bc5362a5f"
+  },
+  "quick_message_fill_all_twenty": {
+   "changed_pages": [
+    10
+   ],
+   "result_sha256": "f4f9f8a9d036173f7444329b0ca25927ac9521f25ac5093138c5a578eb46a07b"
+  },
+  "quick_message_longest": {
+   "changed_pages": [
+    10
+   ],
+   "result_sha256": "2994d11d162da787148e560b059a9374abf32984f6077d34bc5d05fb7266de01"
+  },
+  "quick_message_clear": {
+   "changed_pages": [
+    10
+   ],
+   "result_sha256": "58375c3f98ee379a77626025729a0e2f9b2456eee96fa3d1b429f94c4b06482a"
   }
  },
  "errors": [
@@ -2368,6 +2418,14 @@
   "zone_channel_range",
   "talk_group_in_use",
   "remove_missing_channel",
-  "unknown_talk_group_name"
+  "unknown_talk_group_name",
+  "quick_message_21st",
+  "quick_message_128_chars",
+  "quick_message_non_ascii",
+  "quick_message_empty",
+  "quick_message_padded",
+  "quick_message_gap",
+  "quick_message_duplicate_slot",
+  "quick_message_unknown_field"
  ]
 }

@@ -86,4 +86,20 @@ class RevertTest {
         assertEquals(ref.map { it.dmrId to it.city }.toSet(), cur.map { it.dmrId to it.city }.toSet())
         assertEquals(2, cur.size)
     }
+
+    @Test
+    fun quickMessagesCanBeAddedRemovedAndEditedAndEachUndone() {
+        val ref = doc(); val t = copy(ref)
+        val n = ref["quick_messages"].arr().size
+        assertTrue(n >= 3)
+        Ops.addQuickMessage(t, "On my way")
+        Ops.removeQuickMessage(t, 1)                                        // later messages move up
+        t["quick_messages"].arr()[0].obj()["text"] = "Edited second one"
+        val d = Diff.docs(ref, t).sections.first { it.key == "quick_messages" }
+        assertEquals(setOf("added", "removed"), d.items.map { it.kind }.toSet())
+        assertTrue(revertAll(t, ref) >= 3)
+        assertTrue(Diff.docs(ref, t).isEmpty, Diff.docs(ref, t).summary())
+        assertEquals(ref["quick_messages"], t["quick_messages"])            // same texts, same slots, same order
+        valid(t)
+    }
 }

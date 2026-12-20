@@ -100,7 +100,7 @@ private fun tabOf(s: Screen) = when (s) {
     Screen.Home, Screen.ShareScan, Screen.Backup, Screen.Write, Screen.Presets, is Screen.PresetDetail, Screen.Compare, Screen.Splash -> 0
     Screen.Channels, is Screen.ChannelEdit, is Screen.ZoneEdit -> 1
     is Screen.ShareShow -> -1                       // the tab it was opened from (see App)
-    Screen.TalkGroups, Screen.Contacts -> 2
+    Screen.TalkGroups, Screen.Contacts, Screen.QuickMessages -> 2
     Screen.Settings -> 3
 }
 
@@ -140,6 +140,7 @@ private fun Screens(m: AppModel) {
         Screen.Backup -> BackupScreen(m)
         Screen.Write -> WriteScreen(m)
         Screen.Contacts -> ContactsScreen(m)
+        Screen.QuickMessages -> QuickMessagesScreen(m)
         Screen.Presets -> PresetsScreen(m)
         is Screen.PresetDetail -> PresetDetailScreen(m, s.id)
         Screen.Compare -> CompareScreen(m)
@@ -344,17 +345,91 @@ fun HomeScreen(m: AppModel) {
                     confirmButton = { TextButton(onClick = { clearing = false; m.clearLoaded() }) { Text("Clear") } },
                     dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancel") } })
             }
-            Group("More", "Start-up picture, demo radio, scan a QR code, review & write, contacts, backup & restore", initiallyOpen = img != null) {
+            Group("More", "Start-up picture, demo radio, scan a QR code, review & write, contacts, quick messages, backup & restore", initiallyOpen = img != null) {
                 AppOutlinedButton(onClick = { m.screen = Screen.Splash }, modifier = Modifier.fillMaxWidth()) { Text("Start-up picture") }
                 AppOutlinedButton(onClick = { m.startDemo() }, modifier = Modifier.fillMaxWidth()) { Text("Try the demo radio") }
                 ScanShareButton(m, Screen.Home)
                 if (img != null) {
                     AppOutlinedButton(onClick = { m.screen = Screen.Write }, modifier = Modifier.fillMaxWidth()) { Text("Review & write to radio") }
                 }
+                if (img != null) AppOutlinedButton(onClick = { m.screen = Screen.QuickMessages }, modifier = Modifier.fillMaxWidth()) { Text("Quick text messages (${quickMessages(m).size})") }
                 if (img != null && m.hasContacts) AppOutlinedButton(onClick = { m.screen = Screen.Contacts }, modifier = Modifier.fillMaxWidth()) { Text("DMR contacts (${m.contactList.size})") }
                 AppOutlinedButton(onClick = { m.screen = Screen.Backup }, modifier = Modifier.fillMaxWidth()) { Text("Backup & restore") }
             }
         }
+    }
+}
+
+// ============================================================================ quick text messages
+private const val QT_MAX = 20
+private const val QT_MAXLEN = 127
+
+fun quickMessages(m: AppModel): List<Map<String, Any?>> = (m.doc?.get("quick_messages") as? List<*>)?.map { it.obj() } ?: emptyList()
+
+private fun messageProblem(text: String): String? = when {
+    text.isBlank() -> "Type a message."
+    text != text.trim() -> "Leading and trailing spaces are not kept by the radio."
+    text.length > QT_MAXLEN -> "At most $QT_MAXLEN characters."
+    !text.all { it.code in 0x20..0x7E } -> "Plain letters, numbers and punctuation only."
+    else -> null
+}
+
+@Composable
+fun QuickMessagesScreen(m: AppModel) {
+    var editing by remember { mutableStateOf<Map<String, Any?>?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val used = quickMessages(m).size
+    val rows = pendingRows(m, "quick_messages")
+    Page("Quick text messages ($used of $QT_MAX)", onBack = { m.back() }, actions = {
+        TextButton(enabled = used < QT_MAX, onClick = { adding = true }) { Text("+ Add") }
+    }) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+            item {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Canned messages the radio can send with one pick.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    InfoButton("Quick text messages", Help.QUICK_MESSAGES)
+                }
+                HorizontalDivider()
+            }
+            if (rows.isEmpty()) item { Text("No messages yet.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(rows, key = { "${it.mark}:${it.key}" }) { r ->
+                val t = r.item
+                val ghost = r.mark == Mark.DELETED
+                val line = if (ghost) TextDecoration.LineThrough else null
+                val tint = if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${if (ghost) "" else "${t["index"]}  "}${t["text"]}", style = MaterialTheme.typography.bodyLarge, textDecoration = line, color = tint)
+                        MarkLabel(r.mark)
+                    }
+                    if (ghost) TextButton(onClick = { m.undoPending("quick_messages", r.key) }) { Text("Undo") }
+                    else {
+                        if (r.mark != Mark.NONE) TextButton(onClick = { m.undoPending("quick_messages", r.key) }) { Text("Undo") }
+                        TextButton(onClick = { editing = t }) { Text("Edit") }
+                        TextButton(onClick = { m.edit { Ops.removeQuickMessage(it, asInt(t["index"])!!) } }) { Text("Delete") }
+                    }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+    if (adding || editing != null) {
+        val cur = editing
+        var text by remember(cur) { mutableStateOf((cur?.get("text") as? String) ?: "") }
+        val problem = messageProblem(text)
+        AlertDialog(onDismissRequest = { adding = false; editing = null }, title = { Text(if (cur != null) "Edit message ${cur["index"]}" else "Add a quick message") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Field("Message", text, { text = it }, info = Help.QUICK_MESSAGE_TEXT)
+                Text(problem ?: "${text.length} of $QT_MAXLEN characters", style = MaterialTheme.typography.bodySmall,
+                    color = if (problem != null && text.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }, confirmButton = {
+            TextButton(enabled = problem == null, onClick = {
+                val ok = if (cur != null) m.edit { d -> d["quick_messages"].arr().map { it.obj() }.first { x -> asInt(x["index"]) == asInt(cur["index"]) }["text"] = text }
+                         else m.edit { Ops.addQuickMessage(it, text) }
+                if (ok) { adding = false; editing = null }
+            }) { Text(if (cur != null) "Save" else "Add") }
+        }, dismissButton = { TextButton(onClick = { adding = false; editing = null }) { Text("Cancel") } })
     }
 }
 
@@ -1000,9 +1075,13 @@ fun TalkGroupsScreen(m: AppModel) {
     val rows = pendingRows(m, "talk_groups")
     Page("Talk groups (${list.size})", actions = { TextButton(onClick = { adding = true }) { Text("+ Add") } }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
-            if (m.hasContacts) item {
+            item {
                 Column(Modifier.padding(16.dp)) {
-                    AppOutlinedButton(onClick = { m.screen = Screen.Contacts }, modifier = Modifier.fillMaxWidth()) { Text("DMR contacts (${m.contactList.size})") }
+                    if (m.hasContacts) {
+                        AppOutlinedButton(onClick = { m.screen = Screen.Contacts }, modifier = Modifier.fillMaxWidth()) { Text("DMR contacts (${m.contactList.size})") }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    AppOutlinedButton(onClick = { m.screen = Screen.QuickMessages }, modifier = Modifier.fillMaxWidth()) { Text("Quick text messages (${quickMessages(m).size})") }
                     Spacer(Modifier.height(8.dp))
                     ScanShareButton(m, Screen.TalkGroups)
                 }

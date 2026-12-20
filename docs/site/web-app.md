@@ -25,6 +25,10 @@ Deleting a channel removes it from every zone and scan list and renumbers the re
 
 A talk group is who a DMR call is addressed to. Each has a name, a DMR ID and a call type (group, private or all). A talk group that a channel still transmits to can't be deleted until the channel is changed.
 
+### Quick text messages
+
+Below the talk group list, a collapsible **Quick text messages** group holds the canned messages the radio can send (up to 20, 127 characters each, plain ASCII). Add, edit and delete them there. Deleting one moves the later ones up, and the **Undo** button in the top bar reverses it. They are written to the radio together with your other edits.
+
 ## Contacts
 
 Search, add, edit and delete contacts; select several to delete them or share them as a QR code; import and export CSV. Contact edits are written separately from the rest and only the blocks that changed are sent. See [Contacts](#/docs/contacts).
