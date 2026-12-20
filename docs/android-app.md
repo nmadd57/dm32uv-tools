@@ -70,6 +70,11 @@ menus, one-key/Fun+), DTMF, emergency systems, encryption keys, boot image.
 
 - **Presets** are stored on the phone (`filesDir/presets/<id>.dm32bak` plus a small `<id>.json` with name, notes, origin
   and summary). A preset file is an ordinary backup bundle, so it can be exported, restored or opened like any backup.
+- **Locked presets:** a preset can be given a password. Its `.dm32bak` is then the password-protected container (`Vault`, see
+  the backups page) with the notes and summary sealed in the bundle manifest under `preset`, and the `.json` keeps only the name,
+  origin, dates and a `locked` hint. The app keeps the password and the opened bundle in memory per preset until the user locks
+  it. Password work runs off the main thread (`heavy`), and every password-taking store call proves the password before it
+  writes anything.
 - **Build** a preset from scratch (an empty plan on top of the bundled fictional template), from the data loaded now, from
   a backup file, or from a live radio. **Update** it from the same kinds of source later.
 - **Edit offline**: opening a preset loads it as an offline source (`Source.PRESET`). All editors work; *Save preset* writes

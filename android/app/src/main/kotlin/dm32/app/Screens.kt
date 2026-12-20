@@ -611,10 +611,10 @@ private fun kindLabel(k: String) = when (k) {
 fun PresetsScreen(m: AppModel) {
     var creating by remember { mutableStateOf(false) }
     // The picker's result must outlive the dialog, which closes while the file chooser is open.
-    var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pending by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
     val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
         val p = pending; pending = null
-        if (u != null && p != null) m.createPresetFromBackup(u, p.first, p.second)
+        if (u != null && p != null) m.createPresetFromBackup(u, p.first, p.second, p.third)
     }
     Page("Presets (${m.presets.size})", onBack = { m.back() }, actions = { TextButton(onClick = { creating = true }) { Text("+ New") } }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
@@ -624,9 +624,11 @@ fun PresetsScreen(m: AppModel) {
                 HorizontalDivider()
             }
             items(m.presets, key = { it.id }) { p ->
-                Column(Modifier.fillMaxWidth().clickable { m.screen = Screen.PresetDetail(p.id) }.padding(16.dp)) {
+                Column(Modifier.fillMaxWidth().clickable { m.unlockThen(p.id) { m.screen = Screen.PresetDetail(p.id) } }.padding(16.dp)) {
                     Text(p.name, style = MaterialTheme.typography.titleSmall)
-                    Text("${kindLabel(p.kind)} · ${p.summary}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val sum = m.presetSummary(p)
+                    Text(if (p.locked) "Password-protected · ${kindLabel(p.kind)}" + if (sum.isNotEmpty()) " · $sum" else " · tap to unlock" else "${kindLabel(p.kind)} · $sum",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Updated ${p.updated.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 HorizontalDivider()
@@ -634,15 +636,16 @@ fun PresetsScreen(m: AppModel) {
             if (m.presets.isEmpty()) item { Text("No presets yet. Tap + New.", Modifier.padding(16.dp)) }
         }
     }
-    if (creating) NewPresetDialog(m, onPickBackup = { n, t -> pending = n to t; pickBackup.launch(arrayOf("*/*")) }) { creating = false }
+    if (creating) NewPresetDialog(m, onPickBackup = { n, t, pw -> pending = Triple(n, t, pw); pickBackup.launch(arrayOf("*/*")) }) { creating = false }
 }
 
 @Composable
-private fun NewPresetDialog(m: AppModel, onPickBackup: (String, String) -> Unit, close: () -> Unit) {
+private fun NewPresetDialog(m: AppModel, onPickBackup: (String, String, String?) -> Unit, close: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     val options = listOf("Scratch (empty)", "The data loaded now", "A backup file…", "The live radio (reads it now)")
     var from by remember { mutableStateOf(options[0]) }
+    var protect by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = close, title = { Text("New preset") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Field("Name", name, { name = it }, info = Help.PRESET_NAME)
@@ -654,16 +657,25 @@ private fun NewPresetDialog(m: AppModel, onPickBackup: (String, String) -> Unit,
                 options[2] -> "Pick a .dm32bak file made by this app or the Python tool."
                 else -> "Reads the radio over the cable (about 80 seconds) without touching what is loaded in the app."
             }, style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Protect it with a password", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                InfoButton("Password-protected presets", "A password encrypts the preset on this phone (AES-256-GCM, key from your password with PBKDF2), so its contents, notes and summary can't be read without it. Only its name, where it came from and its dates stay readable so it can be listed. There is no way to recover it if you forget the password, and the password is never stored. Exporting it gives a password-protected backup file. It stays open until you tap Lock or close the app.")
+                Switch(checked = protect, onCheckedChange = { protect = it })
+            }
         }
     }, confirmButton = {
         TextButton(onClick = {
-            when (from) {
-                options[0] -> m.createPresetScratch(name, notes)
-                options[1] -> m.savePresetFromLoaded(name, notes)
-                options[2] -> { if (name.isBlank()) { m.notice = "Give the preset a name first."; return@TextButton }; onPickBackup(name, notes) }
-                else -> m.createPresetFromRadio(name, notes)
+            if ((protect || from == options[2]) && name.isBlank()) { m.notice = "Give the preset a name first."; return@TextButton }
+            fun go(pw: String?) {
+                when (from) {
+                    options[0] -> m.createPresetScratch(name, notes, pw)
+                    options[1] -> m.savePresetFromLoaded(name, notes, pw)
+                    options[2] -> onPickBackup(name, notes, pw)
+                    else -> m.createPresetFromRadio(name, notes, pw)
+                }
             }
             close()
+            if (protect) m.chooseNewPassword { go(it) } else go(null)
         }) { Text("Create") }
     }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
 }
@@ -671,8 +683,12 @@ private fun NewPresetDialog(m: AppModel, onPickBackup: (String, String) -> Unit,
 @Composable
 fun PresetDetailScreen(m: AppModel, id: String) {
     val p = m.presets.firstOrNull { it.id == id } ?: run { m.back(); return }
+    if (p.locked && !m.presetUnlocked(id)) { m.back(); return }
+    val shownNotes = m.presetNotes(p)
+    val shownSummary = m.presetSummary(p)
     var name by remember(p.id, p.name) { mutableStateOf(p.name) }
-    var notes by remember(p.id, p.notes) { mutableStateOf(p.notes) }
+    var notes by remember(p.id, shownNotes) { mutableStateOf(shownNotes) }
+    var removingPassword by remember { mutableStateOf(false) }
     var applying by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var duplicating by remember { mutableStateOf(false) }
@@ -683,11 +699,12 @@ fun PresetDetailScreen(m: AppModel, id: String) {
     Page(p.name, onBack = { m.back() }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Panel("About this preset") {
-                Text("${kindLabel(p.kind)} · ${p.summary}")
+                Text("${kindLabel(p.kind)} · $shownSummary")
                 Text("Created ${p.created.take(10)} · updated ${p.updated.take(10)}" + (p.firmware?.let { " · firmware $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                if (p.locked) Text("Password-protected. It stays open until you tap Lock below or close the app.", style = MaterialTheme.typography.bodySmall)
                 Field("Name", name, { name = it }, info = Help.PRESET_NAME)
                 Field("Notes", notes, { notes = it })
-                AppOutlinedButton(onClick = { m.renamePreset(id, name, notes) }, modifier = Modifier.fillMaxWidth(), enabled = name != p.name || notes != p.notes) { Text("Save name and notes") }
+                AppOutlinedButton(onClick = { m.renamePreset(id, name, notes) }, modifier = Modifier.fillMaxWidth(), enabled = name != p.name || notes != shownNotes) { Text("Save name and notes") }
             }
             AppButton(onClick = { if (m.hasPendingEdits()) confirmOpen = true else m.openPreset(id) }, modifier = Modifier.fillMaxWidth()) { Text("Edit this preset (works offline)") }
             AppOutlinedButton(onClick = { applying = true }, modifier = Modifier.fillMaxWidth(), enabled = m.doc != null) { Text("Apply to the loaded data…") }
@@ -698,6 +715,16 @@ fun PresetDetailScreen(m: AppModel, id: String) {
                 AppOutlinedButton(onClick = { updating = "loaded" }, modifier = Modifier.fillMaxWidth(), enabled = m.doc != null) { Text("The data loaded now") }
                 AppOutlinedButton(onClick = { updating = "radio" }, modifier = Modifier.fillMaxWidth()) { Text("The live radio (reads it now)") }
                 AppOutlinedButton(onClick = { updating = "backup" }, modifier = Modifier.fillMaxWidth()) { Text("A backup file…") }
+            }
+            Group("Password", if (p.locked) "protected" else "not protected") {
+                if (!p.locked) {
+                    Text("A password encrypts this preset on the phone so its contents can't be read without it. There is no way to recover it if you forget it.", style = MaterialTheme.typography.bodySmall)
+                    AppOutlinedButton(onClick = { m.chooseNewPassword { m.setPresetPassword(id, it) } }, modifier = Modifier.fillMaxWidth()) { Text("Set a password…") }
+                } else {
+                    AppOutlinedButton(onClick = { m.lockPreset(id) }, modifier = Modifier.fillMaxWidth()) { Text("Lock now") }
+                    AppOutlinedButton(onClick = { m.chooseNewPassword("Change the password") { m.setPresetPassword(id, it) } }, modifier = Modifier.fillMaxWidth()) { Text("Change the password…") }
+                    AppOutlinedButton(onClick = { removingPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("Remove the password…") }
+                }
             }
             Group("More") {
                 AppOutlinedButton(onClick = { duplicating = true }, modifier = Modifier.fillMaxWidth()) { Text("Duplicate") }
@@ -710,6 +737,10 @@ fun PresetDetailScreen(m: AppModel, id: String) {
         text = { Text("The data loaded now has edits that have not been saved. Opening this preset replaces it.") },
         confirmButton = { TextButton(onClick = { confirmOpen = false; m.openPreset(id) }) { Text("Open preset") } },
         dismissButton = { TextButton(onClick = { confirmOpen = false }) { Text("Cancel") } })
+    if (removingPassword) AlertDialog(onDismissRequest = { removingPassword = false }, title = { Text("Remove the password?") },
+        text = { Text("'${p.name}' will be stored on this phone without protection, and exporting it gives an ordinary backup file.") },
+        confirmButton = { TextButton(onClick = { removingPassword = false; m.setPresetPassword(id, null) }) { Text("Remove") } },
+        dismissButton = { TextButton(onClick = { removingPassword = false }) { Text("Keep it protected") } })
     if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete '${p.name}'?") }, text = { Text("This removes the preset from this phone. It can't be undone.") },
         confirmButton = { TextButton(onClick = { deleting = false; m.deletePreset(id) }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
@@ -757,7 +788,7 @@ fun CompareChooser(m: AppModel, from: Screen, onDismiss: () -> Unit) {
             AppOutlinedButton(onClick = { onDismiss(); m.compareWithLastRead(from) }, modifier = Modifier.fillMaxWidth()) { Text("The data as loaded (shows my edits)") }
             AppOutlinedButton(onClick = { onDismiss(); pickBackup.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("A backup file…") }
             AppOutlinedButton(onClick = { presets = !presets }, modifier = Modifier.fillMaxWidth(), enabled = m.presets.isNotEmpty()) { Text(if (m.presets.isEmpty()) "A preset (none saved yet)" else "A preset…") }
-            if (presets) m.presets.forEach { p -> TextButton(onClick = { onDismiss(); m.compareWithPreset(p.id, from) }) { Text(p.name) } }
+            if (presets) m.presets.forEach { p -> TextButton(onClick = { onDismiss(); m.unlockThen(p.id) { m.compareWithPreset(p.id, from) } }) { Text(p.name + if (p.locked) " (locked)" else "") } }
         }
     }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }

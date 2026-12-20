@@ -121,4 +121,114 @@ class PresetsTest {
         assertEquals("PRESET", target["settings"].obj()["power_on_line1"])
         assertEquals(chBefore, target["channels"].arr().size)
     }
+
+    // ------------------------------------------------------------------ locked (password-protected) presets
+    private val pw = "correct horse battery"
+    private fun lockedDir() = Files.createTempDirectory("presets").toFile()
+    private fun lockedStore(dir: File = lockedDir()) = PresetStore(dir, 1000)      // a low PBKDF2 cost keeps the tests quick
+
+    @Test
+    fun aLockedPresetHidesItsContentsOnDiskAndOpensWithThePassword() {
+        val dir = lockedDir(); val s = lockedStore(dir)
+        val p = s.create("Secret plan", "radio", img, contacts, 0x278000, "my private notes", password = pw)
+        assertTrue(p.locked)
+        assertEquals("", p.notes); assertEquals("", p.summary); assertEquals(null, p.model); assertEquals(null, p.firmware)
+        val json = File(dir, "${p.id}.json").readText()
+        for (leak in listOf("my private notes", "channels", "zones", "model", "firmware", "summary", "notes")) assertTrue(leak !in json, "the readable file leaks '$leak'")
+        val bytes = File(dir, "${p.id}.dm32bak").readBytes()
+        assertTrue(Vault.isEncrypted(bytes) && String(bytes, Charsets.ISO_8859_1).let { "config.img" !in it && "manifest" !in it })
+        assertFailsWith<PresetLocked> { s.load(p.id) }
+        assertFailsWith<PresetWrongPassword> { s.load(p.id, pw + "x") }
+        val b = s.load(p.id, pw)
+        assertContentEquals(img.raw, b.image.raw); assertContentEquals(contacts, b.contacts)
+        val d = s.details(p.id, pw)
+        assertEquals("my private notes", d.notes); assertTrue("channels" in d.summary); assertTrue(d.locked)
+        assertFailsWith<PresetLocked> { s.details(p.id) }
+    }
+
+    @Test
+    fun updatingALockedPresetNeedsThePasswordAndKeepsItLocked() {
+        val dir = lockedDir(); val s = lockedStore(dir)
+        val p = s.create("Plan", "scratch", img, contacts, 0x278000, "keep these notes", password = pw)
+        val before = File(dir, "${p.id}.dm32bak").readBytes()
+        assertFailsWith<PresetLocked> { s.updateContents(p.id, PresetOps.blank(img), null, null) }
+        assertFailsWith<PresetWrongPassword> { s.updateContents(p.id, PresetOps.blank(img), null, null, password = "not the password") }
+        assertContentEquals(before, File(dir, "${p.id}.dm32bak").readBytes(), "a refused update must not touch the file")
+        val u = s.updateContents(p.id, PresetOps.blank(img), null, null, kind = "edited", password = pw)
+        assertTrue(u.locked); assertEquals("edited", u.kind); assertEquals("", u.notes)
+        val d = s.details(p.id, pw)
+        assertEquals("keep these notes", d.notes); assertTrue(d.summary.startsWith("0 channels"))
+        assertEquals(0, Codeplug(s.load(p.id, pw).image).export()["channels"].arr().size)
+    }
+
+    @Test
+    fun renamingAndDuplicatingALockedPresetKeepItLocked() {
+        val s = lockedStore()
+        val p = s.create("Plan", "loaded", img, contacts, 0x278000, "first notes", password = pw)
+        assertFailsWith<PresetLocked> { s.rename(p.id, "New name", "x") }
+        val r = s.rename(p.id, "New name", "second notes", pw)
+        assertEquals("New name", r.name); assertTrue(r.locked); assertEquals("", r.notes)
+        assertEquals("second notes", s.details(p.id, pw).notes)
+        assertFailsWith<PresetLocked> { s.duplicate(p.id, "Copy") }
+        val c = s.duplicate(p.id, "Copy", password = pw)
+        assertTrue(c.locked); assertEquals("second notes", s.details(c.id, pw).notes)
+        assertContentEquals(img.raw, s.load(c.id, pw).image.raw)
+        assertFailsWith<PresetWrongPassword> { s.load(c.id, "another password") }
+        assertEquals(2, s.list().size)
+    }
+
+    @Test
+    fun aPasswordCanBeAddedChangedAndRemoved() {
+        val dir = lockedDir(); val s = lockedStore(dir)
+        val p = s.create("Plan", "radio", img, contacts, 0x278000, "some notes")
+        assertTrue(!p.locked && p.notes == "some notes" && p.summary.isNotEmpty())
+        val locked = s.setPassword(p.id, null, pw)
+        assertTrue(locked.locked && locked.notes.isEmpty() && locked.summary.isEmpty())
+        assertTrue("some notes" !in File(dir, "${p.id}.json").readText())
+        assertEquals("some notes", s.details(p.id, pw).notes)
+        assertFailsWith<PresetWrongPassword> { s.setPassword(p.id, "not the password", "another long password") }
+        assertTrue(s.get(p.id).locked, "a refused change must leave the preset locked")
+        s.setPassword(p.id, pw, "another long password")
+        assertFailsWith<PresetWrongPassword> { s.load(p.id, pw) }
+        assertContentEquals(img.raw, s.load(p.id, "another long password").image.raw)
+        val open = s.setPassword(p.id, "another long password", null)
+        assertTrue(!open.locked && open.notes == "some notes" && open.summary.isNotEmpty())
+        assertTrue(!Vault.isEncrypted(File(dir, "${p.id}.dm32bak").readBytes()))
+        assertContentEquals(img.raw, s.load(p.id).image.raw)
+    }
+
+    @Test
+    fun shortPasswordsAreRefusedWithoutChangingAnything() {
+        val dir = lockedDir(); val s = lockedStore(dir)
+        for (bad in listOf("", "short", "1234567")) assertFailsWith<PresetError>(bad) { s.create("Plan", "scratch", img, contacts, 0x278000, "", password = bad) }
+        assertEquals(0, s.list().size); assertEquals(0, dir.listFiles()!!.size, "a refused create must leave no files behind")
+        val p = s.create("Plan", "scratch", img, contacts, 0x278000, "")
+        val before = File(dir, "${p.id}.dm32bak").readBytes()
+        assertFailsWith<PresetError> { s.setPassword(p.id, null, "short") }
+        assertContentEquals(before, File(dir, "${p.id}.dm32bak").readBytes()); assertTrue(!s.get(p.id).locked)
+    }
+
+    @Test
+    fun anExportedLockedPresetIsAPasswordProtectedBackup() {
+        val s = lockedStore()
+        val p = s.create("Plan", "radio", img, contacts, 0x278000, "n", password = pw)
+        val exported = s.bytes(p.id)
+        assertTrue(Vault.isEncrypted(exported))
+        assertFailsWith<VaultError> { Vault.decrypt(exported, "wrong password here") }
+        val b = Transfer.openBundle(Vault.decrypt(exported, pw))
+        assertContentEquals(img.raw, b.image.raw); assertContentEquals(contacts, b.contacts)
+    }
+
+    @Test
+    fun editingTheReadableFileCannotUnlockAPreset() {
+        val dir = lockedDir(); val s = lockedStore(dir)
+        val p = s.create("Plan", "radio", img, contacts, 0x278000, "n", password = pw)
+        val f = File(dir, "${p.id}.json")
+        val m = Json.parse(f.readText()).obj(); m.remove("locked")
+        f.writeText(Json.write(m, indent = 1))
+        assertTrue(!s.get(p.id).locked, "the flag is only a hint")
+        assertFailsWith<PresetLocked> { s.load(p.id) }
+        assertFailsWith<PresetLocked> { s.rename(p.id, "Other", "x") }
+        assertContentEquals(img.raw, s.load(p.id, pw).image.raw)
+    }
 }

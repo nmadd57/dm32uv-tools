@@ -6,18 +6,33 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-class PresetError(msg: String) : IllegalArgumentException(msg)
+open class PresetError(msg: String) : IllegalArgumentException(msg)
 
-/** A stored radio configuration. `kind` says where it came from: scratch, backup, radio or loaded. */
+/** The preset is password-protected and no password was given: unlock it first. */
+class PresetLocked(msg: String = "This preset is password-protected. Unlock it first.") : PresetError(msg)
+
+/** A password was given but it did not open the preset (or the file is damaged: the two cannot be told apart). */
+class PresetWrongPassword : PresetError("wrong password, or the preset file is damaged")
+
+/**
+ * A stored radio configuration. `kind` says where it came from: scratch, backup, radio or loaded.
+ * A `locked` preset is password-protected: its notes, summary, model and firmware are inside the encrypted file,
+ * so they read as empty here until the preset is opened with its password (see [PresetStore.details]).
+ */
 class Preset(val id: String, val name: String, val notes: String, val kind: String, val created: String, val updated: String,
-             val summary: String, val model: String?, val firmware: String?)
+             val summary: String, val model: String?, val firmware: String?, val locked: Boolean = false)
 
 /**
  * Presets kept as files in `dir`: `<id>.dm32bak` (the same bundle the backup feature writes, so a preset can be
  * restored, exported or opened like any backup) and `<id>.json` (name, notes, origin, summary). Everything here is
  * plain file work: a preset never needs a radio, so it can always be viewed, edited and saved offline.
+ *
+ * A preset can be given a password. Its `.dm32bak` is then the same password-protected container the backup feature
+ * writes (see [Vault]), and the `.json` keeps only what is needed to list it (name, origin, dates): notes and the
+ * summary move inside the encrypted file. Exporting a locked preset therefore gives a password-protected backup.
+ * `kdfIterations` is the PBKDF2 cost; only tests lower it.
  */
-class PresetStore(private val dir: File) {
+class PresetStore(private val dir: File, private val kdfIterations: Int = Vault.ITERATIONS) {
     init { dir.mkdirs() }
 
     private val idRx = Regex("[0-9a-f]{12}")
@@ -41,17 +56,45 @@ class PresetStore(private val dir: File) {
         if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) throw PresetError("cannot write ${f.name}") }
     }
 
-    private fun summarize(img: Image, contacts: ByteArray?): String {
+    /** "12 channels · 3 zones · …" for a configuration; shown on the preset's card. */
+    fun summarize(img: Image, contacts: ByteArray?): String {
         val d = Codeplug(img).export()
         fun n(k: String) = (d[k] as? List<*>)?.size ?: 0
         val c = contacts?.let { runCatching { Contacts.countOf(it) }.getOrNull() }
         return "${n("channels")} channels · ${n("zones")} zones · ${n("talk_groups")} talk groups" + (c?.let { " · $it contacts" } ?: "")
     }
 
-    private fun writeMeta(id: String, name: String, notes: String, kind: String, created: String, updated: String, img: Image, contacts: ByteArray?) {
-        val m = linkedMapOf<String, Any?>("name" to name, "notes" to notes, "kind" to kind, "created" to created, "updated" to updated,
-            "summary" to summarize(img, contacts), "model" to img.meta["model"], "firmware" to img.meta["firmware"])
+    private fun writeMeta(id: String, name: String, notes: String, kind: String, created: String, updated: String, img: Image, contacts: ByteArray?, locked: Boolean) {
+        val m = linkedMapOf<String, Any?>("name" to name, "kind" to kind, "created" to created, "updated" to updated)
+        if (locked) m["locked"] = true
+        else { m["notes"] = notes; m["summary"] = summarize(img, contacts); m["model"] = img.meta["model"]; m["firmware"] = img.meta["firmware"] }
         writeAtomic(meta(id), Json.write(m, indent = 1).toByteArray())
+    }
+
+    /** The bundle bytes to store: plain, or (with a password) encrypted with the notes and summary sealed inside. */
+    private fun seal(img: Image, contacts: ByteArray?, contactsStart: Int?, now: Instant, password: String?, notes: String): ByteArray {
+        if (password == null) return Transfer.makeBundle(img, contacts, contactsStart, now)
+        val extra = linkedMapOf<String, Any?>("notes" to notes, "summary" to summarize(img, contacts))
+        return try { Vault.encrypt(Transfer.makeBundle(img, contacts, contactsStart, now, extra), password, kdfIterations) }
+        catch (e: VaultError) { throw PresetError(e.message ?: "cannot protect the preset") }
+    }
+
+    /** Read a preset's bundle, decrypting it with `password` when it is locked. */
+    private fun open(id: String, password: String?): Transfer.Bundle {
+        val f = bak(id)
+        if (!f.exists()) throw PresetError("no such preset")
+        var data = f.readBytes()
+        if (Vault.isEncrypted(data)) {
+            if (password == null) throw PresetLocked()
+            data = try { Vault.decrypt(data, password) }
+            catch (e: VaultError) { throw if (e.message?.startsWith("wrong password") == true) PresetWrongPassword() else PresetError(e.message ?: "cannot open the preset") }
+        }
+        return Transfer.openBundle(data)
+    }
+
+    private fun sealedInfo(b: Transfer.Bundle): Pair<String, String> {
+        val x = b.manifest["preset"] as? Map<*, *>
+        return ((x?.get("notes") as? String) ?: "") to ((x?.get("summary") as? String) ?: "")
     }
 
     fun list(): List<Preset> = (dir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray()).mapNotNull { f ->
@@ -60,21 +103,32 @@ class PresetStore(private val dir: File) {
         runCatching {
             val m = Json.parse(f.readText()).obj()
             Preset(id, m["name"] as String, (m["notes"] as? String) ?: "", (m["kind"] as? String) ?: "loaded", (m["created"] as? String) ?: "",
-                (m["updated"] as? String) ?: "", (m["summary"] as? String) ?: "", m["model"] as? String, m["firmware"] as? String)
+                (m["updated"] as? String) ?: "", (m["summary"] as? String) ?: "", m["model"] as? String, m["firmware"] as? String, m["locked"] == true)
         }.getOrNull()
     }.sortedBy { it.name.lowercase() }
 
     fun get(id: String): Preset = list().firstOrNull { it.id == checkId(id) } ?: throw PresetError("no such preset")
 
-    fun create(name: String, kind: String, img: Image, contacts: ByteArray?, contactsStart: Int?, notes: String = "", now: Instant = Instant.now()): Preset {
+    fun isLocked(id: String): Boolean = get(id).locked
+
+    /** The preset with its notes, summary, model and firmware filled in; for a locked one this needs the password. */
+    fun details(id: String, password: String? = null): Preset {
+        val p = get(id)
+        if (!p.locked) return p
+        val b = open(id, password)
+        val (notes, summary) = sealedInfo(b)
+        return Preset(p.id, p.name, notes, p.kind, p.created, p.updated, summary, b.manifest["model"] as? String, b.manifest["firmware"] as? String, true)
+    }
+
+    fun create(name: String, kind: String, img: Image, contacts: ByteArray?, contactsStart: Int?, notes: String = "", now: Instant = Instant.now(), password: String? = null): Preset {
         val n = cleanName(name)
         val id = UUID.randomUUID().toString().replace("-", "").take(12)
-        writeAtomic(bak(id), Transfer.makeBundle(img, contacts, contactsStart, now))
-        writeMeta(id, n, notes, kind, stamp(now), stamp(now), img, contacts)
+        writeAtomic(bak(id), seal(img, contacts, contactsStart, now, password, notes))
+        writeMeta(id, n, notes, kind, stamp(now), stamp(now), img, contacts, password != null)
         return get(id)
     }
 
-    /** The preset's backup file as stored, for exporting. */
+    /** The preset's backup file as stored, for exporting: password-protected when the preset is locked. */
     fun bytes(id: String): ByteArray {
         checkId(id)
         val f = bak(id)
@@ -82,33 +136,46 @@ class PresetStore(private val dir: File) {
         return f.readBytes()
     }
 
-    fun load(id: String): Transfer.Bundle {
-        checkId(id)
-        val f = bak(id)
-        if (!f.exists()) throw PresetError("no such preset")
-        return Transfer.openBundle(f.readBytes())
-    }
+    fun load(id: String, password: String? = null): Transfer.Bundle = open(checkId(id), password)
 
-    /** Replace what the preset holds (name, notes and origin are kept; `kind` may change to record the new source). */
-    fun updateContents(id: String, img: Image, contacts: ByteArray?, contactsStart: Int?, kind: String? = null, now: Instant = Instant.now()): Preset {
+    /** Replace what the preset holds (name, notes and origin are kept; `kind` may change to record the new source). A locked preset stays locked and needs its password. */
+    fun updateContents(id: String, img: Image, contacts: ByteArray?, contactsStart: Int?, kind: String? = null, now: Instant = Instant.now(), password: String? = null): Preset {
         val p = get(id)
-        writeAtomic(bak(id), Transfer.makeBundle(img, contacts, contactsStart, now))
-        writeMeta(id, p.name, p.notes, kind ?: p.kind, p.created, stamp(now), img, contacts)
+        val notes = if (p.locked) details(id, password).notes else p.notes      // also proves the password before anything is overwritten
+        writeAtomic(bak(id), seal(img, contacts, contactsStart, now, if (p.locked) password else null, notes))
+        writeMeta(id, p.name, notes, kind ?: p.kind, p.created, stamp(now), img, contacts, p.locked)
         return get(id)
     }
 
-    fun rename(id: String, name: String, notes: String): Preset {
+    fun rename(id: String, name: String, notes: String, password: String? = null): Preset {
         val p = get(id)
         val n = cleanName(name, except = id)
-        val b = load(id)
-        writeMeta(id, n, notes, p.kind, p.created, p.updated, b.image, b.contacts)
+        val b = open(id, if (p.locked) password else null)
+        if (p.locked && notes != sealedInfo(b).first)
+            writeAtomic(bak(id), seal(b.image, b.contacts, b.contactsStart, Instant.now(), password, notes))
+        writeMeta(id, n, notes, p.kind, p.created, p.updated, b.image, b.contacts, p.locked)
         return get(id)
     }
 
-    fun duplicate(id: String, newName: String, now: Instant = Instant.now()): Preset {
+    /** A copy with a new name. A locked preset's copy is locked with the same password. */
+    fun duplicate(id: String, newName: String, now: Instant = Instant.now(), password: String? = null): Preset {
         val p = get(id)
-        val b = load(id)
-        return create(newName, p.kind, b.image, b.contacts, b.contactsStart, p.notes, now)
+        val b = open(id, if (p.locked) password else null)
+        val notes = if (p.locked) sealedInfo(b).first else p.notes
+        return create(newName, p.kind, b.image, b.contacts, b.contactsStart, notes, now, if (p.locked) password else null)
+    }
+
+    /**
+     * Lock, unlock or change the password. `current` is needed when the preset is locked; `new` null removes the
+     * password. The preset's contents, name, notes and origin are kept.
+     */
+    fun setPassword(id: String, current: String?, new: String?, now: Instant = Instant.now()): Preset {
+        val p = get(id)
+        val b = open(id, if (p.locked) current else null)
+        val notes = if (p.locked) sealedInfo(b).first else p.notes
+        writeAtomic(bak(id), seal(b.image, b.contacts, b.contactsStart, now, new, notes))
+        writeMeta(id, p.name, notes, p.kind, p.created, p.updated, b.image, b.contacts, new != null)
+        return get(id)
     }
 
     fun delete(id: String) {

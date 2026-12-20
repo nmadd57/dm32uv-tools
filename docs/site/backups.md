@@ -36,7 +36,7 @@ What it does and doesn't do:
 - **Passwords of at least 8 characters are required,** but length and uniqueness are what protect you: the 600,000 rounds only slow down guessing. Use a long passphrase that you do not use anywhere else.
 - **The file still announces what it is.** The first eight bytes are readable and its size is roughly the size of an unprotected backup.
 - **The apps' automatic safety copy** made on every read stays in the app's private storage and is not password-protected. Remove it from the app's storage if that matters to you.
-- **Presets** inside the Android app are stored unprotected in the app's private storage. Exporting one as a backup does not add a password.
+- **Presets** inside the Android app can have their own password: a locked preset is stored in this same encrypted format, with its notes and summary sealed inside, so exporting it gives a password-protected backup. Presets without a password are stored unprotected in the app's private storage.
 
 Where to find it: the **Save encrypted backup…** button on the web app's Radio tab; the **Protect the file with a password** switch on the Android Backup & restore screen and next to **Save as backup file…**; and on the command line `dm32 backup --encrypt`, `dm32 bundle-encrypt` and `dm32 bundle-decrypt`. The apps ask for the password when you open a protected file (and ask again after a wrong one). The command line reads it from a prompt, from a file given with `--password-file` (first line), or from the `DM32_BACKUP_PASSWORD` environment variable. It is deliberately not accepted as a command-line argument, because that would put it in the shell history and process list.
 

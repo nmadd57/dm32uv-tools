@@ -68,14 +68,16 @@ object Transfer {
 
     private fun sha(b: ByteArray) = Codec.hex(MessageDigest.getInstance("SHA-256").digest(b))
 
+    /** `extra`, when given, is stored under "preset" in the manifest (other readers ignore it): the apps keep a locked preset's notes and summary there, inside the encrypted file. */
     fun makeBundle(img: Image, contacts: ByteArray? = null, contactsStart: Int? = null,
-                   now: Instant = Instant.now()): ByteArray {
+                   now: Instant = Instant.now(), extra: Map<String, Any?>? = null): ByteArray {
         if (img.newPages.isNotEmpty()) throw IllegalArgumentException("cannot back up an image with unwritten new pages")
         val man = linkedMapOf<String, Any?>(
             "format" to "dm32bak", "version" to 1,
             "created" to DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC).format(now),
             "model" to img.meta["model"], "firmware" to img.meta["firmware"],
             "codeplug_version" to img.meta["codeplug_version"], "config_sha256" to img.sha256())
+        if (extra != null) man["preset"] = extra
         val buf = ByteArrayOutputStream()
         ZipOutputStream(buf).use { z ->
             fun put(name: String, data: ByteArray) { z.putNextEntry(ZipEntry(name)); z.write(data); z.closeEntry() }

@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -23,6 +24,7 @@ import dm32.core.Diff
 import dm32.core.DiffResult
 import dm32.core.Preset
 import dm32.core.PresetError
+import dm32.core.PresetWrongPassword
 import dm32.core.PresetOps
 import dm32.core.PresetStore
 import dm32.core.Revert
@@ -51,6 +53,7 @@ import dm32.core.obj
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -515,45 +518,129 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         notice = "Saved a ${if (lock) "password-protected " else ""}backup file with your edits (${changedBlocks.size} config block(s), ${contactBlocksChanged} contact block(s) changed)."
     }
 
-    // --- creating presets
-    fun createPresetScratch(name: String, notes: String) = attempt {
-        presetStore.create(name, "scratch", PresetOps.blank(templateImage()), PresetOps.blankContacts(), 0x278000, notes)
-        refreshPresets(); notice = "Created the empty preset '${name.trim()}'. Open it with Edit to build it up, no radio needed."
+    // --- locked presets: the password and the opened contents stay in memory for this session only (until Lock or the app closes)
+    private class Unlocked(val password: String, val bundle: Transfer.Bundle, val notes: String, val summary: String)
+    private val unlockedPresets = mutableStateMapOf<String, Unlocked>()
+
+    fun presetUnlocked(id: String) = unlockedPresets.containsKey(id)
+    fun presetNotes(p: Preset): String = unlockedPresets[p.id]?.notes ?: p.notes
+    fun presetSummary(p: Preset): String = if (p.locked) (unlockedPresets[p.id]?.summary ?: "") else p.summary
+    private fun isLockedPreset(id: String) = presets.firstOrNull { it.id == id }?.locked == true
+    private fun presetPassword(id: String): String? = unlockedPresets[id]?.password
+    /** The preset's contents: from memory when it is unlocked, otherwise from its file (which fails for a locked preset: unlock it first). */
+    private fun presetBundle(id: String): Transfer.Bundle = unlockedPresets[id]?.bundle ?: presetStore.load(id)
+
+    /** Run `block`; password work is slow on a phone, so a locked preset's runs in the background with a progress dialog. */
+    private fun heavy(locked: Boolean, title: String, block: () -> Unit): Boolean = if (locked) { launchBusy(title) { block() }; true } else attempt(block)
+
+    private fun rememberUnlocked(id: String, password: String?, img: Image, ct: ByteArray?, start: Int?, notes: String) {
+        if (password == null) return
+        unlockedPresets[id] = Unlocked(password, Transfer.Bundle(emptyMap(), img, ct, start), notes, presetStore.summarize(img, ct))
     }
 
-    fun savePresetFromLoaded(name: String, notes: String) = attempt {
-        presetStore.create(name, kindOfSource(), workingImage(), contacts, contactsStart, notes)
+    private fun refreshUnlocked(id: String, img: Image, ct: ByteArray?, start: Int?) {
+        val u = unlockedPresets[id] ?: return
+        unlockedPresets[id] = Unlocked(u.password, Transfer.Bundle(u.bundle.manifest, img, ct, start), u.notes, presetStore.summarize(img, ct))
+    }
+
+    /** Ask for a preset's password if it is locked and not open yet, then run `then`. A wrong password asks again. */
+    fun unlockThen(id: String, then: () -> Unit) {
+        val p = presets.firstOrNull { it.id == id } ?: return
+        if (!p.locked || unlockedPresets.containsKey(id)) { then(); return }
+        viewModelScope.launch {
+            var note = ""
+            while (true) {
+                val pw = askPassword("Locked preset", "${note}Enter the password for '${p.name}'.") ?: return@launch
+                busy = "Unlocking…"
+                val r = withContext(Dispatchers.IO) { runCatching { presetStore.load(id, pw) } }
+                busy = null
+                val b = r.getOrNull()
+                if (b != null) {
+                    val x = b.manifest["preset"] as? Map<*, *>
+                    unlockedPresets[id] = Unlocked(pw, b, (x?.get("notes") as? String) ?: "", (x?.get("summary") as? String) ?: "")
+                    then(); return@launch
+                }
+                val e = r.exceptionOrNull()
+                if (e is PresetWrongPassword) { note = "That password did not work. "; continue }
+                notice = describe(e ?: PresetError("cannot open the preset")); return@launch
+            }
+        }
+    }
+
+    /** Forget a preset's password and contents; it asks for the password again next time. */
+    fun lockPreset(id: String) {
+        if (editingPresetId == id) { notice = "Close this preset first (save or discard your edits)."; return }
+        unlockedPresets.remove(id)
+        val s = screen
+        if (s is Screen.PresetDetail && s.id == id) screen = Screen.Presets
+    }
+
+    /** Ask for a NEW password (twice), then run `then` with it. */
+    fun chooseNewPassword(title: String = "Protect this preset", then: (String) -> Unit) {
+        viewModelScope.launch {
+            val pw = askPassword(title, "Choose a password of at least ${Vault.MIN_PASSWORD} characters. There is no way to recover the preset if you forget it, and it is not stored anywhere. Exporting it gives a password-protected backup.", true) ?: return@launch
+            then(pw)
+        }
+    }
+
+    /** Lock a preset with a password, change its password, or (with null) remove it. */
+    fun setPresetPassword(id: String, new: String?) = heavy(true, "Encrypting…") {
+        val b = presetBundle(id)
+        val u = unlockedPresets[id]
+        val before = presets.firstOrNull { it.id == id } ?: throw PresetError("no such preset")
+        val notes = u?.notes ?: before.notes
+        presetStore.setPassword(id, presetPassword(id), new)
+        if (new == null) unlockedPresets.remove(id) else rememberUnlocked(id, new, b.image, b.contacts, b.contactsStart, notes)
+        refreshPresets()
+        notice = if (new == null) "Removed the password. '${before.name}' is no longer protected." else "'${before.name}' is protected with the new password."
+    }
+
+    // --- creating presets (with a password, the preset is locked and stays open for this session)
+    fun createPresetScratch(name: String, notes: String, password: String? = null) = heavy(password != null, "Encrypting…") {
+        val img = PresetOps.blank(templateImage()); val ct = PresetOps.blankContacts()
+        val p = presetStore.create(name, "scratch", img, ct, 0x278000, notes, password = password)
+        rememberUnlocked(p.id, password, img, ct, 0x278000, notes)
+        refreshPresets(); notice = "Created the empty ${if (password != null) "password-protected " else ""}preset '${name.trim()}'. Open it with Edit to build it up, no radio needed."
+    }
+
+    fun savePresetFromLoaded(name: String, notes: String, password: String? = null) = heavy(password != null, "Encrypting…") {
+        val img = workingImage()
+        val p = presetStore.create(name, kindOfSource(), img, contacts, contactsStart, notes, password = password)
+        rememberUnlocked(p.id, password, img, contacts, contactsStart, notes)
         refreshPresets(); notice = "Saved '${name.trim()}' from the data loaded now."
     }
 
-    fun createPresetFromBackup(uri: Uri, name: String, notes: String) = launchBusy("Reading backup…") {
+    fun createPresetFromBackup(uri: Uri, name: String, notes: String, password: String? = null) = launchBusy("Reading backup…") {
         val b = Transfer.openBundle(unlock(readCapped(uri)))
-        presetStore.create(name, "backup", b.image, b.contacts, b.contactsStart, notes)
+        val p = presetStore.create(name, "backup", b.image, b.contacts, b.contactsStart, notes, password = password)
+        rememberUnlocked(p.id, password, b.image, b.contacts, b.contactsStart, notes)
         refreshPresets(); notice = "Created '${name.trim()}' from the backup."
     }
 
-    fun createPresetFromRadio(name: String, notes: String) {
+    fun createPresetFromRadio(name: String, notes: String, password: String? = null) {
         if (liveOn) { notice = "Switch live update mode off first: reading uses its own connection."; return }
         launchBusy("Reading radio…") {
             val r = openRadio()
             val b = try { Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress) } finally { r.close() }
-            presetStore.create(name, "radio", b.image, b.contacts, b.contactsStart, notes)
+            val p = presetStore.create(name, "radio", b.image, b.contacts, b.contactsStart, notes, password = password)
+            rememberUnlocked(p.id, password, b.image, b.contacts, b.contactsStart, notes)
             refreshPresets(); notice = "Created '${name.trim()}' from the live radio."
         }
     }
 
     // --- editing a preset offline
     fun openPreset(id: String) = attempt {
-        val b = presetStore.load(id)
+        val b = presetBundle(id)
         load(b.image, b.contacts, b.contactsStart, Source.PRESET)
         editingPresetId = id
         screen = Screen.Home
     }
 
-    fun saveEditedPreset() = attempt {
+    fun saveEditedPreset() = heavy(editingPresetId?.let { isLockedPreset(it) } == true, "Encrypting…") {
         val id = editingPresetId ?: throw PresetError("no preset is open")
         val img = workingImage()
-        val p = presetStore.updateContents(id, img, contacts, contactsStart)
+        val p = presetStore.updateContents(id, img, contacts, contactsStart, password = presetPassword(id))
+        refreshUnlocked(id, img, contacts, contactsStart)
         markSaved(img); refreshPresets()
         notice = "Saved '${p.name}'."
     }
@@ -569,14 +656,17 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     // --- updating, renaming, applying
-    fun updatePresetFromLoaded(id: String) = attempt {
-        presetStore.updateContents(id, workingImage(), contacts, contactsStart, kind = kindOfSource())
+    fun updatePresetFromLoaded(id: String) = heavy(isLockedPreset(id), "Encrypting…") {
+        val img = workingImage()
+        presetStore.updateContents(id, img, contacts, contactsStart, kind = kindOfSource(), password = presetPassword(id))
+        refreshUnlocked(id, img, contacts, contactsStart)
         refreshPresets(); notice = "Updated the preset from the data loaded now."
     }
 
     fun updatePresetFromBackup(id: String, uri: Uri) = launchBusy("Reading backup…") {
         val b = Transfer.openBundle(unlock(readCapped(uri)))
-        presetStore.updateContents(id, b.image, b.contacts, b.contactsStart, kind = "backup")
+        presetStore.updateContents(id, b.image, b.contacts, b.contactsStart, kind = "backup", password = presetPassword(id))
+        refreshUnlocked(id, b.image, b.contacts, b.contactsStart)
         refreshPresets(); notice = "Updated the preset from the backup."
     }
 
@@ -585,17 +675,23 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         launchBusy("Reading radio…") {
             val r = openRadio()
             val b = try { Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress) } finally { r.close() }
-            presetStore.updateContents(id, b.image, b.contacts, b.contactsStart, kind = "radio")
+            presetStore.updateContents(id, b.image, b.contacts, b.contactsStart, kind = "radio", password = presetPassword(id))
+            refreshUnlocked(id, b.image, b.contacts, b.contactsStart)
             refreshPresets(); notice = "Updated the preset from the live radio."
         }
     }
 
-    fun renamePreset(id: String, name: String, notes: String) = attempt { presetStore.rename(id, name, notes); refreshPresets() }
+    fun renamePreset(id: String, name: String, notes: String) = heavy(isLockedPreset(id), "Encrypting…") {
+        presetStore.rename(id, name, notes, presetPassword(id))
+        unlockedPresets[id]?.let { unlockedPresets[id] = Unlocked(it.password, it.bundle, notes, it.summary) }
+        refreshPresets()
+    }
 
-    fun duplicatePreset(id: String, name: String) = attempt { presetStore.duplicate(id, name); refreshPresets() }
+    fun duplicatePreset(id: String, name: String) = heavy(isLockedPreset(id), "Encrypting…") { presetStore.duplicate(id, name, password = presetPassword(id)); refreshPresets() }
 
     fun deletePreset(id: String) {
         if (editingPresetId == id) unload()
+        unlockedPresets.remove(id)
         presetStore.delete(id); refreshPresets()
         if (screen is Screen.PresetDetail) screen = Screen.Presets
     }
@@ -605,7 +701,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     /** Replace parts of the loaded data with the preset's. Nothing is written to a radio by this. */
     fun applyPreset(id: String, plan: Boolean, settings: Boolean, withContacts: Boolean): Boolean {
         if (doc == null) { notice = "Load some data first (read the radio, open a backup or a preset)."; return false }
-        val b = try { presetStore.load(id) } catch (e: Exception) { notice = describe(e); return false }
+        val b = try { presetBundle(id) } catch (e: Exception) { notice = describe(e); return false }
         val pd = Codeplug(b.image).export()
         val newContacts: List<Contact>? = if (!withContacts) null else {
             if (!hasContacts) { notice = "No contact list is loaded to replace."; return false }
@@ -687,7 +783,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     fun compareWithLastRead(from: Screen) { val b = base ?: return; finishCompare("the data as it was loaded", b, contactsBase, from) }
 
-    fun compareWithPreset(id: String, from: Screen) { attempt { val b = presetStore.load(id); finishCompare("preset '${presetStore.get(id).name}'", b.image, b.contacts, from) } }
+    fun compareWithPreset(id: String, from: Screen) { attempt { val b = presetBundle(id); finishCompare("preset '${presetStore.get(id).name}'", b.image, b.contacts, from) } }
 
     fun compareWithBackup(uri: Uri, from: Screen) = launchBusy("Reading backup…") {
         val b = Transfer.openBundle(unlock(readCapped(uri))); finishCompare("the backup file", b.image, b.contacts, from)

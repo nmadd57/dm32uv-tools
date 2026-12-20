@@ -79,6 +79,7 @@ Added after the assessment above. The design and what was checked:
   - Passwords and decrypted data live in ordinary strings and arrays until garbage collection: in a browser tab, an app process or a Python process they cannot be wiped on demand.
   - The magic bytes and rough file size are visible, so the file reveals that it is a radio backup.
   - PBKDF2 resists guessing much less than a memory-hard function would. It was chosen because all three platforms provide it natively and identically; the 8-character minimum and the advice to use a long passphrase carry the rest.
-  - The automatic safety copy and the Android presets are stored in app-private storage without a password.
+  - The automatic safety copy made on each read is stored in app-private storage without a password.
+  - Android presets are unprotected unless the user gives one a password. A locked preset uses the same container, with its notes and summary inside the encrypted file; its name, origin and dates are readable so it can be listed, and its flag in that readable file is only a hint (the encrypted file decides, and is tested to stay locked if the hint is edited). A locked preset's password and decrypted contents stay in memory while it is open, until the user locks it or the app closes. Deleting a preset needs no password.
   - QR shares are not encrypted.
 - **Not covered.** No external cryptographic review, and no testing on a physical device.
