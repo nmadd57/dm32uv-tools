@@ -162,23 +162,30 @@ export function removeQuickMessage(doc: Doc, slot: number) {
 }
 
 // ------------------------------------------------------------------ transmit block
-/**
- * Make channels receive-only: clear the TX frequency (the radio's "no transmit" value) and set the channel's
- * "forbid transmit" flag, so either mechanism stops the radio keying up on it. Undo restores both. Unknown channel
- * numbers are refused before anything changes. Returns how many channels were changed.
- */
-export function blockTransmit(doc: Doc, numbers: unknown[]): number {
-  const chans = new Map<number, Doc>((Array.isArray(doc.channels) ? (doc.channels as Doc[]) : []).map((c) => [c.number as number, c]));
-  const nums = [...new Set(numbers)];
-  const bad = nums.filter((n) => !isInt(n) || !chans.has(n as number));
-  if (bad.length) throw new PlanError(`no such channel(s): ${JSON.stringify(bad)}`);
-  let changed = 0;
-  for (const n of nums) {
-    const c = chans.get(n as number)!;
-    if (c.tx !== null || c.forbid_tx !== true) { c.tx = null; c.forbid_tx = true; changed++; }
+function setForbidTx(doc: Doc, numbers: unknown[] | null, value: boolean): number {
+  const all = Array.isArray(doc.channels) ? (doc.channels as Doc[]) : [];
+  let targets: Doc[];
+  if (numbers === null) targets = all;
+  else {
+    const byNumber = new Map<number, Doc>(all.map((c) => [c.number as number, c]));
+    const nums = [...new Set(numbers)];
+    const bad = nums.filter((n) => !isInt(n) || !byNumber.has(n as number));
+    if (bad.length) throw new PlanError(`no such channel(s): ${JSON.stringify(bad)}`);
+    targets = nums.map((n) => byNumber.get(n as number)!);
   }
+  let changed = 0;
+  for (const c of targets) if (c.forbid_tx !== value) { c.forbid_tx = value; changed++; }
   return changed;
 }
+
+/**
+ * Set the "forbid transmit" flag on channels (every channel when `numbers` is null). Frequencies are kept, so
+ * allowTransmit puts a channel back exactly as it was. Unknown channel numbers are refused before anything changes.
+ * Returns how many channels were changed.
+ */
+export const blockTransmit = (doc: Doc, numbers: unknown[] | null = null) => setForbidTx(doc, numbers, true);
+/** Clear the "forbid transmit" flag (every channel when `numbers` is null): the manual allow after a global block. */
+export const allowTransmit = (doc: Doc, numbers: unknown[] | null = null) => setForbidTx(doc, numbers, false);
 
 // ------------------------------------------------------------------ zones
 export function addZone(doc: Doc, name: string, chans: number[] = []): number {

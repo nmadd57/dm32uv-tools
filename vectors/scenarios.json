@@ -819,6 +819,52 @@
      }
     }
    ]
+  },
+  {
+   "name": "block_transmit_all",
+   "steps": [
+    {
+     "op": "block_transmit",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "name": "block_all_then_allow_some",
+   "steps": [
+    {
+     "op": "block_transmit",
+     "args": {}
+    },
+    {
+     "op": "allow_transmit",
+     "args": {
+      "numbers": [
+       2,
+       7
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "allow_transmit_all",
+   "steps": [
+    {
+     "op": "block_transmit",
+     "args": {
+      "numbers": [
+       1,
+       2,
+       3
+      ]
+     }
+    },
+    {
+     "op": "allow_transmit",
+     "args": {}
+    }
+   ]
   }
  ],
  "errors": [
@@ -1658,6 +1704,32 @@
      "args": {
       "numbers": [
        "one"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "allow_transmit_unknown_channel",
+   "steps": [
+    {
+     "op": "allow_transmit",
+     "args": {
+      "numbers": [
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "allow_transmit_bad_number",
+   "steps": [
+    {
+     "op": "allow_transmit",
+     "args": {
+      "numbers": [
+       true
       ]
      }
     }

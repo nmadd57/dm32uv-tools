@@ -44,7 +44,8 @@ function dispatch(doc: Doc, op: string, a: Doc) {
     case "remove_talk_group": Ops.removeTalkGroup(doc, a.ref, a.reassign ?? null); break;
     case "import_channels_csv": CsvLists.channelsFromCsv(doc, a.text, !!a.replace); break;
     case "import_zones_csv": CsvLists.zonesFromCsv(doc, a.text, !!a.replace); break;
-    case "block_transmit": Ops.blockTransmit(doc, a.numbers); break;
+    case "block_transmit": Ops.blockTransmit(doc, a.numbers ?? null); break;
+    case "allow_transmit": Ops.allowTransmit(doc, a.numbers ?? null); break;
     case "add_quick_message": Ops.addQuickMessage(doc, a.text); break;
     case "remove_quick_message": Ops.removeQuickMessage(doc, a.slot); break;
     case "add_zone": Ops.addZone(doc, a.name, ints(a.channels ?? [])); break;

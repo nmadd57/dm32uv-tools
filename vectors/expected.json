@@ -2688,19 +2688,35 @@
    "changed_pages": [
     18
    ],
-   "result_sha256": "6db62d347dbb3419742ce05e7258984963dc8689cf4bf94457eddb6cab7fcd16"
+   "result_sha256": "f1968cbec78a83d4db07619ba78b28b7dbcfcdec930315052343a07ea3145349"
   },
   "block_transmit_many": {
    "changed_pages": [
     18
    ],
-   "result_sha256": "a71f11683ce30a6d8cb1bca034937b6326f5ed22f1817118bf1a97232c898049"
+   "result_sha256": "61bf4dfa9d361cbb8e8cd0a5cd1213bcc51e6763bf118f5ab8691d816c182ecf"
   },
   "block_transmit_twice": {
    "changed_pages": [
     18
    ],
-   "result_sha256": "99c37ca017e50e7845c8a3c543a24f138f3e1cdcdfa82238a3584856bfe9258e"
+   "result_sha256": "5feb5a84986bb694c834239fc42ddf44769aab17bb64ea94c28b169c87fdf28f"
+  },
+  "block_transmit_all": {
+   "changed_pages": [
+    18
+   ],
+   "result_sha256": "2eb0234b1c8b7b214f48145d91c77d79037b4858ee72bd861948cd30d36ec9ad"
+  },
+  "block_all_then_allow_some": {
+   "changed_pages": [
+    18
+   ],
+   "result_sha256": "d12d380514d6ad9a70130d581c11830a0ed84195465ac09f00593f242ee84def"
+  },
+  "allow_transmit_all": {
+   "changed_pages": [],
+   "result_sha256": "aaa86171d2f8fbb73de36a696b3848b9582b7d2ac5afdca5d36124f373b2bb5e"
   }
  },
  "errors": [
@@ -2760,6 +2776,8 @@
   "one_key_missing_entries",
   "one_key_unknown_table",
   "block_transmit_unknown_channel",
-  "block_transmit_bad_number"
+  "block_transmit_bad_number",
+  "allow_transmit_unknown_channel",
+  "allow_transmit_bad_number"
  ]
 }

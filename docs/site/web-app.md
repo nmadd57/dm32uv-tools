@@ -35,7 +35,9 @@ Below the talk group list, a collapsible **Quick text messages** group holds the
 
 ### Transmit block
 
-Every channel dialog has a **Block transmit** button, and every zone group has one for the whole zone. It makes the channel receive-only: its TX frequency is cleared and its forbid-transmit flag is set, so either one stops the radio keying up. It asks first, and the top-bar Undo reverts it until you write to the radio. Note that the old TX frequency is not kept on the radio: undo it in the app if you want it back.
+Blocked channels show a red **No TX** flag in the channel list. Every channel dialog has a **Block transmit** button (it becomes **Allow transmit** once blocked), and every zone group has both. **Block all TX** at the top of the Channels tab sets the flag on every channel, and **Allow all TX** clears it. A typical use is to block everything and then open the few channels that may transmit and tap **Allow transmit**.
+
+Only the “forbid transmit” flag changes. The frequencies are kept, so allowing a channel puts it back exactly as it was. Blocking asks first, and the top-bar Undo reverts either until you write to the radio.
 
 ### One-key operation
 

@@ -38,6 +38,7 @@ export function Channels() {
     <li class="btnrow" key={c.number} onClick={() => setEditing(c.number)}>
       <span class="n">{c.number}</span>
       <span class="main"><div class="l1">{c.name}</div><div class="l2">{fmt(c.rx)} MHz{c.tx !== c.rx && c.tx !== null ? ` · TX ${fmt(c.tx)}` : ""}{c.rx_tone ? ` · ${c.rx_tone}` : ""}</div></span>
+      {c.forbid_tx === true && <span class="pill red" title="This channel forbids transmit: the radio will only receive on it">No TX</span>}
       {outsideSet.has(c.number) && <span class="pill red" title="TX is outside the selected band profile">TX out of band</span>}
       <span class={"pill" + (isDigital(c) ? " red" : "")}>{c.mode === "digital" ? `DMR CC${c.color_code} ${c.timeslot}` : c.mode}</span>
     </li>
@@ -48,6 +49,10 @@ export function Channels() {
         <input type="search" class="grow" placeholder="Search channels" aria-label="Search channels" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
         <button class="btn sm" onClick={() => setAdding("analog")}>+ Analog</button>
         <button class="btn sm alt" onClick={() => setAdding("digital")}>+ DMR</button>
+        <ConfirmButton label="Block all TX" title="Block transmit on every channel?" ok="Block all" cls="btn sm alt"
+          body={`All ${chans.length} channels will forbid transmit. Frequencies are kept. Afterwards you can allow individual channels (open a channel and tap “Allow transmit”) or all of them again, and you can undo it until you write to the radio.`}
+          onYes={() => { edit((d) => { Ops.blockTransmit(d); }, "Transmit blocked on every channel."); }} />
+        <button class="btn sm alt" onClick={() => edit((d) => { Ops.allowTransmit(d); }, "Transmit allowed on every channel.")}>Allow all TX</button>
         <button class="btn sm alt" onClick={() => setCsv(true)}>CSV</button>
       </div>
       <p class="muted small">{chans.length} channels in {zones.length} zones. Zones start collapsed; tap one to open it.</p>
@@ -79,8 +84,9 @@ export function Channels() {
           <Group key={zi} title={z.name} sub={`${(z.channels as number[]).length} channels`} open={!!q}>
             <div class="row" style="margin-bottom:.5rem"><button class="btn sm alt" onClick={() => setZoneDlg(zi)}>Edit zone</button>
               <ConfirmButton label="Block transmit" title={`Block transmit on all of “${z.name}”?`} ok="Block transmit" cls="btn sm alt"
-                body={`All ${(z.channels as number[]).length} channels in this zone become receive-only: their TX frequency is cleared and their “forbid transmit” flag is set. Each can be undone until you write to the radio.`}
-                onYes={() => { edit((d) => { Ops.blockTransmit(d, z.channels as number[]); }, `Transmit blocked on ${(z.channels as number[]).length} channels in “${z.name}”.`); }} /></div>
+                body={`All ${(z.channels as number[]).length} channels in this zone will forbid transmit. Their frequencies are kept, and you can allow any of them again or undo it until you write to the radio.`}
+                onYes={() => { edit((d) => { Ops.blockTransmit(d, z.channels as number[]); }, `Transmit blocked on ${(z.channels as number[]).length} channels in “${z.name}”.`); }} />
+              <button class="btn sm alt" onClick={() => edit((d) => { Ops.allowTransmit(d, z.channels as number[]); }, `Transmit allowed on the channels in “${z.name}”.`)}>Allow transmit</button></div>
             <ul class="list">{members.map(row)}</ul>
           </Group>
         );
@@ -159,9 +165,11 @@ function ChannelDialog({ number, onClose }: { number: number; onClose: () => voi
   const known = new Set([...common, "color_code", "timeslot", "rx_group", "scan_list", "radio_id_index", "encryption", "encryption_key"]);
   return (
     <Dialog title={`Channel ${number}`} onClose={onClose} actions={<>
-      <ConfirmButton label="Block transmit" title="Block transmit on this channel?" ok="Block transmit" cls="btn sm alt" disabled={cur.tx === null && cur.forbid_tx === true}
-        body={`“${cur.name}” will become receive-only: its TX frequency is cleared and its “forbid transmit” flag is set. You can undo it until you write to the radio.`}
-        onYes={() => { if (edit((d) => { Ops.blockTransmit(d, [number]); }, `Transmit blocked on “${cur.name}”.`)) onClose(); }} />
+      {cur.forbid_tx === true
+        ? <button class="btn sm alt" onClick={() => { if (edit((d) => { Ops.allowTransmit(d, [number]); }, `Transmit allowed on “${cur.name}”.`)) onClose(); }}>Allow transmit</button>
+        : <ConfirmButton label="Block transmit" title="Block transmit on this channel?" ok="Block transmit" cls="btn sm alt"
+            body={`“${cur.name}” will forbid transmit: the radio will only receive on it. Its frequencies are kept, and you can allow it again or undo it until you write to the radio.`}
+            onYes={() => { if (edit((d) => { Ops.blockTransmit(d, [number]); }, `Transmit blocked on “${cur.name}”.`)) onClose(); }} />}
       <ConfirmButton label="Delete" title="Delete this channel?" body={`“${cur.name}” will be removed from the channel list and from every zone and scan list. You can undo it until you write to the radio.`} onYes={remove} />
       <button class="btn sm alt" onClick={() => setShare(true)}>Share via QR</button>
       <span class="grow" /><button class="btn plain" onClick={onClose}>Cancel</button><button class="btn" disabled={bad} onClick={save}>Save</button></>}>

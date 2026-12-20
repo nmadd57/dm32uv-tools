@@ -171,23 +171,29 @@ object Ops {
     }
 
     // ------------------------------------------------------------------ transmit block
-    /**
-     * Make channels receive-only: clear the TX frequency (the radio's "no transmit" value) and set the channel's
-     * "forbid transmit" flag, so either mechanism stops the radio keying up on it. Undo restores both. Unknown channel
-     * numbers are refused before anything changes. Returns how many channels were changed.
-     */
-    fun blockTransmit(doc: Doc, numbers: List<Any?>): Int {
-        val chans = section(doc, "channels").associateBy { asInt(it.obj()["number"]) }
-        val nums = numbers.distinct()
-        val bad = nums.filter { !isInt(it) || chans[asInt(it)] == null }
-        if (bad.isNotEmpty()) throw PlanError("no such channel(s): ${Json.write(bad)}")
-        var changed = 0
-        for (n in nums) {
-            val c = chans.getValue(asInt(n)).obj()
-            if (c["tx"] != null || c["forbid_tx"] != true) { c["tx"] = null; c["forbid_tx"] = true; changed++ }
+    private fun setForbidTx(doc: Doc, numbers: List<Any?>?, value: Boolean): Int {
+        val all = section(doc, "channels")
+        val targets: List<Doc> = if (numbers == null) all.map { it.obj() } else {
+            val byNumber = all.associateBy { asInt(it.obj()["number"]) }
+            val nums = numbers.distinct()
+            val bad = nums.filter { !isInt(it) || byNumber[asInt(it)] == null }
+            if (bad.isNotEmpty()) throw PlanError("no such channel(s): ${Json.write(bad)}")
+            nums.map { byNumber.getValue(asInt(it)).obj() }
         }
+        var changed = 0
+        for (c in targets) if (c["forbid_tx"] != value) { c["forbid_tx"] = value; changed++ }
         return changed
     }
+
+    /**
+     * Set the "forbid transmit" flag on channels (every channel when [numbers] is null). Frequencies are kept, so
+     * [allowTransmit] puts a channel back exactly as it was. Unknown channel numbers are refused before anything
+     * changes. Returns how many channels were changed.
+     */
+    fun blockTransmit(doc: Doc, numbers: List<Any?>? = null): Int = setForbidTx(doc, numbers, true)
+
+    /** Clear the "forbid transmit" flag (every channel when [numbers] is null): the manual allow after a global block. */
+    fun allowTransmit(doc: Doc, numbers: List<Any?>? = null): Int = setForbidTx(doc, numbers, false)
 
     // ------------------------------------------------------------------ zones
     fun addZone(doc: Doc, name: String, chans: List<Int> = emptyList()): Int {

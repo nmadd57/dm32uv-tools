@@ -951,6 +951,7 @@ private fun ChannelRowView(m: AppModel, r: PRow, selected: Set<Int>, setSelected
             Column(Modifier.weight(1f)) {
                 Text("${if (ghost) "" else "$n  "}${c["name"]}", style = MaterialTheme.typography.titleSmall, textDecoration = line, color = tint)
                 Text("${fmtFreq(c["rx"])} MHz · ${c["mode"]}" + (c["rx_tone"]?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, textDecoration = line, color = tint)
+                if (c["forbid_tx"] == true && !ghost) Text("No TX · forbids transmit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 MarkLabel(r.mark)
             }
             if (r.mark != Mark.NONE) TextButton(onClick = { m.undoPending("channels", r.key) }) { Text("Undo") }
@@ -959,13 +960,27 @@ private fun ChannelRowView(m: AppModel, r: PRow, selected: Set<Int>, setSelected
     HorizontalDivider()
 }
 
-/** Make channels receive-only (no TX frequency, forbid-transmit set). Each shows as edited and can be undone. */
-private fun blockTx(m: AppModel, numbers: List<Int>, done: () -> Unit) {
+/** Set or clear the "forbid transmit" flag (null numbers = every channel). Frequencies are kept; each change shows as edited and can be undone. */
+private fun setTxFlag(m: AppModel, numbers: List<Int>?, block: Boolean, done: () -> Unit = {}) {
     var n = 0
-    if (m.edit { n = Ops.blockTransmit(it, numbers) }) {
-        m.notice = if (n == 0) "Those channels already can't transmit." else "Transmit blocked on $n channel${if (n == 1) "" else "s"}. Undo is on each channel."
+    if (m.edit { n = if (block) Ops.blockTransmit(it, numbers) else Ops.allowTransmit(it, numbers) }) {
+        val what = if (block) "forbid transmit" else "allowed to transmit"
+        m.notice = if (n == 0) "Nothing to change: those channels already ${if (block) "forbid transmit" else "can transmit"}." else "$n channel${if (n == 1) "" else "s"} now $what. Undo is on each channel."
         done()
     }
+}
+
+/** One dialog for block/allow on a selection, a zone or every channel. */
+@Composable
+private fun TxFlagDialog(m: AppModel, what: String, numbers: List<Int>?, close: () -> Unit, done: () -> Unit = {}) {
+    AlertDialog(onDismissRequest = close, title = { Text("Transmit on $what") }, text = {
+        Text("Block sets the “forbid transmit” flag: the radio only receives on those channels. Allow clears it again. Frequencies are never changed, and you can undo either until you write to the radio.")
+    }, confirmButton = {
+        Row {
+            TextButton(onClick = { close(); setTxFlag(m, numbers, false, done) }) { Text("Allow") }
+            TextButton(onClick = { close(); setTxFlag(m, numbers, true, done) }) { Text("Block") }
+        }
+    }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
 }
 
 @Composable
@@ -1030,6 +1045,7 @@ fun ChannelsScreen(m: AppModel) {
     var addingChannel by remember { mutableStateOf(false) }
     var addingZone by remember { mutableStateOf(false) }
     var vfoDlg by remember { mutableStateOf<String?>(null) }
+    var txDlg by remember { mutableStateOf<Triple<String, List<Int>?, Boolean>?>(null) }      // what, numbers (null = all), clear selection after
     val channelRows = pendingRows(m, "channels")
     val zoneRows = pendingRows(m, "zones")
     val live = channelRows.filter { it.mark != Mark.DELETED }
@@ -1045,6 +1061,7 @@ fun ChannelsScreen(m: AppModel) {
     val zoneCount = zoneRows.count { it.mark != Mark.DELETED }
     ListsCsvDialogs(m)
     vfoDlg?.let { VfoDialog(m, it) { vfoDlg = null } }
+    txDlg?.let { (what, nums, clear) -> TxFlagDialog(m, what, nums, { txDlg = null }) { if (clear) selected = emptySet() } }
     if (m.bandPickerOpen) AlertDialog(onDismissRequest = { m.bandPickerOpen = false }, title = { Text("Band check") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1060,7 +1077,7 @@ fun ChannelsScreen(m: AppModel) {
     Page("Channels (${live.size}) · $zoneCount zones", actions = {
         if (selected.isNotEmpty()) {
             TextButton(onClick = { m.openShare(ShareSelection(channels = selected.sorted()), Screen.Channels) }) { Text("Share") }
-            TextButton(onClick = { blockTx(m, selected.sorted()) { selected = emptySet() } }) { Text("Block TX") }
+            TextButton(onClick = { txDlg = Triple("${selected.size} selected channel${if (selected.size == 1) "" else "s"}", selected.sorted(), true) }) { Text("TX flag") }
             TextButton(onClick = { if (m.edit { Ops.removeChannels(it, selected) }) selected = emptySet() }) { Text("Delete") }
         } else {
             TextButton(onClick = { m.listsCsvOpen = true }) { Text("CSV") }
@@ -1080,6 +1097,11 @@ fun ChannelsScreen(m: AppModel) {
                 }
                 if (out.isNotEmpty()) Text("Outside: " + out.take(6).joinToString(", ") { "${it.number} ${it.name}" } + if (out.size > 6) ", …" else "",
                     Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val blocked = live.count { it.item["forbid_tx"] == true }
+                Text("Forbid transmit: $blocked of ${live.size} channels", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { txDlg = Triple("every channel", null, false) }) { Text("Change all…") }
             }
             OutlinedTextField(query, { query = it }, label = { Text("Search channels") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             if (selected.isNotEmpty()) Text("${selected.size} selected — tap to toggle", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
@@ -1108,7 +1130,7 @@ fun ChannelsScreen(m: AppModel) {
                             Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 8.dp)) {
                                 TextButton(onClick = { m.screen = Screen.ZoneEdit(n) }) { Text("Edit channels") }
                                 TextButton(onClick = { m.openShare(ShareSelection(zones = listOf(n)), Screen.Channels) }) { Text("Share") }
-                                TextButton(onClick = { blockTx(m, z["channels"].arr().mapNotNull { asInt(it) }) {} }) { Text("Block TX") }
+                                TextButton(onClick = { txDlg = Triple("this zone", z["channels"].arr().mapNotNull { asInt(it) }, false) }) { Text("TX flag") }
                                 TextButton(onClick = { m.edit { Ops.removeZone(it, n) } }) { Text("Delete zone") }
                             }
                             if (members.isEmpty()) Text("No channels in this zone yet.", Modifier.padding(start = 40.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall)
@@ -1205,7 +1227,8 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
     }
     Page("Channel $n", onBack = { m.back() }, actions = {
         TextButton(onClick = { m.openShare(ShareSelection(channels = listOf(n)), Screen.ChannelEdit(n)) }) { Text("Share") }
-        TextButton(onClick = { blockTx(m, listOf(n)) { m.back() } }) { Text("Block TX") }
+        val blockedNow = c["forbid_tx"] == true
+        TextButton(onClick = { setTxFlag(m, listOf(n), !blockedNow) { m.back() } }) { Text(if (blockedNow) "Allow TX" else "Block TX") }
         TextButton(onClick = {
             val rxF = rx.toDoubleOrNull(); val txF = tx.toDoubleOrNull()
             if (rxF == null || txF == null) { m.notice = "Frequencies must be numbers."; return@TextButton }

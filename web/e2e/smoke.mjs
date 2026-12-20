@@ -92,13 +92,18 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.click("button:has-text('Undo')");
   check(!(await page.locator("details.grp:has-text('VFO A / VFO B')").innerText()).includes("146.5 MHz"), `${name}: undo restores the VFO`);
   await page.locator("summary:has-text('VFO A / VFO B')").click();
-  // transmit block: block a whole zone (with its confirmation), see the notice, then undo it
+  // transmit block: block every channel (with its confirmation), see the flag on rows, allow one, then undo twice
+  await page.click("button:has-text('Block all TX')");
+  await page.click(".dlg button:has-text('Block all')");
+  await page.waitForSelector("text=Transmit blocked on every channel");
   await page.locator("details.grp:not(:has-text('Band check')):not(:has-text('VFO A / VFO B')) > summary").first().click();
-  await page.locator("details.grp[open] button:has-text('Block transmit')").first().click();
-  await page.click(".dlg button:has-text('Block transmit')");
-  await page.waitForSelector("text=Transmit blocked on");
-  check(true, `${name}: a zone can be blocked from transmitting`);
-  await page.click("button:has-text('Undo')");
+  check(await page.locator("details.grp[open] .pill:has-text('No TX')").count() > 0, `${name}: blocked channels show a No TX flag`);
+  await page.locator("details.grp[open] li.btnrow").first().click();
+  await page.click(".dlg button:has-text('Allow transmit')");
+  await page.waitForSelector("text=Transmit allowed on");
+  check(await page.locator("details.grp[open] li.btnrow").first().locator(".pill:has-text('No TX')").count() === 0, `${name}: an individual channel can be allowed again`);
+  await page.click("button:has-text('Undo')"); await page.click("button:has-text('Undo')");
+  check(await page.locator(".pill:has-text('No TX')").count() === 0, `${name}: undo removes the flags`);
   await page.locator("details.grp[open] > summary").first().click();
   // band check: pick a narrow profile, see the advisory flag and the panel count, then turn it off again
   await page.locator("summary:has-text('Band check')").click();

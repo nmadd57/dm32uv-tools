@@ -84,42 +84,10 @@ def test_the_export_carries_one_key_and_applies_back_unchanged():
     assert bytes(img.raw) == before
 
 
-def test_block_transmit_clears_tx_and_sets_the_flag_and_undo_semantics_are_plain_edits():
-    img = fresh(); cp = Codeplug(img)
-    doc = cp.export()
-    n = ops.block_transmit(doc, [3, 3, 5])
-    assert n == 2
-    for num in (3, 5):
-        c = doc["channels"][num - 1]
-        assert c["tx"] is None and c["forbid_tx"] is True
-    cp.apply(doc)
-    back = Codeplug(img).decode_channels()
-    assert back[2]["tx"] is None and back[2]["forbid_tx"] is True and back[0]["tx"] is not None
-    assert ops.block_transmit(Codeplug(img).export(), [3]) == 0         # already blocked: nothing to change
-
-
-def test_block_transmit_refuses_unknown_channels_before_changing_anything():
-    doc = Codeplug(fresh()).export()
-    snap = [dict(c) for c in doc["channels"]]
-    for bad in ([1, 9999], ["x"], [True]):
-        with pytest.raises(PlanError):
-            ops.block_transmit(doc, bad)
-    assert doc["channels"] == snap
-
-
-def test_cli_block_tx_and_onekey(tmp_path, capsys):
+def test_cli_onekey(tmp_path, capsys):
     src = tmp_path / "in.img"; fresh().save(str(src))
     cli.main(["onekey", "show", str(src)])
     assert "one_touch_call:" in capsys.readouterr().out
     dst = tmp_path / "out.img"
     cli.main(["onekey", "set", str(src), "otc", "2", "call_object=4242", "-o", str(dst)])
     assert Codeplug(cli.load(str(dst))).decode_one_key()["one_touch_call"][1]["call_object"] == 4242
-    cli.main(["ch", "block-tx", str(src), "1-2", "-o", str(dst)])
-    ch = Codeplug(cli.load(str(dst))).decode_channels()
-    assert ch[0]["tx"] is None and ch[1]["forbid_tx"] is True and ch[2]["tx"] is not None
-    with pytest.raises(SystemExit):
-        cli.main(["ch", "block-tx", str(src)])
-    with pytest.raises(SystemExit):
-        cli.main(["ch", "block-tx", str(src), "1", "--zone", "OPS"])
-    cli.main(["ch", "block-tx", str(src), "--zone", "OPS", "-o", str(dst)])
-    assert all(c["tx"] is None for c in Codeplug(cli.load(str(dst))).decode_channels()[:5])

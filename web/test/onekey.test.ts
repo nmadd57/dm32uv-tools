@@ -56,17 +56,28 @@ describe("One Touch Call and Fun+", () => {
 });
 
 describe("transmit block", () => {
-  it("clears TX, sets the flag, and does nothing the second time", () => {
+  it("sets only the flag, keeps every frequency, and does nothing the second time", () => {
     const t = new Codeplug(image()).export();
+    const before = (t.channels as Doc[]).map((c) => [c.rx, c.tx]);
     expect(Ops.blockTransmit(t, [3, 3, 5])).toBe(2);
-    for (const n of [3, 5]) { const c = (t.channels as Doc[])[n - 1]; expect(c.tx).toBeNull(); expect(c.forbid_tx).toBe(true); }
+    for (const n of [3, 5]) expect((t.channels as Doc[])[n - 1].forbid_tx).toBe(true);
+    expect((t.channels as Doc[]).map((c) => [c.rx, c.tx])).toEqual(before);
     expect(Ops.blockTransmit(t, [3])).toBe(0);
     const img = image(); const cp = new Codeplug(img); cp.apply(t);
-    expect(cp.decodeChannels()[2].tx).toBeNull(); expect(cp.check()).toEqual([]);
+    expect(cp.decodeChannels()[2].forbid_tx).toBe(true); expect(cp.check()).toEqual([]);
+  });
+  it("a global block can be followed by manual allows", () => {
+    const t = new Codeplug(image()).export();
+    Ops.blockTransmit(t);
+    expect((t.channels as Doc[]).every((c) => c.forbid_tx === true)).toBe(true);
+    expect(Ops.allowTransmit(t, [2, 7])).toBe(2);
+    expect((t.channels as Doc[]).filter((c) => c.forbid_tx === false).length).toBe(2);
+    Ops.allowTransmit(t);
+    expect((t.channels as Doc[]).every((c) => c.forbid_tx === false)).toBe(true);
   });
   it("refuses unknown channels before changing anything", () => {
     const t = new Codeplug(image()).export(); const snap = copy(t);
-    for (const bad of [[1, 9999], ["x"], [true]]) expect(() => Ops.blockTransmit(t, bad)).toThrow(PlanError);
+    for (const bad of [[1, 9999], ["x"], [true], [0]]) for (const fn of [Ops.blockTransmit, Ops.allowTransmit]) expect(() => fn(t, bad)).toThrow(PlanError);
     expect(t.channels).toEqual(snap.channels);
   });
 });

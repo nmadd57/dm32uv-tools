@@ -414,16 +414,28 @@ def cmd_ch_rm(a):
     err(f"removed: {', '.join(names)}")
 
 
-def cmd_ch_block_tx(a):
-    """Make channels receive-only: no TX frequency and the forbid-transmit flag set (a dry run without -o)."""
-    if bool(a.numbers) == bool(a.zone):
-        sys.exit("error: give channel numbers (e.g. 3,5-7) or --zone, not both and not neither")
+def _tx_flag(a, fn, what):
+    if sum(bool(x) for x in (a.numbers, a.zone, a.all)) != 1:
+        sys.exit("error: give exactly one of: channel numbers (e.g. 3,5-7), --zone, or --all")
 
     def go(d):
-        nums = parse_numbers(a.numbers) if a.numbers else ops.zone_by(d, a.zone)["channels"]
-        return ops.block_transmit(d, nums)
+        if a.all:
+            nums = None
+        else:
+            nums = parse_numbers(a.numbers) if a.numbers else ops.zone_by(d, a.zone)["channels"]
+        return fn(d, nums)
     n = edit(a, go)
-    err(f"{n} channel(s) now receive-only")
+    err(f"{n} channel(s) {what}")
+
+
+def cmd_ch_block_tx(a):
+    """Set the forbid-transmit flag (frequencies are kept). A dry run without -o."""
+    _tx_flag(a, ops.block_transmit, "now forbid transmit")
+
+
+def cmd_ch_allow_tx(a):
+    """Clear the forbid-transmit flag again."""
+    _tx_flag(a, ops.allow_transmit, "allowed to transmit")
 
 
 def _onekey_name(a):
@@ -905,8 +917,11 @@ def main(argv=None):
     s = chp.add_parser("export", help="write the channels as a CSV (vendor column names)"); s.add_argument("image"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_export)
     s = chp.add_parser("import", help="merge a channel CSV, matching on channel name (dry run without -o)"); s.add_argument("image"); s.add_argument("file")
     s.add_argument("--replace", action="store_true", help="remove the existing channels first"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_import)
-    s = chp.add_parser("block-tx", help="make channels receive-only (clears the TX frequency and sets forbid-transmit)"); s.add_argument("image")
-    s.add_argument("numbers", nargs="?", help="e.g. 3,5-7"); s.add_argument("--zone", help="all channels of this zone (name or number)"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_block_tx)
+    for cmd, fn, helptext in (("block-tx", cmd_ch_block_tx, "set the forbid-transmit flag (frequencies are kept); --all blocks every channel"),
+                              ("allow-tx", cmd_ch_allow_tx, "clear the forbid-transmit flag again, e.g. on a few channels after a global block")):
+        s = chp.add_parser(cmd, help=helptext); s.add_argument("image"); s.add_argument("numbers", nargs="?", help="e.g. 3,5-7")
+        s.add_argument("--zone", help="all channels of this zone (name or number)"); s.add_argument("--all", action="store_true", help="every channel")
+        s.add_argument("-o", "--out"); s.set_defaults(f=fn)
     s = chp.add_parser("rm"); s.add_argument("image"); s.add_argument("numbers", help="e.g. 3,5-7")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_rm)
     dmr = sub.add_parser("dmr", help="DMR channel operations").add_subparsers(dest="dcmd", required=True)

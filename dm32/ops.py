@@ -236,20 +236,34 @@ def import_zones_csv(doc, text, replace=False):
 
 
 # ------------------------------------------------------------------ transmit block
-def block_transmit(doc, numbers):
-    """Make channels receive-only: clear the TX frequency (the radio's "no transmit" value) and set the channel's
-    "forbid transmit" flag, so either mechanism stops the radio keying up on it. Undo restores both. Unknown channel
-    numbers are refused before anything changes. Returns how many channels were changed."""
+def _tx_targets(doc, numbers):
     chans = {c["number"]: c for c in doc.get("channels", [])}
+    if numbers is None:                                  # every channel
+        return list(chans.values())
     nums = list(dict.fromkeys(numbers))
     bad = [n for n in nums if isinstance(n, bool) or not isinstance(n, int) or n not in chans]
     if bad:
         raise PlanError(f"no such channel(s): {bad}")
+    return [chans[n] for n in nums]
+
+
+def _set_forbid_tx(doc, numbers, value):
     changed = 0
-    for n in nums:
-        c = chans[n]
-        if c.get("tx") is not None or c.get("forbid_tx") is not True:
-            c["tx"] = None
-            c["forbid_tx"] = True
+    for c in _tx_targets(doc, numbers):
+        if c.get("forbid_tx") is not value:
+            c["forbid_tx"] = value
             changed += 1
     return changed
+
+
+def block_transmit(doc, numbers=None):
+    """Set the "forbid transmit" flag on channels (every channel when `numbers` is None). Frequencies are kept, so
+    allow_transmit puts a channel back exactly as it was. Unknown channel numbers are refused before anything changes.
+    Returns how many channels were changed."""
+    return _set_forbid_tx(doc, numbers, True)
+
+
+def allow_transmit(doc, numbers=None):
+    """Clear the "forbid transmit" flag on channels (every channel when `numbers` is None): the manual allow after a
+    global block. Returns how many channels were changed."""
+    return _set_forbid_tx(doc, numbers, False)

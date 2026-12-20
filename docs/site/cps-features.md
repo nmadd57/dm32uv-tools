@@ -25,7 +25,7 @@ How to read the status column:
 | Radio information | Radio name and similar text | Partly, through settings |
 | Option features | Display, power-on, GPS, audio and many other settings | Done for 38 settings; more exist |
 | Key function, one-key operation | What each programmable key does | Mostly. The side keys and P1/P2 (short and long press) are settings. One Touch Call (5 entries) and Fun+ (10 entries) are editable on all three platforms. Analog Call is not: the notes disagree about its field order. |
-| Transmit block | Making channels receive-only | Yes, on all three: clears the TX frequency and sets the forbid-transmit flag, per channel, per selection or per zone, each undoable. |
+| Transmit block | Making channels receive-only | Yes, on all three: sets the forbid-transmit flag only, so frequencies are kept. Per channel, per selection, per zone or for every channel at once, with manual allows afterwards. Each change is undoable, and blocked channels show a **No TX** flag in the list. |
 | APRS | Beacon timing and the fixed position | Not yet |
 | DMR ID | The radio's own DMR IDs | Done |
 | Talk groups | Transmit contacts | Done |

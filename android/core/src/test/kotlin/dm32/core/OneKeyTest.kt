@@ -67,23 +67,37 @@ class OneKeyTest {
     }
 
     @Test
-    fun blockTransmitClearsTxSetsTheFlagAndEachChannelCanBeUndone() {
+    fun blockTransmitSetsOnlyTheFlagAndEachChannelCanBeUndone() {
         val ref = doc(); val t = copy(ref)
+        val before = ref["channels"].arr().map { it.obj()["rx"] to it.obj()["tx"] }
         assertEquals(2, Ops.blockTransmit(t, listOf(3, 3, 5)))
-        for (n in listOf(3, 5)) { val c = t["channels"].arr()[n - 1].obj(); assertEquals(null, c["tx"]); assertEquals(true, c["forbid_tx"]) }
-        assertEquals(0, Ops.blockTransmit(t, listOf(3)))                       // already blocked
+        for (n in listOf(3, 5)) assertEquals(true, t["channels"].arr()[n - 1].obj()["forbid_tx"])
+        assertEquals(before, t["channels"].arr().map { it.obj()["rx"] to it.obj()["tx"] })     // frequencies kept
+        assertEquals(0, Ops.blockTransmit(t, listOf(3)))                                       // already blocked
         val s = Diff.docs(ref, t).sections.first { it.key == "channels" }
         assertEquals(2, s.changed)
         for (it in s.items) Revert.item(t, ref, "channels", it.key)
         assertEquals(ref["channels"], t["channels"])
-        val img = Vectors.image(); val cp = Codeplug(img); Ops.blockTransmit(t, listOf(1)); cp.apply(t)
-        assertEquals(null, cp.decodeChannels()[0].obj()["tx"]); assertEquals(emptyList(), cp.check())
     }
 
     @Test
-    fun blockTransmitRefusesUnknownChannelsBeforeChangingAnything() {
+    fun aGlobalBlockCanBeFollowedByManualAllows() {
+        val t = doc()
+        Ops.blockTransmit(t)
+        assertTrue(t["channels"].arr().all { it.obj()["forbid_tx"] == true })
+        assertEquals(2, Ops.allowTransmit(t, listOf(2, 7)))
+        assertEquals(2, t["channels"].arr().count { it.obj()["forbid_tx"] == false })
+        Ops.allowTransmit(t)
+        assertTrue(t["channels"].arr().all { it.obj()["forbid_tx"] == false })
+        val img = Vectors.image(); val cp = Codeplug(img); Ops.blockTransmit(t, listOf(1)); cp.apply(t)
+        assertEquals(true, cp.decodeChannels()[0].obj()["forbid_tx"]); assertEquals(emptyList(), cp.check())
+    }
+
+    @Test
+    fun blockAndAllowRefuseUnknownChannelsBeforeChangingAnything() {
         val t = doc(); val snap = copy(t)
-        for (bad in listOf(listOf<Any?>(1, 9999), listOf<Any?>("x"), listOf<Any?>(true))) assertFailsWith<PlanError> { Ops.blockTransmit(t, bad) }
+        for (bad in listOf(listOf<Any?>(1, 9999), listOf<Any?>("x"), listOf<Any?>(true), listOf<Any?>(0)))
+            for (fn in listOf(Ops::blockTransmit, Ops::allowTransmit)) assertFailsWith<PlanError> { fn(t, bad) }
         assertEquals(snap["channels"], t["channels"])
     }
 }
