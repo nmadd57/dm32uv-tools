@@ -25,8 +25,9 @@ export function RadioHome() {
         {!serial && <p class="small bad" style="margin-top:.6rem">This browser can't talk to USB serial devices. Use Chrome, Edge or another Chromium browser (desktop or Android). You can still open backups and use the demo here.</p>}
       </Card>
       {loaded && !canWrite() && <Card cls="warn">This data came from a file. You can browse and edit it and save a new backup, but only data read from a radio can be written back.</Card>}
-      <Group title="More" sub="demo, scan a QR code, restore a backup, clear">
+      <Group title="More" sub="start-up picture, demo, scan a QR code, restore a backup, clear">
         <div class="stack">
+          <div class="row"><a class="btn alt" href="#/splash">Start-up picture</a><span class="muted small">Back up the picture the radio shows at power-on, or upload a replacement.</span></div>
           <div class="row"><button class="btn alt" onClick={() => void loadDemo()}>Load the demo radio</button><span class="muted small">Fictional data; writes go to a simulator.</span></div>
           <div class="row"><button class="btn alt" disabled={!loaded} onClick={() => setScan(true)}>Scan a QR code</button><span class="muted small">Add channels, talk groups, zones or contacts that someone shared.</span></div>
           <div><p class="small"><b>Restore a backup to the radio</b>: shows exactly what would change and asks before writing. Calibration is never restored.</p>

@@ -39,7 +39,7 @@ The **Review** button in the header (it shows how many edits you have) lists eve
 
 ## Start-up picture
 
-See [Start-up picture](#/docs/startup-picture).
+On the **Radio** tab, open **More** and choose **Start-up picture**. See [Start-up picture](#/docs/startup-picture).
 
 ## Privacy
 

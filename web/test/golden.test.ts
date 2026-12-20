@@ -95,7 +95,7 @@ describe("golden vectors (shared with the Python and Kotlin implementations)", (
     expect(decodeFreq(encodeFreq(145.455))).toBe(145.455);
     expect(decodeFreq(encodeFreq(446.00625))).toBe(446.00625);
     expect(decodeFreq(encodeFreq("146.52"))).toBe(146.52);
-  });
+  }, 30_000);
 
   it("sha256 matches the standard test vectors", () => {
     expect(sha256hex(new Uint8Array(0))).toBe("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");

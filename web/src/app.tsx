@@ -45,7 +45,6 @@ export function App() {
         {st.loaded && <span class="pill">{st.loaded.source === "demo" ? "demo data" : st.loaded.source}</span>}
         {st.history.length > 0 && <button class="btn sm plain" onClick={undo}>Undo</button>}
         {st.loaded && <a class={"btn sm" + (edits ? "" : " plain")} href="#/review">{edits ? `Review ${edits}` : "Review"}</a>}
-        <a class="btn sm plain" href="#/splash" aria-label="Start-up picture">Picture</a>
       </header>
       <nav class="tabs" aria-label="Main">
         {TABS.map(([k, label, ic]) => <a key={k} href={`#/${k}`} aria-current={route === k ? "page" : undefined}><span class="ic" aria-hidden="true">{ic}</span>{label}</a>)}
