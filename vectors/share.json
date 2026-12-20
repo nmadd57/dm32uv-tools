@@ -1,0 +1,166 @@
+{
+ "payload": {
+  "v": 1,
+  "ch": [
+   {
+    "name": "OPS DMR 1",
+    "mode": "digital",
+    "rx": 451.8125,
+    "tx": 451.8125,
+    "rx_tone": null,
+    "tx_tone": null,
+    "forbid_tx": false,
+    "power": "high",
+    "lone_worker": false,
+    "bandwidth": "12.5k",
+    "forbid_talkaround": false,
+    "aprs_rx": false,
+    "emergency_indicator": false,
+    "emergency_ack": false,
+    "emergency_system": 0,
+    "squelch": 3,
+    "aprs_report": "off",
+    "rx_squelch_mode": "carrier/ctc",
+    "step": "2.5k",
+    "signaling": "none",
+    "ptt_id_type": "off",
+    "short_data_confirm": false,
+    "tdma_direct": false,
+    "timeslot": "TS1",
+    "color_code": 1,
+    "private_confirm": false,
+    "tx_contact": {
+     "name": "TG LOCAL",
+     "id": 4001,
+     "type": "group"
+    },
+    "rx_group": {
+     "name": "RXG ONE",
+     "ids": [
+      4001,
+      4002
+     ]
+    }
+   },
+   {
+    "name": "OPS DMR 3",
+    "mode": "digital",
+    "rx": 451.8625,
+    "tx": 451.8625,
+    "rx_tone": null,
+    "tx_tone": null,
+    "forbid_tx": false,
+    "power": "high",
+    "lone_worker": false,
+    "bandwidth": "12.5k",
+    "forbid_talkaround": false,
+    "aprs_rx": false,
+    "emergency_indicator": false,
+    "emergency_ack": false,
+    "emergency_system": 0,
+    "squelch": 3,
+    "aprs_report": "off",
+    "rx_squelch_mode": "carrier/ctc",
+    "step": "2.5k",
+    "signaling": "none",
+    "ptt_id_type": "off",
+    "short_data_confirm": false,
+    "tdma_direct": false,
+    "timeslot": "TS1",
+    "color_code": 1,
+    "private_confirm": false,
+    "tx_contact": {
+     "name": "TG LOCAL",
+     "id": 4001,
+     "type": "group"
+    },
+    "rx_group": {
+     "name": "RXG ONE",
+     "ids": [
+      4001,
+      4002
+     ]
+    }
+   },
+   {
+    "name": "REPEATER 02",
+    "mode": "analog",
+    "rx": 145.37,
+    "tx": 144.77,
+    "rx_tone": null,
+    "tx_tone": "136.5",
+    "forbid_tx": false,
+    "power": "high",
+    "lone_worker": false,
+    "bandwidth": "25k",
+    "forbid_talkaround": false,
+    "aprs_rx": false,
+    "emergency_indicator": false,
+    "emergency_ack": false,
+    "emergency_system": 0,
+    "squelch": 3,
+    "aprs_report": "off",
+    "rx_squelch_mode": "carrier/ctc",
+    "step": "2.5k",
+    "signaling": "none",
+    "ptt_id_type": "off",
+    "vox": false,
+    "scramble": false,
+    "compander": false,
+    "talkback": false,
+    "ptt_id_display": false,
+    "ptt_id": 0
+   },
+   {
+    "name": "DMR LOCAL 1",
+    "mode": "digital",
+    "rx": 145.34,
+    "tx": 144.74,
+    "rx_tone": null,
+    "tx_tone": null,
+    "forbid_tx": false,
+    "power": "high",
+    "lone_worker": false,
+    "bandwidth": "12.5k",
+    "forbid_talkaround": false,
+    "aprs_rx": false,
+    "emergency_indicator": false,
+    "emergency_ack": false,
+    "emergency_system": 0,
+    "squelch": 3,
+    "aprs_report": "off",
+    "rx_squelch_mode": "carrier/ctc",
+    "step": "2.5k",
+    "signaling": "none",
+    "ptt_id_type": "off",
+    "short_data_confirm": false,
+    "tdma_direct": false,
+    "timeslot": "TS1",
+    "color_code": 3,
+    "private_confirm": false,
+    "tx_contact": {
+     "name": "TG LOCAL",
+     "id": 4001,
+     "type": "group"
+    }
+   }
+  ]
+ },
+ "codes": [
+  "DM32:1:1/1:NCFT:S5LOBQRT62SU27CT.KIWEK$*DCZ8$MR:X2XHKOZA14PTC2$8P7ZD5QHRFWVFE$UCE 8RONDG58:5%T7MEFN$UO%CX-0.K8JZD2%MZ:HIBASWTFK0M9TP+JQ06S:ST979LOBMDO.IDNCT OM6G7G8P/C*JMB83654LJ4P-IB-G:UDQ45P.M2+J2JDUC3M3PEENZP7TW89KRKOGLHRJ-S9QAGQKUYLH6E$8Q/ZBLQP$D8C5P0R88IBZ/U:6J5R87R5DVQ 3314AZ0O0DQ*.B94L+UD2Q0NNM:XOKOP$/UFRBKLN XAD A+0AWPO0X5PHC225%75R5G3SI 67LE0AYLZXRH$S9MTX.0+77D49Y:N0W7%VVPTJWJJCLKH3F+3R8KMU$JRXC-HBX$TJ5T:QG V77Q0W+BFW26M55*4.NAB6GV0QEH84X4IEG+H7IFK/8H%JR$CS*FOLFS%C5CL5YFN4PGJ*2MVP$574SOK03EEGGEW P6AE2SJF+E464E6.26Q7U M8GTD3QR/RI1HLK4Q:8G 1UXC3UO8WVC*UY$ND5OMEWD5OL4G-4CGC9V AX+8EB9Z6N666O-UDQK*ARHSVA.NMW9T-N:JE/EC0OI/%UEDA*MT8Z8EBOLKBH3I XOM5K:4H0IBE+I67LTCI60TGNI NAWSRKT9X-PVUS7DN/K8I%HYM6Z-LSI66OVEE2VF9MU0HYS0.QLD7X4W+EQB64L5S-CO+INH+Q$0AUDGT5"
+ ],
+ "codes_chunked": [
+  "DM32:1:1/4:NCFT:S5LOBQRT62SU27CT.KIWEK$*DCZ8$MR:X2XHKOZA14PTC2$8P7ZD5QHRFWVFE$UCE 8RONDG58:5%T7MEFN$UO%CX-0.K8JZD2%MZ:HIBASWTFK0M9TP+JQ06S:ST979LOBMDO.IDNCT OM6G7G8P/C*JMB83654LJ4P-IB-G:UDQ45P.M2+J2JDUC3M3PEENZP",
+  "DM32:1:2/4:7TW89KRKOGLHRJ-S9QAGQKUYLH6E$8Q/ZBLQP$D8C5P0R88IBZ/U:6J5R87R5DVQ 3314AZ0O0DQ*.B94L+UD2Q0NNM:XOKOP$/UFRBKLN XAD A+0AWPO0X5PHC225%75R5G3SI 67LE0AYLZXRH$S9MTX.0+77D49Y:N0W7%VVPTJWJJCLKH3F+3R8KMU$JRXC-HBX",
+  "DM32:1:3/4:$TJ5T:QG V77Q0W+BFW26M55*4.NAB6GV0QEH84X4IEG+H7IFK/8H%JR$CS*FOLFS%C5CL5YFN4PGJ*2MVP$574SOK03EEGGEW P6AE2SJF+E464E6.26Q7U M8GTD3QR/RI1HLK4Q:8G 1UXC3UO8WVC*UY$ND5OMEWD5OL4G-4CGC9V AX+8EB9Z6N666O-UDQK*AR",
+  "DM32:1:4/4:HSVA.NMW9T-N:JE/EC0OI/%UEDA*MT8Z8EBOLKBH3I XOM5K:4H0IBE+I67LTCI60TGNI NAWSRKT9X-PVUS7DN/K8I%HYM6Z-LSI66OVEE2VF9MU0HYS0.QLD7X4W+EQB64L5S-CO+INH+Q$0AUDGT5"
+ ],
+ "bad": [
+  "",
+  "hello",
+  "DM32:2:1/1:ABC",
+  "DM32:1:x/y:ABC",
+  "DM32:1:1/1:!!!",
+  "DM32:1:2/1:AAA"
+ ]
+}

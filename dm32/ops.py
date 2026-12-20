@@ -1,0 +1,203 @@
+"""High-level codeplug operations on the exported document (a plain dict).
+
+These are what a UI calls: add/remove channels, add DMR channels, manage talk groups and zones.
+They keep cross-references consistent (zones / scan lists follow channel renumbering; talk-group
+and RX-group references are resolved by name or number) and never touch bytes themselves -
+the result is a document that `Codeplug.apply` validates and patches into an image.
+"""
+import copy
+from .codeplug import MAX_CHANNELS, MAX_ZONES, PlanError
+
+DEFAULT_ANALOG = dict(mode="analog", forbid_tx=False, power="high", lone_worker=False, bandwidth="25k",
+                      scan_add=False, scan_list=0, forbid_talkaround=False, aprs_rx=False,
+                      squelch=3, rx_squelch_mode="carrier/ctc", ptt_id_type="off", ptt_id=0,
+                      vox=False, scramble=False, compander=False, talkback=False, ptt_id_display=False,
+                      rx_tone=None, tx_tone=None)
+DEFAULT_DIGITAL = dict(mode="digital", forbid_tx=False, power="high", lone_worker=False, bandwidth="12.5k",
+                       scan_add=False, scan_list=0, forbid_talkaround=False, aprs_rx=False, squelch=3,
+                       rx_squelch_mode="carrier/ctc", ptt_id_type="off", color_code=1, timeslot="TS1",
+                       encryption=False, short_data_confirm=False, tdma_direct=False,
+                       private_confirm=False, rx_group=0, rx_tone=None, tx_tone=None)
+
+
+def _sec(doc, name):
+    return doc.setdefault(name, [])
+
+
+def _renumber(doc):
+    for i, c in enumerate(doc["channels"], 1):
+        c["number"] = i
+    for i, z in enumerate(doc.get("zones", []), 1):
+        z["number"] = i
+
+
+def ref_index(doc, section, v, what):
+    """Resolve a reference (name or number) against doc[section] -> index."""
+    if isinstance(v, int) and not isinstance(v, bool):
+        return v
+    hits = [r["index"] for r in doc.get(section, []) if r.get("name") == v]
+    if len(hits) != 1:
+        raise PlanError(f"{what} {v!r}: {'no such name' if not hits else 'ambiguous, use the number'}")
+    return hits[0]
+
+
+def free_index(items, limit, what):
+    used = {r["index"] for r in items if "index" in r}
+    for i in range(1, limit + 1):
+        if i not in used:
+            return i
+    raise PlanError(f"no free {what} slot")
+
+
+# ------------------------------------------------------------------ channels
+def add_channel(doc, name, rx, tx=None, **fields):
+    """Append an analog channel (digital ones: use add_dmr_channel). Returns its number."""
+    if len(doc["channels"]) >= MAX_CHANNELS:
+        raise PlanError("channel table is full")
+    fields.setdefault("mode", "analog")
+    if fields["mode"] in ("digital", "fixed_digital"):
+        raise PlanError("use add_dmr_channel for digital channels")
+    ch = {**copy.deepcopy(DEFAULT_ANALOG), **{k: v for k, v in fields.items() if v is not None}}
+    ch.update(name=name, rx=rx, tx=rx if tx is None else tx)
+    if doc.get("radio_ids"):
+        ch.setdefault("radio_id_index", 0)
+    doc["channels"].append(ch)
+    _renumber(doc)
+    return len(doc["channels"])
+
+
+def remove_channels(doc, numbers):
+    """Remove channels and renumber. Zones and scan lists drop the removed channels and follow the
+    renumbering, so no reference is left pointing at the wrong channel."""
+    numbers = sorted(set(numbers))
+    n = len(doc["channels"])
+    bad = [x for x in numbers if not 1 <= x <= n]
+    if bad:
+        raise PlanError(f"no such channel(s): {bad}")
+    gone = set(numbers)
+    newnum, k = {}, 0
+    for old in range(1, n + 1):
+        if old not in gone:
+            k += 1
+            newnum[old] = k
+    removed = [c["name"] for c in doc["channels"] if c["number"] in gone]
+    doc["channels"] = [c for c in doc["channels"] if c["number"] not in gone]
+    for sec in ("zones", "scan_lists"):
+        for item in doc.get(sec, []):
+            item["channels"] = [newnum[c] for c in item.get("channels", []) if c in newnum]
+    _renumber(doc)
+    return removed
+
+
+# ------------------------------------------------------------------ talk groups / rx groups
+def find_or_add_talk_group(doc, name, dmr_id, call_type="group"):
+    tgs = _sec(doc, "talk_groups")
+    for t in tgs:
+        if t["id"] == dmr_id and t["type"] == call_type:
+            return t["index"]
+    idx = free_index(tgs, 169, "talk group")
+    tgs.append({"index": idx, "name": name, "id": dmr_id, "type": call_type})
+    tgs.sort(key=lambda t: t["index"])
+    return idx
+
+
+def remove_talk_group(doc, ref, reassign=None):
+    """Remove a talk group. Channels using it must be reassigned (or refused)."""
+    idx = ref_index(doc, "talk_groups", ref, "talk group")
+    users = [c for c in doc["channels"]
+             if c.get("tx_contact") not in (None, 0) and ref_index(doc, "talk_groups", c["tx_contact"], "tx_contact") == idx]
+    if users and reassign is None:
+        raise PlanError(f"talk group {idx} is used by channel(s) "
+                        f"{[c['number'] for c in users]}; pass a replacement or remove them first")
+    for c in users:
+        c["tx_contact"] = reassign if reassign is not None else 0
+    doc["talk_groups"] = [t for t in doc["talk_groups"] if t["index"] != idx]
+    return len(users)
+
+
+def find_or_add_rx_group(doc, name, ids):
+    groups = _sec(doc, "rx_groups")
+    for g in groups:
+        if g["ids"] == ids:
+            return g["index"]
+    idx = free_index(groups, 32, "rx group")
+    groups.append({"index": idx, "name": name[:11], "ids": list(ids)})
+    groups.sort(key=lambda g: g["index"])
+    return idx
+
+
+# ------------------------------------------------------------------ DMR channel
+def add_dmr_channel(doc, name, rx, tx=None, color_code=1, timeslot="TS1", tg_name=None, tg_id=None,
+                    tg_type="group", tg=None, rx_group=None, **fields):
+    """Add a digital channel. The transmit talk group is given either as an existing one (`tg`: name or
+    number) or as (tg_name, tg_id[, tg_type]) which is created if no talk group has that ID/type yet."""
+    if len(doc["channels"]) >= MAX_CHANNELS:
+        raise PlanError("channel table is full")
+    if tg is not None:
+        tg_idx = ref_index(doc, "talk_groups", tg, "talk group")
+    elif tg_id is not None:
+        tg_idx = find_or_add_talk_group(doc, tg_name or f"TG {tg_id}", tg_id, tg_type)
+    else:
+        tg_idx = 0
+    rxg = 0
+    if rx_group is not None:
+        if isinstance(rx_group, (list, tuple)):
+            rxg = find_or_add_rx_group(doc, f"RXG {name}"[:11], list(rx_group))
+        else:
+            rxg = ref_index(doc, "rx_groups", rx_group, "rx group")
+    elif tg_idx and tg_id is not None:
+        rxg = 0
+    ch = {**copy.deepcopy(DEFAULT_DIGITAL), **{k: v for k, v in fields.items() if v is not None}}
+    ch.update(name=name, rx=rx, tx=rx if tx is None else tx, color_code=color_code, timeslot=timeslot,
+              rx_group=rxg, tx_contact=tg_idx)
+    if doc.get("radio_ids"):
+        ch.setdefault("radio_id_index", 0)
+    doc["channels"].append(ch)
+    _renumber(doc)
+    return len(doc["channels"])
+
+
+# ------------------------------------------------------------------ zones
+def add_zone(doc, name, channels=()):
+    zones = _sec(doc, "zones")
+    if len(zones) >= MAX_ZONES:
+        raise PlanError("zone table is full")
+    zones.append({"number": len(zones) + 1, "name": name, "channels": list(channels)})
+    return len(zones)
+
+
+def zone_by(doc, ref):
+    zs = doc.get("zones", [])
+    if isinstance(ref, int) and not isinstance(ref, bool):
+        if not 1 <= ref <= len(zs):
+            raise PlanError(f"no zone {ref}")
+        return zs[ref - 1]
+    hits = [z for z in zs if z["name"] == ref]
+    if len(hits) != 1:
+        raise PlanError(f"zone {ref!r}: {'no such zone' if not hits else 'ambiguous'}")
+    return hits[0]
+
+
+def zone_add_channels(doc, ref, channels):
+    z = zone_by(doc, ref)
+    for c in channels:
+        if not 1 <= c <= len(doc["channels"]):
+            raise PlanError(f"no such channel {c}")
+        if c not in z["channels"]:
+            z["channels"].append(c)
+    if len(z["channels"]) > 64:
+        raise PlanError("a zone holds at most 64 channels")
+
+
+def remove_zone(doc, ref):
+    z = zone_by(doc, ref)
+    doc["zones"].remove(z)
+    for i, zz in enumerate(doc["zones"], 1):
+        zz["number"] = i
+
+
+# ------------------------------------------------------------------ scan lists
+def add_scan_list(doc, name, channels=()):
+    sl = _sec(doc, "scan_lists")
+    sl.append({"index": len(sl) + 1, "name": name, "channels": list(channels)})
+    return len(sl)

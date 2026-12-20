@@ -1,0 +1,858 @@
+package dm32.core
+
+import dm32.core.Codec.checkAscii
+import dm32.core.Codec.decodeStr
+import dm32.core.Codec.encodeStr
+import dm32.core.Codec.getBits
+import dm32.core.Codec.setBits
+import dm32.core.Image.Companion.PAGE
+
+typealias Doc = MutableMap<String, Any?>
+
+private sealed class Kind
+private object BoolK : Kind()
+private object IntK : Kind()
+private class EnumK(val map: Map<Int, String>) : Kind() {
+    val rev = map.entries.associate { it.value to it.key }
+}
+
+private class ChField(val key: String, val off: Int, val mask: Int, val kind: Kind, val family: String?,
+                      val dups: List<Pair<Int, Int>> = emptyList())
+
+private class SetField(val key: String, val off: Int, val mask: Int, val kind: Kind, val add: Int)
+
+/**
+ * Decode / patch the DM-32UV codeplug. Design rule: patch, never regenerate. Every encoder starts from
+ * the bytes the radio already holds and changes only the fields whose decoded value differs from what
+ * the caller supplied, so unknown bytes survive and an unedited export -> apply is byte-identical.
+ * Layouts follow infamy/DM32-Protocol-Spec; this is a faithful port of the Python reference.
+ */
+class Codeplug(val img: Image) {
+    companion object {
+        const val CH_FIRST = 0x12
+        const val CH_LAST = 0x41
+        const val CH_SIZE = 48
+        const val MAX_CHANNELS = 4000
+        const val TXC_A = 0x42
+        const val TXC_B = 0x43
+        const val TG_BLOCK = 0x44
+        const val RXG_BLOCK = 0x0F
+        const val SCAN_BLOCK = 0x11
+        const val ZONE_FIRST = 0x5C
+        const val ZONE_LAST = 0x64
+        const val ZONE_SIZE = 145
+        const val ZONES_PER_BLOCK = 28
+        const val MAX_ZONES = 250
+        const val RID_BLOCK = 0x67
+        const val SET_BLOCK = 0x04
+        const val SCAN_MAX = 32
+        const val SCAN_SLOTS = 15
+
+        private val MODES = mapOf(0 to "analog", 1 to "digital", 2 to "fixed_analog", 3 to "fixed_digital")
+        private val POWER = mapOf(0 to "low", 1 to "mid", 2 to "high")
+        private val BANDWIDTH = mapOf(0 to "12.5k", 1 to "25k")
+        private val APRS = mapOf(0 to "off", 1 to "digital", 2 to "analog")
+        private val RXSQL = mapOf(0 to "carrier/ctc", 1 to "optional", 2 to "ctc&optional", 3 to "ctc|optional")
+        private val STEP = mapOf(0 to "2.5k", 1 to "5k", 2 to "6.25k", 3 to "10k", 4 to "12.5k", 5 to "25k", 6 to "50k", 7 to "100k")
+        private val SIGNALING = mapOf(0 to "none", 1 to "dtmf", 2 to "two_tone", 3 to "five_tone", 4 to "mdc1200")
+        private val PTTID = mapOf(0 to "off", 1 to "bot", 2 to "eot", 3 to "both")
+        private val SLOT = mapOf(0 to "TS1", 1 to "TS2")
+        private val CALLTYPE = mapOf(3 to "private", 4 to "group", 5 to "all")
+        private val CALLTYPE_REV = CALLTYPE.entries.associate { it.value to it.key }
+
+        private val COLOURS = mapOf(0 to "white", 1 to "black", 2 to "orange", 3 to "red", 4 to "yellow", 5 to "green", 6 to "cyan", 7 to "blue")
+        private val POWER_ON = mapOf(0 to "picture", 1 to "message", 2 to "battery")
+        private val APO = mapOf(0 to "off", 1 to "30min", 2 to "60min", 3 to "120min", 4 to "240min", 5 to "480min")
+        private val GPSMODE = mapOf(0 to "gps", 1 to "bds", 2 to "gps+bds")
+        private val SPEEDU = mapOf(0 to "kph", 1 to "mph", 2 to "kts")
+        private val BUTTONS = listOf(
+            "none", "power_select", "volt", "talkaround", "digital_encrypt", "call", "vox", "vfo_mem", "alarm",
+            "one_touch_call_1", "one_touch_call_2", "one_touch_call_3", "one_touch_call_4", "one_touch_call_5",
+            "sms", "csv_contacts", "zone_up", "zone_down", "scan", "record_switch", "previous_record",
+            "next_record", "fm_radio", "fm_search", "gps_information", "monitor", "switch_main_channel",
+            "lone_work", "keypad_lock", "nuisance_channel_delete", "tbst_send", "aprs_send", "channel_type",
+            "display_mode", "ctc_scan", "ctc_setting", "silent_tone", "roaming", "sub_ptt",
+            "analog_scramble_switch", "one_key_scan_freq", "flashlight", "man_down_alarm"
+        ).withIndex().associate { it.index to it.value }
+
+        private val SET_FIELDS = listOf(
+            SetField("power_on_interface", 0x000, 0xFF, EnumK(POWER_ON), 0),
+            SetField("allow_reset", 0x01D, 0x01, BoolK, 0),
+            SetField("auto_power_off", 0x01E, 0xFF, EnumK(APO), 0),
+            SetField("backlight_brightness", 0x030, 0xFF, IntK, 1),
+            SetField("backlight_duration_raw", 0x031, 0xFF, IntK, 0),
+            SetField("callsign_colour", 0x034, 0x0F, EnumK(COLOURS), 0),
+            SetField("standby_text_colour", 0x035, 0x0F, EnumK(COLOURS), 0),
+            SetField("menu_exit_time", 0x036, 0xFF, IntK, 0),
+            SetField("channel_a_colour", 0x038, 0x0F, EnumK(COLOURS), 0),
+            SetField("channel_b_colour", 0x039, 0x0F, EnumK(COLOURS), 0),
+            SetField("zone_a_colour", 0x03A, 0x0F, EnumK(COLOURS), 0),
+            SetField("zone_b_colour", 0x03B, 0x0F, EnumK(COLOURS), 0),
+            SetField("gps_enabled", 0x040, 0x01, BoolK, 0),
+            SetField("gps_distance_imperial", 0x040, 0x02, BoolK, 0),
+            SetField("gps_mode", 0x040, 0x0C, EnumK(GPSMODE), 0),
+            SetField("gps_speed_unit", 0x040, 0x30, EnumK(SPEEDU), 0),
+            SetField("gps_display_dms", 0x040, 0x40, BoolK, 0),
+            SetField("utc_offset", 0x041, 0xFF, IntK, -12),
+            SetField("gps_report_interval_s", 0x042, 0xFF, IntK, 0),
+            SetField("private_call_match", 0x060, 0x01, BoolK, 0),
+            SetField("group_call_match", 0x060, 0x02, BoolK, 0),
+            SetField("call_hold_time_s", 0x061, 0xFF, IntK, 0),
+            SetField("active_retries", 0x063, 0xFF, IntK, 0),
+            SetField("auto_key_lock", 0x085, 0x01, BoolK, 0),
+            SetField("knob_lock", 0x085, 0x02, BoolK, 0),
+            SetField("side_key_lock", 0x085, 0x04, BoolK, 0),
+            SetField("auto_lock_delay_s", 0x086, 0xFF, IntK, 0),
+            SetField("sk1_short", 0x087, 0xFF, EnumK(BUTTONS), 0),
+            SetField("sk1_long", 0x088, 0xFF, EnumK(BUTTONS), 0),
+            SetField("sk2_short", 0x089, 0xFF, EnumK(BUTTONS), 0),
+            SetField("sk2_long", 0x08A, 0xFF, EnumK(BUTTONS), 0),
+            SetField("p1_short", 0x08D, 0xFF, EnumK(BUTTONS), 0),
+            SetField("p1_long", 0x08E, 0xFF, EnumK(BUTTONS), 0),
+            SetField("p2_short", 0x08F, 0xFF, EnumK(BUTTONS), 0),
+            SetField("p2_long", 0x090, 0xFF, EnumK(BUTTONS), 0),
+            SetField("long_press_time", 0x093, 0xFF, IntK, 1),
+        )
+        private val SET_KEYS = SET_FIELDS.map { it.key }.toSet() + setOf("power_on_line1", "power_on_line2")
+        private val SET_RANGE = mapOf(
+            "backlight_brightness" to (1 to 6), "utc_offset" to (-12 to 13), "long_press_time" to (1 to 5),
+            "menu_exit_time" to (1 to 30), "gps_report_interval_s" to (5 to 255), "auto_lock_delay_s" to (5 to 60),
+            "call_hold_time_s" to (0 to 61), "active_retries" to (1 to 8))
+
+        private val CH_FIELDS = listOf(
+            ChField("forbid_tx", 0x18, 0x08, BoolK, null),
+            ChField("power", 0x18, 0x06, EnumK(POWER), null),
+            ChField("lone_worker", 0x18, 0x01, BoolK, null),
+            ChField("bandwidth", 0x19, 0x80, EnumK(BANDWIDTH), null),
+            ChField("scan_add", 0x19, 0x40, BoolK, null),
+            ChField("scan_list", 0x19, 0x3C, IntK, null),
+            ChField("forbid_talkaround", 0x1A, 0x80, BoolK, null),
+            ChField("aprs_rx", 0x1A, 0x04, BoolK, null),
+            ChField("emergency_indicator", 0x1B, 0x80, BoolK, null),
+            ChField("emergency_ack", 0x1B, 0x40, BoolK, null),
+            ChField("emergency_system", 0x1B, 0x1F, IntK, null),
+            ChField("squelch", 0x1C, 0xF0, IntK, null),
+            ChField("aprs_report", 0x1C, 0x0C, EnumK(APRS), null),
+            ChField("rx_squelch_mode", 0x26, 0x70, EnumK(RXSQL), null),
+            ChField("step", 0x27, 0xF0, EnumK(STEP), null),
+            ChField("signaling", 0x27, 0x0F, EnumK(SIGNALING), null),
+            ChField("ptt_id_type", 0x29, 0xF0, EnumK(PTTID), null),
+            ChField("radio_id_index", 0x2B, 0xFF, IntK, null),
+            ChField("vox", 0x1D, 0x80, BoolK, "analog"),
+            ChField("scramble", 0x1D, 0x40, BoolK, "analog"),
+            ChField("compander", 0x1D, 0x20, BoolK, "analog", listOf(0x25 to 0x20)),
+            ChField("talkback", 0x1D, 0x10, BoolK, "analog"),
+            ChField("ptt_id_display", 0x1F, 0x40, BoolK, "analog", listOf(0x26 to 0x80)),
+            ChField("ptt_id", 0x1F, 0x3F, IntK, "analog"),
+            ChField("encryption", 0x1D, 0x80, BoolK, "digital"),
+            ChField("short_data_confirm", 0x1D, 0x40, BoolK, "digital"),
+            ChField("tdma_direct", 0x1D, 0x20, BoolK, "digital"),
+            ChField("timeslot", 0x1D, 0x10, EnumK(SLOT), "digital"),
+            ChField("color_code", 0x1D, 0x0F, IntK, "digital"),
+            ChField("private_confirm", 0x1F, 0x40, BoolK, "digital"),
+            ChField("rx_group", 0x1F, 0x3F, IntK, "digital"),
+            ChField("encryption_key", 0x2A, 0xFF, IntK, "digital"),
+        )
+        private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
+        private val REF_KEYS = setOf("rx_group", "scan_list")
+        val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
+        val SECTIONS = listOf("settings", "radio_ids", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+
+        /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
+        fun channelChoices(key: String): List<String>? =
+            if (key == "mode") MODES.values.toList() else (CH_FIELDS.firstOrNull { it.key == key }?.kind as? EnumK)?.map?.values?.toList()
+
+        /** Kind of a settings field: "bool", "enum" or "int" (null if unknown). */
+        fun settingKind(key: String): String? = SET_FIELDS.firstOrNull { it.key == key }?.kind?.let {
+            when (it) { is BoolK -> "bool"; is EnumK -> "enum"; is IntK -> "int" }
+        } ?: if (key == "power_on_line1" || key == "power_on_line2") "text" else null
+
+        fun settingChoices(key: String): List<String>? = (SET_FIELDS.firstOrNull { it.key == key }?.kind as? EnumK)?.map?.values?.toList()
+
+        /** Inclusive displayed range of an integer setting. */
+        fun settingRange(key: String): IntRange? {
+            val f = SET_FIELDS.firstOrNull { it.key == key } ?: return null
+            if (f.kind !is IntK) return null
+            SET_RANGE[key]?.let { return it.first..it.second }
+            return (0 + f.add)..((f.mask shr Codec.shiftOf(f.mask)) + f.add)
+        }
+
+        private fun family(modeRaw: Int) = if (modeRaw == 0 || modeRaw == 2) "analog" else "digital"
+        private fun isDigitalMode(m: Any?) = m == "digital" || m == "fixed_digital"
+
+        /** name for idx if it is unique among `names`, else idx. */
+        private fun uniqueRef(names: Map<Int, String>, idx: Int): Any {
+            val n = names[idx]
+            if (!n.isNullOrEmpty() && names.values.count { it == n } == 1) return n
+            return idx
+        }
+
+        /** Resolve a reference given as number or name; names are looked up in the pre-edit state first. */
+        private fun resolveRef(v: Any?, names: Map<Int, String>, what: String, old: Map<Int, String>?): Int {
+            asInt(v)?.let { return it }
+            for (table in listOf(old ?: emptyMap(), names)) {
+                val hits = table.filterValues { it == v }.keys
+                if (hits.size == 1) return hits.first()
+                if (hits.size > 1) throw PlanError("$what '$v': ambiguous name, use the number")
+            }
+            throw PlanError("$what '$v': no such name")
+        }
+
+        private fun le24(p: Page, o: Int) = p[o] or (p[o + 1] shl 8) or (p[o + 2] shl 16)
+        private fun u16(p: Page, o: Int) = p[o] or (p[o + 1] shl 8)
+        private fun le(v: Int, n: Int) = ByteArray(n) { (v shr (8 * it)).toByte() }
+        private fun isBlank(p: Page, from: Int, len: Int) = (0 until len).all { p[from + it] == 0 || p[from + it] == 0xFF }
+    }
+
+    // names tables: "talk_groups" etc. plus "<name>_old" for the pre-edit state
+    class Names(val tables: MutableMap<String, Map<Int, String>> = HashMap()) {
+        operator fun get(k: String): Map<Int, String> = tables[k] ?: emptyMap()
+        fun has(k: String) = tables.containsKey(k)
+        fun old(k: String): Map<Int, String>? = tables[k + "_old"]
+    }
+
+    // ================================================================ channels
+    fun channelCount(): Int {
+        if (!img.has(CH_FIRST)) return 0
+        val p = img.page(CH_FIRST)
+        val n = p[0] or (p[1] shl 8)
+        return if (n == 0xFFFF) 0 else n
+    }
+
+    private fun chLoc(n: Int): Pair<Int, Int> =
+        if (n <= 84) CH_FIRST to (0x10 + (n - 1) * CH_SIZE)
+        else (CH_FIRST + 1 + (n - 85) / 85) to (((n - 85) % 85) * CH_SIZE)
+
+    private fun chRec(n: Int, create: Boolean = false): Page {
+        val (pid, off) = chLoc(n)
+        if (pid > CH_LAST) throw PlanError("channel $n is out of range")
+        return img.page(pid, create).sub(off, CH_SIZE)
+    }
+
+    private fun txcLoc(n: Int): Pair<Int, Int> = if (n <= 2047) TXC_A to ((n - 1) * 2) else TXC_B to ((n and 0x7FF) * 2)
+
+    private fun txIndex(n: Int): Int {
+        val (pid, off) = txcLoc(n)
+        if (!img.has(pid)) return 0
+        val p = img.page(pid)
+        return ((p[off] shr 4) shl 8) or p[off + 1]
+    }
+
+    private fun decodeValue(raw: Int, kind: Kind): Any = when (kind) {
+        is BoolK -> raw != 0
+        is EnumK -> kind.map[raw] ?: raw
+        is IntK -> raw
+    }
+
+    fun decodeChannel(rec: Page, n: Int = 0, names: Names = Names()): Doc {
+        val modeRaw = rec[0x18] shr 4
+        val fam = family(modeRaw)
+        val d = LinkedHashMap<String, Any?>()
+        d["number"] = n
+        d["name"] = decodeStr(rec.bytes(0, 16))
+        d["mode"] = MODES[modeRaw] ?: modeRaw
+        d["rx"] = freqOrRaw(rec, 0x10)
+        d["tx"] = freqOrRaw(rec, 0x14)
+        d["rx_tone"] = Codec.decodeTone(rec.bytes(0x21, 2))
+        d["tx_tone"] = Codec.decodeTone(rec.bytes(0x23, 2))
+        for (f in CH_FIELDS) {
+            if (f.family != null && f.family != fam) continue
+            val raw = getBits(rec, f.off, f.mask)
+            var v: Any? = decodeValue(raw, f.kind)
+            if (f.key == "radio_id_index" && raw == 0xFF) v = null
+            else if (f.key == "rx_group" && names.has("rx_groups")) v = if (raw != 0) uniqueRef(names["rx_groups"], raw) else 0
+            else if (f.key == "scan_list" && names.has("scan_lists")) v = if (raw != 0) uniqueRef(names["scan_lists"], raw) else 0
+            d[f.key] = v
+        }
+        return d
+    }
+
+    private fun freqOrRaw(rec: Page, off: Int): Any? = try {
+        Codec.decodeFreq(rec.bytes(off, 4))
+    } catch (e: CodecError) {
+        "raw:" + Codec.hex(rec.bytes(off, 4))
+    }
+
+    fun decodeChannels(names: Names = Names()): MutableList<Any?> {
+        val out = ArrayList<Any?>()
+        for (n in 1..channelCount()) {
+            val d = decodeChannel(chRec(n), n, names)
+            if (img.has(TXC_A) || img.has(TXC_B)) {
+                if (isDigitalMode(d["mode"])) {
+                    val idx = txIndex(n)
+                    d["tx_contact"] = if (idx != 0) uniqueRef(names["talk_groups"], idx) else 0
+                }
+            }
+            out.add(d)
+        }
+        return out
+    }
+
+    private fun freqChanged(new: Any?, cur: Any?): Boolean = !numEq(new, cur)
+
+    private fun applyChannel(rec: Page, d: Map<String, Any?>, n: Int, names: Names) {
+        var cur = decodeChannel(rec, n, names)
+        val unknown = d.keys - CH_ALLOWED
+        if (unknown.isNotEmpty()) throw PlanError("channel $n: unknown field(s) ${unknown.sorted()}")
+        // mode first: it redefines bytes 0x1D / 0x1F
+        if (d.containsKey("mode") && d["mode"] != cur["mode"]) {
+            val m = d["mode"]
+            val raw = MODES.entries.firstOrNull { it.value == m }?.key ?: asInt(m)?.takeIf { it in MODES }
+            if (raw == null || raw !in MODES) throw PlanError("channel $n: bad mode '$m'")
+            if (family(raw) != family(rec[0x18] shr 4)) {
+                rec[0x1D] = 0
+                rec[0x1F] = rec[0x1F] and 0x80
+                if (family(raw) == "digital") rec[0x1D] = 0x01          // color code 1, TS1
+            }
+            rec[0x18] = (rec[0x18] and 0x0F) or (raw shl 4)
+            cur = decodeChannel(rec, n, names)
+        }
+        val fam = family(rec[0x18] shr 4)
+        if (d.containsKey("name") && d["name"] != cur["name"]) {
+            val nm = d["name"] as? String ?: throw PlanError("channel $n: name must be text")
+            checkAscii(nm, 16, "channel $n name")
+            rec.put(0, encodeStr(nm, 16, 0x00, terminate = false))
+        }
+        for ((k, off) in listOf("rx" to 0x10, "tx" to 0x14)) {
+            if (d.containsKey(k) && freqChanged(d[k], cur[k])) {
+                val v = d[k]
+                if (v is String && v.startsWith("raw:")) rec.put(off, Codec.unhex(v.substring(4)))
+                else rec.put(off, Codec.encodeFreq(v))
+            }
+        }
+        for ((k, off) in listOf("rx_tone" to 0x21, "tx_tone" to 0x23)) {
+            if (d.containsKey(k) && d[k] != cur[k]) rec.put(off, Codec.encodeTone(d[k]))
+        }
+        for (f in CH_FIELDS) {
+            if (!d.containsKey(f.key)) continue
+            if (f.family != null && f.family != fam) {
+                val x = d[f.key]
+                if (!(x == null || x == false || (isInt(x) && (x as Number).toLong() == 0L)))
+                    throw PlanError("channel $n: '${f.key}' only applies to ${f.family} channels")
+                continue
+            }
+            var v = d[f.key]
+            if (f.key in REF_KEYS && !isInt(v)) {
+                val tkey = if (f.key == "rx_group") "rx_groups" else "scan_lists"
+                v = resolveRef(v, names[tkey], "channel $n ${f.key}", names.old(tkey))
+            }
+            if (f.kind is BoolK && v !is Boolean) throw PlanError("channel $n: '${f.key}' must be true/false")
+            if (same(v, cur[f.key])) continue
+            val raw: Int = when {
+                f.key == "radio_id_index" && v == null -> 0xFF
+                f.kind is BoolK -> if (v as Boolean) 1 else 0
+                f.kind is EnumK -> {
+                    val iv = asInt(v)
+                    if (iv != null && iv in f.kind.map) iv else (v as? String)?.let { f.kind.rev[it] } ?: throw PlanError(
+                        "channel $n: '${f.key}' must be one of ${f.kind.map.values.toList()}, got ${repr(v)}")
+                }
+                else -> asInt(v) ?: throw PlanError("channel $n: '${f.key}' must be an integer")
+            }
+            try {
+                setBits(rec, f.off, f.mask, raw)
+                for ((doff, dmask) in f.dups) setBits(rec, doff, dmask, raw)
+            } catch (e: CodecError) {
+                throw PlanError("channel $n: '${f.key}': ${e.message}")
+            }
+        }
+    }
+
+    private fun repr(v: Any?) = if (v is String) "'$v'" else v.toString()
+
+    fun applyChannels(chans: List<Any?>, names: Names) {
+        if (chans.size > MAX_CHANNELS) throw PlanError("too many channels (${chans.size} > $MAX_CHANNELS)")
+        val old = channelCount()
+        for ((i0, c) in chans.withIndex()) {
+            val i = i0 + 1
+            val num = c.obj()["number"]
+            if (c.obj().containsKey("number") && !(isInt(num) && asInt(num) == i))
+                throw PlanError("channel list position $i has number $num: renumbering is not supported " +
+                    "(zones/scan lists refer to channels by number). Keep numbers equal to list position.")
+        }
+        for ((i0, c) in chans.withIndex()) {
+            val i = i0 + 1
+            val d = LinkedHashMap(c.obj())
+            val txC = d.remove("tx_contact")
+            val rec: Page
+            if (i > old) {                                  // new channel: clone previous record as template
+                rec = chRec(i, create = true)
+                if (i > 1) rec.put(0, chRec(i - 1).bytes()) else { rec.fill(0, CH_SIZE, 0); rec[0x18] = 0 }
+                if (!d.containsKey("name") || !d.containsKey("rx")) throw PlanError("new channel $i needs at least 'name' and 'rx'")
+                if (!d.containsKey("tx")) d["tx"] = d["rx"]
+            } else rec = chRec(i)
+            val famBefore = family(rec[0x18] shr 4)
+            applyChannel(rec, d, i, names)
+            applyTxContact(i, rec, txC, names, isNew = i > old, modeChanged = family(rec[0x18] shr 4) != famBefore)
+        }
+        for (i in chans.size + 1..old) chRec(i).fill(0, CH_SIZE, 0xFF)      // removed channels
+        if (chans.size != old) {
+            val p = img.page(CH_FIRST, create = true)
+            p[0] = chans.size and 0xFF
+            p[1] = chans.size shr 8
+        }
+    }
+
+    /** Update the per-channel TX contact entry (blocks 0x42/0x43), only when the index or the analog/digital flag changes. */
+    private fun applyTxContact(n: Int, rec: Page, value: Any?, names: Names, isNew: Boolean, modeChanged: Boolean) {
+        val digital = family(rec[0x18] shr 4) == "digital"
+        val (pid, off) = txcLoc(n)
+        val have = img.has(pid)
+        val curIdx = if (have) txIndex(n) else 0
+        val idx: Int
+        if (value == null) {
+            if (!isNew && !modeChanged) return
+            idx = if (!isNew) curIdx else 0
+        } else if (isInt(value) && asInt(value) == 0) {
+            idx = 0
+        } else {
+            idx = resolveRef(value, names["talk_groups"], "channel $n tx_contact", names.old("talk_groups"))
+        }
+        if (idx !in 0..4095) throw PlanError("channel $n: tx_contact $idx out of range")
+        if (have && idx == curIdx && !(isNew || modeChanged)) return
+        val p = img.page(pid, create = true)
+        val b0 = (p[off] and 0x0E) or ((idx shr 8) shl 4) or (if (digital) 1 else 0)
+        val b1 = idx and 0xFF
+        if (p[off] != b0 || p[off + 1] != b1) { p[off] = b0; p[off + 1] = b1 }
+    }
+
+    // ============================================================== talk groups
+    /** (entry_start, field_base) for 1-based talk group n in block 0x44. */
+    private fun tgFb(n: Int): Int = if (n == 1) 1 else 25 + (n - 2) * 24
+
+    private fun tgMax(): Int {
+        var n = 1
+        while (true) {
+            if (tgFb(n + 1) + 24 > 0xFFE) return n
+            n++
+        }
+    }
+
+    fun decodeTalkGroups(): MutableList<Any?> {
+        if (!img.has(TG_BLOCK)) return ArrayList()
+        val p = img.page(TG_BLOCK)
+        val out = ArrayList<Any?>()
+        for (n in 1..tgMax()) {
+            val fb = tgFb(n)
+            if (p[fb + 1] == 0x00 || p[fb + 1] == 0xFF) continue
+            val ct = p[fb + 0x15]
+            out.add(linkedMapOf<String, Any?>("index" to n, "name" to decodeStr(p.bytes(fb + 1, 16)),
+                "id" to le24(p, fb + 0x12), "type" to (CALLTYPE[ct] ?: ct)))
+        }
+        return out
+    }
+
+    fun applyTalkGroups(tgs: List<Any?>) {
+        if (tgs.isEmpty() && !img.has(TG_BLOCK)) return
+        val p = img.page(TG_BLOCK, create = true)
+        val cur = decodeTalkGroups().associate { asInt(it.obj()["index"])!! to it.obj() }
+        val want = sortedMapOf<Int, Map<String, Any?>>()
+        var nxt = (cur.keys.maxOrNull() ?: 0) + 1
+        for (x in tgs) {
+            val t = x.obj()
+            var idx = asInt(t["index"])
+            if (idx == null) { idx = nxt; nxt++ }
+            if (idx !in 1..tgMax()) throw PlanError("talk group index $idx out of range (1..${tgMax()}; only block 0x44 is supported)")
+            if (idx in want) throw PlanError("duplicate talk group index $idx")
+            val bad = t.keys - setOf("index", "name", "id", "type")
+            if (bad.isNotEmpty()) throw PlanError("talk group $idx: unknown field(s) ${bad.sorted()}")
+            want[idx] = t
+        }
+        for (idx in (cur.keys + want.keys).toSortedSet()) {
+            val fb = tgFb(idx)
+            if (idx !in want) { p.fill(fb, 24, 0); continue }                      // delete
+            val t = want.getValue(idx)
+            val c: Map<String, Any?>
+            if (idx !in cur) { p.fill(fb, 24, 0); c = mapOf("name" to null, "id" to null, "type" to null) } else c = cur.getValue(idx)
+            if (t["name"] != c["name"]) {
+                val nm = t["name"] as? String
+                if (nm.isNullOrEmpty()) throw PlanError("talk group $idx needs a name")
+                checkAscii(nm, 16, "talk group $idx name")
+                p.put(fb + 1, encodeStr(nm, 16, 0x00, terminate = false))
+            }
+            if (!same(t["id"], c["id"])) {
+                val v = asInt(t["id"])
+                if (v == null || v !in 0..0xFFFFFF) throw PlanError("talk group $idx: id must be 0..16777215")
+                p.put(fb + 0x12, le(v, 3))
+            }
+            if (t["type"] != c["type"]) {
+                val v = if (t.containsKey("type")) t["type"] else "group"
+                val raw = (v as? String)?.let { CALLTYPE_REV[it] } ?: asInt(v)?.takeIf { it in CALLTYPE }
+                    ?: throw PlanError("talk group $idx: type must be one of ${CALLTYPE.values.toList()}")
+                p[fb + 0x15] = raw
+            }
+        }
+    }
+
+    // =============================================================== radio ids
+    fun decodeRadioIds(): MutableList<Any?> {
+        if (!img.has(RID_BLOCK)) return ArrayList()
+        val p = img.page(RID_BLOCK)
+        val n = if (p[0] != 0xFF) p[0] else 0
+        val out = ArrayList<Any?>()
+        for (i in 0 until minOf(n, 250)) {
+            val o = 0x10 + i * 16
+            if (isBlank(p, o, 16)) continue
+            out.add(linkedMapOf<String, Any?>("index" to i + 1, "id" to le24(p, o), "name" to decodeStr(p.bytes(o + 3, 12))))
+        }
+        return out
+    }
+
+    fun applyRadioIds(rids: List<Any?>) {
+        if (rids.isEmpty() && !img.has(RID_BLOCK)) return
+        val p = img.page(RID_BLOCK, create = true)
+        val cur = decodeRadioIds().associate { asInt(it.obj()["index"])!! to it.obj() }
+        val want = sortedMapOf<Int, Map<String, Any?>>()
+        for (x in rids) {
+            val r = x.obj()
+            val given = asInt(r["index"])
+            val idx = if (given != null && given != 0) given else (want.keys.maxOrNull() ?: (cur.keys.maxOrNull() ?: 0)) + 1
+            if (idx !in 1..250) throw PlanError("radio id index $idx out of range")
+            if (idx in want) throw PlanError("duplicate radio id index $idx")
+            if ((r.keys - setOf("index", "id", "name")).isNotEmpty()) throw PlanError("radio id $idx: unknown field(s)")
+            want[idx] = r
+        }
+        for (idx in (cur.keys + want.keys).toSortedSet()) {
+            val o = 0x10 + (idx - 1) * 16
+            if (idx !in want) { p.fill(o, 16, 0); continue }
+            val r = want.getValue(idx)
+            val c: Map<String, Any?> = cur[idx] ?: mapOf("id" to null, "name" to null)
+            if (idx !in cur) p.fill(o, 16, 0)
+            if (!same(r["id"], c["id"])) {
+                val v = asInt(r["id"])
+                if (v == null || v !in 0..0xFFFFFF) throw PlanError("radio id $idx: id must be 0..16777215")
+                p.put(o, le(v, 3))
+            }
+            if (r["name"] != c["name"]) {
+                val nm = (r["name"] as? String) ?: ""
+                checkAscii(nm, 11, "radio id $idx name")
+                p.put(o + 3, encodeStr(nm, 12, 0x00))
+            }
+        }
+        val top = want.keys.maxOrNull() ?: 0
+        if (p[0] != top && (top != 0 || (p[0] != 0 && p[0] != 0xFF))) p[0] = top
+    }
+
+    // ================================================================ rx groups
+    fun decodeRxGroups(): MutableList<Any?> {
+        if (!img.has(RXG_BLOCK)) return ArrayList()
+        val p = img.page(RXG_BLOCK)
+        val mask = p[0].toLong() or (p[1].toLong() shl 8) or (p[2].toLong() shl 16) or (p[3].toLong() shl 24)
+        val out = ArrayList<Any?>()
+        for (i in 0 until 32) {
+            if ((mask shr i) and 1L == 0L) continue
+            val o = 0x11 + i * 109
+            val ids = ArrayList<Any?>()
+            for (s in 0 until 32) {
+                val v = le24(p, o + 11 + s * 3)
+                if (v == 0 || v == 0xFFFFFF) break
+                ids.add(v)
+            }
+            out.add(linkedMapOf<String, Any?>("index" to i + 1, "name" to decodeStr(p.bytes(o, 11)), "ids" to ids))
+        }
+        return out
+    }
+
+    fun applyRxGroups(groups: List<Any?>) {
+        if (groups.isEmpty() && !img.has(RXG_BLOCK)) return
+        val p = img.page(RXG_BLOCK, create = true)
+        val cur = decodeRxGroups().associate { asInt(it.obj()["index"])!! to it.obj() }
+        val want = sortedMapOf<Int, Map<String, Any?>>()
+        for (x in groups) {
+            val g = x.obj()
+            val given = asInt(g["index"])
+            val idx = if (given != null && given != 0) given else (want.keys.maxOrNull() ?: (cur.keys.maxOrNull() ?: 0)) + 1
+            if (idx !in 1..32) throw PlanError("rx group index $idx out of range (1..32)")
+            if (idx in want) throw PlanError("duplicate rx group index $idx")
+            if ((g.keys - setOf("index", "name", "ids")).isNotEmpty()) throw PlanError("rx group $idx: unknown field(s)")
+            want[idx] = g
+        }
+        for (idx in (cur.keys + want.keys).toSortedSet()) {
+            val o = 0x11 + (idx - 1) * 109
+            if (idx !in want) { p.fill(o, 109, 0xFF); continue }
+            val g = want.getValue(idx)
+            val c: Map<String, Any?> = cur[idx] ?: mapOf("name" to null, "ids" to null)
+            if (idx !in cur) p.fill(o, 109, 0)
+            if (g["name"] != c["name"]) {
+                val nm = (g["name"] as? String) ?: ""
+                checkAscii(nm, 11, "rx group $idx name")
+                p.put(o, encodeStr(nm, 11, 0x00, terminate = false))
+            }
+            val ids = (g["ids"] as? List<*>) ?: emptyList<Any?>()
+            if (!same(ids, c["ids"])) {
+                if (ids.size > 32 || ids.any { !isInt(it) || (it as Number).toLong() !in 1L..0xFFFFFEL })
+                    throw PlanError("rx group $idx: up to 32 DMR ids in 1..16777214")
+                val blob = ByteArray(96)
+                ids.forEachIndexed { k, v -> System.arraycopy(le(asInt(v)!!, 3), 0, blob, k * 3, 3) }
+                p.put(o + 11, blob)
+            }
+        }
+        var mask = 0L
+        for (i in want.keys) mask = mask or (1L shl (i - 1))
+        val old = p[0].toLong() or (p[1].toLong() shl 8) or (p[2].toLong() shl 16) or (p[3].toLong() shl 24)
+        if (old != mask) p.put(0, le(mask.toInt(), 4))
+    }
+
+    // ================================================================== zones
+    fun zoneCount(): Int {
+        if (!img.has(ZONE_FIRST)) return 0
+        val n = img.page(ZONE_FIRST)[0]
+        return if (n == 0xFF) 0 else n
+    }
+
+    private fun zoneLoc(n: Int): Pair<Int, Int> {
+        val i = n - 1
+        return (ZONE_FIRST + i / ZONES_PER_BLOCK) to ((if (i < ZONES_PER_BLOCK) 16 else 0) + (i % ZONES_PER_BLOCK) * ZONE_SIZE)
+    }
+
+    fun decodeZones(): MutableList<Any?> {
+        val out = ArrayList<Any?>()
+        for (n in 1..zoneCount()) {
+            val (pid, off) = zoneLoc(n)
+            if (!img.has(pid)) break
+            val r = img.page(pid).sub(off, ZONE_SIZE)
+            val chans = ArrayList<Any?>()
+            for (i in 0 until minOf(r[0x10], 64)) {
+                val v = u16(r, 0x11 + i * 2)
+                if (v == 0 || v == 0xFFFF) break
+                chans.add(v)
+            }
+            out.add(linkedMapOf<String, Any?>("number" to n, "name" to decodeStr(r.bytes(0, 11)), "channels" to chans))
+        }
+        return out
+    }
+
+    fun applyZones(zones: List<Any?>) {
+        if (zones.size > MAX_ZONES) throw PlanError("too many zones (${zones.size} > $MAX_ZONES)")
+        val old = zoneCount()
+        val curAll = decodeZones()
+        for ((i0, x) in zones.withIndex()) {
+            val i = i0 + 1
+            val z = x.obj()
+            val extra = z.keys - setOf("number", "name", "channels")
+            if (extra.isNotEmpty()) throw PlanError("zone $i: unknown field(s) ${extra.sorted()}")
+            if (z.containsKey("number") && asInt(z["number"]) != i)
+                throw PlanError("zone list position $i has number ${z["number"]}; keep numbers equal to list position")
+            val (pid, off) = zoneLoc(i)
+            if (pid > ZONE_LAST) throw PlanError("zone $i: out of range")
+            val page = img.page(pid, create = true)
+            val r = page.sub(off, ZONE_SIZE)
+            if (i > old) r.fill(0, ZONE_SIZE, 0xFF)
+            val cur: Map<String, Any?> = if (i <= old) curAll[i - 1].obj() else mapOf("name" to null, "channels" to null)
+            if (z["name"] != cur["name"]) {
+                val nm = z["name"] as? String
+                if (nm.isNullOrEmpty()) throw PlanError("zone $i needs a name")
+                checkAscii(nm, 11, "zone $i name")
+                r.put(0, encodeStr(nm, 11, 0xFF, terminate = false))
+            }
+            val ch = (z["channels"] as? List<*>) ?: emptyList<Any?>()
+            if (!same(ch, cur["channels"])) {
+                if (ch.size > 64) throw PlanError("zone $i: at most 64 channels")
+                if (ch.any { !isInt(it) || (it as Number).toLong() !in 1L..MAX_CHANNELS.toLong() })
+                    throw PlanError("zone $i: channel numbers must be integers 1..$MAX_CHANNELS")
+                r[0x10] = ch.size
+                val blob = ByteArray(128) { 0xFF.toByte() }
+                ch.forEachIndexed { k, v -> System.arraycopy(le(asInt(v)!!, 2), 0, blob, k * 2, 2) }
+                r.put(0x11, blob)
+            }
+        }
+        for (i in zones.size + 1..old) {
+            val (pid, off) = zoneLoc(i)
+            img.page(pid).sub(off, ZONE_SIZE).fill(0, ZONE_SIZE, 0xFF)
+        }
+        if (zones.size != old) img.page(ZONE_FIRST, create = true)[0] = zones.size
+    }
+
+    // ============================================================== scan lists
+    fun decodeScanLists(): MutableList<Any?> {
+        if (!img.has(SCAN_BLOCK)) return ArrayList()
+        val p = img.page(SCAN_BLOCK)
+        val n = if (p[0] != 0xFF) p[0] else 0
+        val out = ArrayList<Any?>()
+        for (i in 1..minOf(n, 71)) {
+            val o = 57 * i - 56
+            if (o + 57 > 0xFFF) break
+            val chans = ArrayList<Any?>()
+            for (s in 0 until 15) {
+                val v = u16(p, o + 0x1A + s * 2)
+                if (v == 0 || v == 0xFFFF) break
+                chans.add(v)
+            }
+            out.add(linkedMapOf<String, Any?>("index" to i, "name" to decodeStr(p.bytes(o, 11)), "channels" to chans))
+        }
+        return out
+    }
+
+    /**
+     * Edit scan lists. Layout confirmed against 25 CPS-written lists on real hardware: name(11) at +0,
+     * count at +0x0B = channels+1, channel numbers (u16 LE, 0-filled) at +0x1A, 15 slots. Every other
+     * byte of a record is preserved.
+     */
+    fun applyScanLists(lists: List<Any?>) {
+        if (lists.isEmpty() && !img.has(SCAN_BLOCK)) return
+        if (lists.size > SCAN_MAX) throw PlanError("too many scan lists (${lists.size} > $SCAN_MAX)")
+        val p = img.page(SCAN_BLOCK, create = true)
+        val old = if (p[0] != 0xFF) p[0] else 0
+        val cur = decodeScanLists().associate { asInt(it.obj()["index"])!! to it.obj() }
+        for ((i0, x) in lists.withIndex()) {
+            val i = i0 + 1
+            val sl = x.obj()
+            val extra = sl.keys - setOf("index", "name", "channels")
+            if (extra.isNotEmpty()) throw PlanError("scan list $i: unknown field(s) ${extra.sorted()}")
+            if (sl.containsKey("index") && asInt(sl["index"]) != i)
+                throw PlanError("scan list position $i has index ${sl["index"]}: channels refer to scan lists by number, " +
+                    "so renumbering is refused; keep index == position")
+            val o = 57 * i - 56
+            val rec = p.sub(o, 57)
+            if (i > old) {
+                if (old != 0) rec.put(0, p.bytes(57 * old - 56, 57)) else rec.fill(0, 57, 0)
+                rec.fill(0, 11, 0)
+                rec[0x0B] = 1
+                rec.fill(0x1A, 30, 0)
+            }
+            val c: Map<String, Any?> = cur[i] ?: mapOf("name" to null, "channels" to null)
+            if (sl["name"] != c["name"]) {
+                val nm = sl["name"] as? String
+                if (nm.isNullOrEmpty()) throw PlanError("scan list $i needs a name")
+                checkAscii(nm, 11, "scan list $i name")
+                rec.put(0, encodeStr(nm, 11, 0x00, terminate = false))
+            }
+            val ch = (sl["channels"] as? List<*>) ?: emptyList<Any?>()
+            if (!same(ch, c["channels"])) {
+                if (ch.size > SCAN_SLOTS) throw PlanError("scan list $i: at most $SCAN_SLOTS channels")
+                if (ch.any { !isInt(it) || (it as Number).toLong() !in 1L..MAX_CHANNELS.toLong() })
+                    throw PlanError("scan list $i: channel numbers must be integers 1..$MAX_CHANNELS")
+                rec[0x0B] = ch.size + 1
+                val blob = ByteArray(30)
+                ch.forEachIndexed { k, v -> System.arraycopy(le(asInt(v)!!, 2), 0, blob, k * 2, 2) }
+                rec.put(0x1A, blob)
+            }
+        }
+        for (i in lists.size + 1..old) p.fill(57 * i - 56, 57, 0)
+        if (lists.size != old) p[0] = lists.size
+    }
+
+    // ============================================================ radio settings
+    fun decodeSettings(): MutableMap<String, Any?> {
+        if (!img.has(SET_BLOCK)) return LinkedHashMap()
+        val p = img.page(SET_BLOCK)
+        val d = LinkedHashMap<String, Any?>()
+        d["power_on_line1"] = decodeStr(p.bytes(0x001, 14))
+        d["power_on_line2"] = decodeStr(p.bytes(0x00F, 14))
+        for (f in SET_FIELDS) {
+            val raw = getBits(p, f.off, f.mask)
+            d[f.key] = when (f.kind) {
+                is BoolK -> raw != 0
+                is EnumK -> f.kind.map[raw] ?: raw
+                is IntK -> raw + f.add
+            }
+        }
+        return d
+    }
+
+    fun applySettings(new: Map<String, Any?>) {
+        if (new.isEmpty()) return
+        val bad = new.keys - SET_KEYS
+        if (bad.isNotEmpty()) throw PlanError("settings: unknown field(s) ${bad.sorted()}")
+        val p = img.page(SET_BLOCK)
+        val cur = decodeSettings()
+        for ((k, off, size) in listOf(Triple("power_on_line1", 0x001, 14), Triple("power_on_line2", 0x00F, 14))) {
+            if (new.containsKey(k) && new[k] != cur[k]) {
+                val s = (new[k] as? String) ?: ""
+                checkAscii(s, 13, "settings $k")
+                p.put(off, encodeStr(s, size, 0x00))
+            }
+        }
+        for (f in SET_FIELDS) {
+            if (!new.containsKey(f.key)) continue
+            val v = new[f.key]
+            if (f.kind is BoolK && v !is Boolean) throw PlanError("settings: '${f.key}' must be true/false")
+            if (v is Boolean && f.kind !is BoolK) throw PlanError("settings: '${f.key}' must not be true/false")
+            if (same(v, cur[f.key])) continue
+            val raw: Int = when (f.kind) {
+                is BoolK -> if (v as Boolean) 1 else 0
+                is EnumK -> {
+                    val iv = asInt(v)
+                    if (iv != null && iv in f.kind.map) iv else (v as? String)?.let { f.kind.rev[it] } ?: throw PlanError(
+                        "settings: '${f.key}' must be one of ${f.kind.map.values.toList()}, got ${repr(v)}")
+                }
+                is IntK -> {
+                    val iv = asInt(v) ?: throw PlanError("settings: '${f.key}' must be an integer")
+                    val (lo, hi) = SET_RANGE[f.key] ?: ((0 + f.add) to ((f.mask shr Codec.shiftOf(f.mask)) + f.add))
+                    if (iv !in lo..hi) throw PlanError("settings: '${f.key}' must be $lo..$hi, got $iv")
+                    iv - f.add
+                }
+            }
+            setBits(p, f.off, f.mask, raw)
+        }
+    }
+
+    // ============================================================ export/apply
+    fun names(): Names {
+        fun tab(l: List<Any?>, nameKey: String = "name") = l.associate { asInt(it.obj()["index"])!! to (it.obj()[nameKey] as String) }
+        return Names(hashMapOf(
+            "talk_groups" to tab(decodeTalkGroups()),
+            "rx_groups" to tab(decodeRxGroups()),
+            "scan_lists" to tab(decodeScanLists())))
+    }
+
+    fun export(): Doc {
+        val names = names()
+        val doc = LinkedHashMap<String, Any?>()
+        doc["radio"] = linkedMapOf<String, Any?>("model" to img.meta["model"], "firmware" to img.meta["firmware"],
+            "image_sha256" to img.sha256())
+        doc["settings"] = decodeSettings()
+        doc["radio_ids"] = decodeRadioIds()
+        doc["talk_groups"] = decodeTalkGroups()
+        doc["rx_groups"] = decodeRxGroups()
+        doc["scan_lists"] = decodeScanLists()
+        doc["zones"] = decodeZones()
+        doc["channels"] = decodeChannels(names)
+        return doc
+    }
+
+    /** Apply an exported/edited document to the image. Throws PlanError / CodecError. */
+    fun apply(doc: Map<String, Any?>) {
+        val extra = doc.keys - setOf("radio", "scan_lists") - SECTIONS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("unknown top-level key(s): ${extra.sorted()}")
+        val oldNames = names()                     // before any edit: exported names refer to this state
+        if ("scan_lists" in doc) applyScanLists(doc["scan_lists"].arr())
+        if ("settings" in doc) applySettings(doc["settings"].obj())
+        if ("talk_groups" in doc) applyTalkGroups(doc["talk_groups"].arr())
+        if ("rx_groups" in doc) applyRxGroups(doc["rx_groups"].arr())
+        if ("radio_ids" in doc) applyRadioIds(doc["radio_ids"].arr())
+        val names = names()                        // after talk/rx groups are applied
+        for ((k, v) in oldNames.tables) names.tables[k + "_old"] = v
+        if ("channels" in doc) applyChannels(doc["channels"].arr(), names)
+        if ("zones" in doc) applyZones(doc["zones"].arr())
+    }
+
+    // ================================================================== checks
+    /** Cross-reference problems in the current image. */
+    fun check(): List<String> {
+        val probs = ArrayList<String>()
+        val nch = channelCount()
+        val tg = decodeTalkGroups().map { asInt(it.obj()["index"])!! }.toSet()
+        val rxg = decodeRxGroups().map { asInt(it.obj()["index"])!! }.toSet()
+        val rids = decodeRadioIds().map { asInt(it.obj()["index"])!! }.toSet()
+        for (z in decodeZones().map { it.obj() })
+            for (c in z["channels"].arr())
+                if (asInt(c)!! > nch) probs.add("zone ${z["number"]} '${z["name"]}': channel $c does not exist (only $nch channels)")
+        for (sl in decodeScanLists().map { it.obj() })
+            for (c in sl["channels"].arr())
+                if (asInt(c)!! > nch) probs.add("scan list ${sl["index"]} '${sl["name"]}': channel $c does not exist (only $nch channels)")
+        for (x in decodeChannels()) {
+            val d = x.obj()
+            val num = asInt(d["number"])!!
+            if (isDigitalMode(d["mode"])) {
+                val idx = txIndex(num)
+                if (idx != 0 && idx !in tg) probs.add("channel $num '${d["name"]}': tx contact index $idx is not a defined talk group")
+                val rg = asInt(d["rx_group"])
+                if (rg != null && rg != 0 && rg !in rxg) probs.add("channel $num '${d["name"]}': rx group $rg is not defined")
+            }
+            val r = asInt(d["radio_id_index"])
+            if (r != null && rids.isNotEmpty() && r !in rids && (r + 1) !in rids)
+                probs.add("channel $num '${d["name"]}': radio id index $r matches no radio id")
+        }
+        return probs
+    }
+}

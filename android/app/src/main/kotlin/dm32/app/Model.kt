@@ -1,0 +1,283 @@
+package dm32.app
+
+import android.app.Application
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dm32.core.Codeplug
+import dm32.core.CodecError
+import dm32.core.Doc
+import dm32.core.Image
+import dm32.core.ImageError
+import dm32.core.Json
+import dm32.core.LinkError
+import dm32.core.Ops
+import dm32.core.PlanError
+import dm32.core.Radio
+import dm32.core.Share
+import dm32.core.SimSerial
+import dm32.core.Transfer
+import dm32.core.Writer
+import dm32.core.arr
+import dm32.core.obj
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+sealed interface Screen {
+    object Home : Screen
+    object Channels : Screen
+    data class ChannelEdit(val number: Int) : Screen
+    object TalkGroups : Screen
+    object Zones : Screen
+    data class ZoneEdit(val number: Int) : Screen
+    object Settings : Screen
+    data class ShareShow(val numbers: List<Int>) : Screen
+    object ShareScan : Screen
+    object Backup : Screen
+    object Write : Screen
+}
+
+enum class Source { NONE, RADIO, DEMO, FILE }
+
+fun deepCopy(v: Any?): Any? = when (v) {
+    is Map<*, *> -> LinkedHashMap<String, Any?>().also { m -> v.forEach { (k, x) -> m[k as String] = deepCopy(x) } }
+    is List<*> -> ArrayList<Any?>(v.map { deepCopy(it) })
+    else -> v
+}
+
+class AppModel(private val app: Application) : AndroidViewModel(app) {
+    val usb = UsbLink(app)
+
+    var screen by mutableStateOf<Screen>(Screen.Home)
+    var source by mutableStateOf(Source.NONE)
+    var base by mutableStateOf<Image?>(null)          // what the radio held when it was read
+    var doc by mutableStateOf<Doc?>(null)             // working copy with the user's edits
+    var changedBlocks by mutableStateOf<List<Int>>(emptyList())
+    var busy by mutableStateOf<String?>(null)
+    var progress by mutableStateOf<Float?>(null)
+    var notice by mutableStateOf<String?>(null)
+    var lastBackup by mutableStateOf<String?>(null)
+    val logLines = mutableStateListOf<String>()
+
+    private var contacts: ByteArray? = null
+    private var contactsStart: Int? = null
+    private var sim: SimSerial? = null
+    private var useDemo = false
+
+    // share import state
+    val scanned = mutableStateListOf<String>()
+    var scanStatus by mutableStateOf("")
+    var scanPayload by mutableStateOf<Map<String, Any?>?>(null)
+
+    // restore state
+    var restoreBundle by mutableStateOf<Transfer.Bundle?>(null)
+    var restorePlan by mutableStateOf<Writer.RestorePlan?>(null)
+
+    fun back() {
+        screen = when (screen) {
+            is Screen.ChannelEdit, is Screen.ShareShow -> Screen.Channels
+            is Screen.ZoneEdit -> Screen.Zones
+            else -> Screen.Home
+        }
+    }
+
+    private fun log(s: String) { logLines.add(s); if (logLines.size > 200) logLines.removeAt(0) }
+
+    private fun describe(e: Throwable): String = when (e) {
+        is PlanError, is CodecError, is LinkError, is ImageError, is IllegalArgumentException -> e.message ?: e::class.simpleName.orEmpty()
+        else -> "${e::class.simpleName}: ${e.message}"
+    }
+
+    private fun launchBusy(title: String, block: suspend () -> Unit) {
+        if (busy != null) return
+        busy = title
+        progress = null
+        viewModelScope.launch(Dispatchers.IO) {
+            try { block() } catch (e: Exception) { notice = describe(e) } finally { busy = null; progress = null }
+        }
+    }
+
+    private fun onProgress(p: Writer.Progress) {
+        busy = p.step.replaceFirstChar { it.uppercase() } + "…"
+        progress = p.done / p.total.toFloat()
+    }
+
+    private suspend fun openRadio(): Radio =
+        if (useDemo) Radio(sim!!, settle = false, log = ::log) else Radio(usb.open(), settle = true, log = ::log)
+
+    // ------------------------------------------------------------------ loading
+    private fun load(img: Image, ct: ByteArray?, ctStart: Int?, src: Source) {
+        base = img
+        doc = Codeplug(img).export()
+        contacts = ct
+        contactsStart = ctStart
+        changedBlocks = emptyList()
+        source = src
+        scanned.clear(); scanPayload = null; scanStatus = ""
+    }
+
+    private fun unload() {
+        base = null; doc = null; changedBlocks = emptyList(); source = Source.NONE; screen = Screen.Home
+    }
+
+    fun readRadio() { useDemo = false; doRead() }
+
+    fun startDemo() {
+        val img = app.assets.open("synthetic.img").use { it.readBytes() }
+        val meta = Json.parse(app.assets.open("manifest.json").use { String(it.readBytes()) }).obj()
+        val image = Image(img, HashMap(meta.entries.associate { it.key to it.value as? String }))
+        sim = SimSerial(image.raw)
+        useDemo = true
+        doRead()
+    }
+
+    private fun doRead() = launchBusy("Reading radio…") {
+        val r = openRadio()
+        try {
+            val b = Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress)
+            load(b.image, b.contacts, b.contactsStart, if (useDemo) Source.DEMO else Source.RADIO)
+            lastBackup = autoBackup(b.image, b.contacts, b.contactsStart)
+        } finally { r.close() }
+    }
+
+    private fun autoBackup(img: Image, ct: ByteArray?, start: Int?): String {
+        val dir = File(app.filesDir, "backups").apply { mkdirs() }
+        val f = File(dir, SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".dm32bak")
+        f.writeBytes(Transfer.makeBundle(img, ct, start))
+        return f.absolutePath
+    }
+
+    // ------------------------------------------------------------------ editing
+    /** Apply [block] to a copy of the document; keep the result only if the whole codeplug still validates. */
+    fun edit(block: (Doc) -> Unit): Boolean {
+        val cur = doc ?: return false
+        val b = base ?: return false
+        val copy = deepCopy(cur).obj()
+        return try {
+            block(copy)
+            val scratch = Image(b.raw, b.meta)
+            Codeplug(scratch).apply(copy)
+            changedBlocks = scratch.diff(b).map { it.id }
+            doc = copy
+            true
+        } catch (e: Exception) {
+            notice = describe(e)
+            false
+        }
+    }
+
+    fun problems(): List<String> {
+        val d = doc ?: return emptyList()
+        val b = base ?: return emptyList()
+        return try { val s = Image(b.raw, b.meta); Codeplug(s).apply(d); Codeplug(s).check() } catch (e: Exception) { listOf(describe(e)) }
+    }
+
+    fun discardEdits() { base?.let { doc = Codeplug(it).export(); changedBlocks = emptyList() } }
+
+    // ------------------------------------------------------------------ write
+    fun writeToRadio() {
+        val b = base ?: return
+        val d = doc ?: return
+        launchBusy("Preparing write…") {
+            val work = Image(b.raw, b.meta)
+            Codeplug(work).apply(d)
+            val changes = Writer.prepareEdits(work, b)
+            val r = openRadio()
+            try { Writer.writeEdits(r, changes, b, log = ::log, progress = ::onProgress) } finally { r.close() }
+            unload()
+            notice = "Wrote and verified ${changes.size} block(s). Power-cycle the radio to apply them, then read it again before editing further."
+        }
+    }
+
+    // ------------------------------------------------------------------ share
+    fun shareCodes(numbers: List<Int>): List<String> = Share.encode(Share.exportChannels(doc!!, numbers), 600)
+
+    fun onScanned(text: String) {
+        val t = text.trim()
+        if (!t.startsWith(Share.PREFIX)) { scanStatus = "That QR code is not a DM32 channel share."; return }
+        if (t !in scanned) scanned.add(t)
+        try {
+            val p = Share.decode(scanned.toList())
+            scanPayload = p
+            scanStatus = "Ready: ${p["ch"].arr().size} channel(s)"
+        } catch (e: PlanError) {
+            scanPayload = null
+            scanStatus = e.message ?: ""
+            if (e.message?.startsWith("incomplete") != true) scanned.clear()
+        }
+    }
+
+    fun resetScan() { scanned.clear(); scanPayload = null; scanStatus = "" }
+
+    fun importScanned(zoneName: String) {
+        val p = scanPayload ?: return
+        val ok = edit { d ->
+            val z = zoneName.trim()
+            if (z.isNotEmpty() && (d["zones"] as? List<*>)?.none { it.obj()["name"] == z } != false) Ops.addZone(d, z)
+            Share.importChannels(d, p, zone = z.ifEmpty { null })
+        }
+        if (ok) { resetScan(); screen = Screen.Channels }
+    }
+
+    // ------------------------------------------------------------------ backup / restore
+    fun backupRadioTo(uri: Uri) = launchBusy("Backing up radio…") {
+        val r = openRadio()
+        try {
+            val b = Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress)
+            writeUri(uri, Transfer.makeBundle(b.image, b.contacts, b.contactsStart))
+            notice = "Backup saved (config + ${(b.contacts?.size ?: 0) / 4096} contacts block(s))."
+        } finally { r.close() }
+    }
+
+    fun saveLoadedTo(uri: Uri) {
+        val b = base ?: return
+        launchBusy("Saving…") {
+            writeUri(uri, Transfer.makeBundle(b, contacts, contactsStart))
+            notice = "Saved the image that was read from the radio (without your unsaved edits)."
+        }
+    }
+
+    private fun writeUri(uri: Uri, data: ByteArray) {
+        (app.contentResolver.openOutputStream(uri, "wt") ?: throw LinkError("cannot write to that location")).use { it.write(data) }
+    }
+
+    fun openBackup(uri: Uri) = launchBusy("Opening backup…") {
+        val bytes = (app.contentResolver.openInputStream(uri) ?: throw LinkError("cannot read that file")).use { it.readBytes() }
+        restoreBundle = Transfer.openBundle(bytes)
+        restorePlan = null
+    }
+
+    fun editBackupOffline() {
+        val b = restoreBundle ?: return
+        useDemo = false
+        load(b.image, b.contacts, b.contactsStart, Source.FILE)
+        screen = Screen.Home
+    }
+
+    fun planRestore(withContacts: Boolean) {
+        val b = restoreBundle ?: return
+        launchBusy("Comparing with radio…") {
+            val r = openRadio()
+            try { restorePlan = Writer.restore(r, b, contacts = withContacts, dryRun = true, log = ::log, progress = ::onProgress) } finally { r.close() }
+        }
+    }
+
+    fun restore(withContacts: Boolean) {
+        val b = restoreBundle ?: return
+        launchBusy("Restoring…") {
+            val r = openRadio()
+            try { Writer.restore(r, b, contacts = withContacts, dryRun = false, log = ::log, progress = ::onProgress) } finally { r.close() }
+            restorePlan = null; restoreBundle = null
+            unload()
+            notice = "Restore finished and verified. Power-cycle the radio, then read it again."
+        }
+    }
+}

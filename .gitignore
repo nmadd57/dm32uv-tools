@@ -1,0 +1,44 @@
+# Allow-list: everything at the top level is ignored unless named here, so private radio data
+# (images, backups, notes, work directories) can never be added by accident, even with `git add -A`.
+/*
+!/.gitignore
+!/.github/
+!/README.md
+!/requirements.txt
+!/dm32/
+!/tests/
+!/android/
+!/vectors/
+!/docs/
+!/tools/
+
+/docs/*
+!/docs/share-format.md
+!/docs/android-app.md
+
+/tools/*
+!/tools/make_synthetic.py
+!/tools/make_vectors.py
+!/tools/check_private.sh
+
+/vectors/*
+!/vectors/synthetic.img
+!/vectors/manifest.json
+!/vectors/scenarios.json
+!/vectors/codecs.json
+!/vectors/share.json
+!/vectors/expected.json
+
+# build output and local files anywhere
+build/
+.gradle/
+.kotlin/
+.idea/
+local.properties
+__pycache__/
+.pytest_cache/
+*.keystore
+*.jks
+*.dm32bak
+*.newpages
+.private-terms

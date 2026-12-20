@@ -1,0 +1,557 @@
+package dm32.app
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import dm32.core.Codeplug
+import dm32.core.Ops
+import dm32.core.arr
+import dm32.core.asInt
+import dm32.core.obj
+import kotlinx.coroutines.delay
+
+// ============================================================================ shell
+@Composable
+fun App(m: AppModel) {
+    BackHandler(enabled = m.screen != Screen.Home) { m.back() }
+    when (val s = m.screen) {
+        Screen.Home -> HomeScreen(m)
+        Screen.Channels -> ChannelsScreen(m)
+        is Screen.ChannelEdit -> ChannelEditScreen(m, s.number)
+        Screen.TalkGroups -> TalkGroupsScreen(m)
+        Screen.Zones -> ZonesScreen(m)
+        is Screen.ZoneEdit -> ZoneEditScreen(m, s.number)
+        Screen.Settings -> SettingsScreen(m)
+        is Screen.ShareShow -> ShareShowScreen(m, s.numbers)
+        Screen.ShareScan -> ShareScanScreen(m)
+        Screen.Backup -> BackupScreen(m)
+        Screen.Write -> WriteScreen(m)
+    }
+    val view = LocalView.current
+    SideEffect { view.keepScreenOn = m.busy != null }          // never let the phone sleep mid-transfer
+    m.busy?.let { title ->
+        AlertDialog(onDismissRequest = {}, confirmButton = {}, title = { Text(title) }, text = {
+            Column {
+                val p = m.progress
+                if (p == null) LinearProgressIndicator(Modifier.fillMaxWidth()) else LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                Text("Keep the cable connected and the app open.", style = MaterialTheme.typography.bodySmall)
+            }
+        })
+    }
+    m.notice?.let { msg ->
+        AlertDialog(onDismissRequest = { m.notice = null }, confirmButton = { TextButton(onClick = { m.notice = null }) { Text("OK") } },
+            text = { Text(msg) })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Page(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
+    Scaffold(topBar = {
+        TopAppBar(title = { Text(title) },
+            navigationIcon = { if (onBack != null) TextButton(onClick = onBack) { Text("‹ Back") } },
+            actions = { actions() })
+    }, content = content)
+}
+
+@Composable
+fun Field(label: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text) {
+    OutlinedTextField(value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+fun Choice(label: String, value: String, options: List<String>, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text("$label: $value") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { o -> DropdownMenuItem(text = { Text(o) }, onClick = { open = false; onPick(o) }) }
+        }
+    }
+}
+
+private fun fmtFreq(v: Any?): String = when (v) {
+    is Number -> "%.5f".format(v.toDouble()).trimEnd('0').let { if (it.endsWith(".")) it + "0" else it }
+    null -> "—"
+    else -> v.toString()
+}
+
+private fun chans(m: AppModel) = m.doc!!["channels"].arr().map { it.obj() }
+private fun tgs(m: AppModel) = (m.doc!!["talk_groups"] as? List<*>)?.map { it.obj() } ?: emptyList()
+
+// ============================================================================ home
+@Composable
+fun HomeScreen(m: AppModel) {
+    Page("DM32 Programmer") { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) { m.openBackup(u); m.screen = Screen.Backup } }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val img = m.base
+                    if (img == null) {
+                        Text("No radio data loaded", style = MaterialTheme.typography.titleMedium)
+                        Text(m.usb.describe(), style = MaterialTheme.typography.bodySmall)
+                        Text("Connect the programming cable through a USB-OTG adapter and switch the radio on normally. " +
+                            "Reading takes about 80 seconds.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        val d = m.doc!!
+                        Text("${img.meta["model"] ?: "Radio"}  ${img.meta["firmware"] ?: ""}", style = MaterialTheme.typography.titleMedium)
+                        Text("Source: " + when (m.source) { Source.RADIO -> "radio"; Source.DEMO -> "demo radio (fictional data)"; Source.FILE -> "backup file (offline)"; else -> "" })
+                        Text("${d["channels"].arr().size} channels · ${(d["zones"] as? List<*>)?.size ?: 0} zones · ${(d["talk_groups"] as? List<*>)?.size ?: 0} talk groups")
+                        if (m.changedBlocks.isNotEmpty()) Text("Unsaved edits touch ${m.changedBlocks.size} block(s).", color = MaterialTheme.colorScheme.primary)
+                        m.lastBackup?.let { Text("Safety backup: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+            Button(onClick = { m.readRadio() }, modifier = Modifier.fillMaxWidth()) { Text(if (m.base == null) "Read radio" else "Read radio again (discards edits)") }
+            OutlinedButton(onClick = { m.startDemo() }, modifier = Modifier.fillMaxWidth()) { Text("Try the demo radio") }
+            OutlinedButton(onClick = { openBackup.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Open a backup file") }
+            if (m.base != null) {
+                HorizontalDivider()
+                for ((label, target) in listOf("Channels" to Screen.Channels, "Talk groups" to Screen.TalkGroups, "Zones" to Screen.Zones,
+                    "Radio settings" to Screen.Settings, "Scan a shared channel QR code" to Screen.ShareScan,
+                    "Backup & restore" to Screen.Backup, "Review & write to radio" to Screen.Write))
+                    OutlinedButton(onClick = { m.screen = target }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+            } else {
+                OutlinedButton(onClick = { m.screen = Screen.Backup }, modifier = Modifier.fillMaxWidth()) { Text("Backup & restore") }
+            }
+        }
+    }
+}
+
+// ============================================================================ channels
+@Composable
+fun ChannelsScreen(m: AppModel) {
+    var query by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(setOf<Int>()) }
+    var adding by remember { mutableStateOf(false) }
+    val all = chans(m)
+    val shown = all.filter { query.isBlank() || (it["name"] as String).contains(query, ignoreCase = true) }
+    Page("Channels (${all.size})", onBack = { m.back() }, actions = {
+        if (selected.isNotEmpty()) {
+            TextButton(onClick = { m.screen = Screen.ShareShow(selected.sorted()) }) { Text("Share") }
+            TextButton(onClick = { if (m.edit { Ops.removeChannels(it, selected) }) selected = emptySet() }) { Text("Delete") }
+        } else TextButton(onClick = { adding = true }) { Text("+ Add") }
+    }) { pad ->
+        Column(Modifier.padding(pad)) {
+            OutlinedTextField(query, { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+            if (selected.isNotEmpty()) Text("${selected.size} selected — tap to toggle", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(shown, key = { asInt(it["number"])!! }) { c ->
+                    val n = asInt(c["number"])!!
+                    Column(Modifier.fillMaxWidth().clickable {
+                        if (selected.isNotEmpty()) selected = if (n in selected) selected - n else selected + n else m.screen = Screen.ChannelEdit(n)
+                    }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = n in selected, onCheckedChange = { selected = if (it) selected + n else selected - n })
+                            Column {
+                                Text("$n  ${c["name"]}", style = MaterialTheme.typography.titleSmall)
+                                Text("${fmtFreq(c["rx"])} MHz · ${c["mode"]}" + (c["rx_tone"]?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+    if (adding) AddChannelDialog(m) { adding = false }
+}
+
+@Composable
+fun AddChannelDialog(m: AppModel, close: () -> Unit) {
+    var digital by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var rx by remember { mutableStateOf("") }
+    var tx by remember { mutableStateOf("") }
+    var rxTone by remember { mutableStateOf("") }
+    var txTone by remember { mutableStateOf("") }
+    var cc by remember { mutableStateOf("1") }
+    var slot by remember { mutableStateOf("TS1") }
+    var tgName by remember { mutableStateOf("") }
+    var tgId by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = close, title = { Text("Add channel") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row { TextButton(onClick = { digital = false }) { Text(if (!digital) "● Analog" else "○ Analog") }
+                TextButton(onClick = { digital = true }) { Text(if (digital) "● DMR" else "○ DMR") } }
+            Field("Name (max 16)", name, { name = it })
+            Field("RX MHz", rx, { rx = it }, KeyboardType.Decimal)
+            Field("TX MHz (blank = same)", tx, { tx = it }, KeyboardType.Decimal)
+            if (!digital) {
+                Field("RX tone (e.g. 100.0 or D023N)", rxTone, { rxTone = it })
+                Field("TX tone", txTone, { txTone = it })
+            } else {
+                Field("Color code (0-15)", cc, { cc = it }, KeyboardType.Number)
+                Choice("Time slot", slot, listOf("TS1", "TS2")) { slot = it }
+                Field("Talk group name", tgName, { tgName = it })
+                Field("Talk group DMR ID", tgId, { tgId = it }, KeyboardType.Number)
+            }
+        }
+    }, confirmButton = {
+        TextButton(onClick = {
+            val rxF = rx.toDoubleOrNull()
+            val txF = if (tx.isBlank()) null else tx.toDoubleOrNull()
+            if (name.isBlank() || rxF == null || (tx.isNotBlank() && txF == null)) { m.notice = "Enter a name and valid frequencies."; return@TextButton }
+            val ok = m.edit { d ->
+                if (!digital) Ops.addChannel(d, name, rxF, txF, mapOf("rx_tone" to rxTone.ifBlank { null }, "tx_tone" to txTone.ifBlank { null }))
+                else Ops.addDmrChannel(d, name, rxF, txF, colorCode = cc.toIntOrNull() ?: 1, timeslot = slot,
+                    tgName = tgName.ifBlank { null }, tgId = tgId.toIntOrNull())
+            }
+            if (ok) close()
+        }) { Text("Add") }
+    }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
+}
+
+@Composable
+fun ChannelEditScreen(m: AppModel, n: Int) {
+    val c = chans(m).getOrNull(n - 1) ?: run { m.back(); return }
+    val digital = c["mode"] == "digital" || c["mode"] == "fixed_digital"
+    var name by remember(n) { mutableStateOf(c["name"] as String) }
+    var rx by remember(n) { mutableStateOf(fmtFreq(c["rx"])) }
+    var tx by remember(n) { mutableStateOf(fmtFreq(c["tx"])) }
+    var rxTone by remember(n) { mutableStateOf((c["rx_tone"] as? String) ?: "") }
+    var txTone by remember(n) { mutableStateOf((c["tx_tone"] as? String) ?: "") }
+    var power by remember(n) { mutableStateOf(c["power"].toString()) }
+    var bw by remember(n) { mutableStateOf(c["bandwidth"].toString()) }
+    var cc by remember(n) { mutableStateOf(c["color_code"]?.toString() ?: "1") }
+    var slot by remember(n) { mutableStateOf(c["timeslot"]?.toString() ?: "TS1") }
+    val groups = tgs(m)
+    val tgLabel = { idx: Int -> groups.firstOrNull { asInt(it["index"]) == idx }?.let { "$idx ${it["name"]}" } ?: "(none)" }
+    val curTg = remember(n) {
+        val v = c["tx_contact"]
+        mutableStateOf(if (v == null || asInt(v) == 0) 0 else runCatching { Ops.refIndex(m.doc!!, "talk_groups", v, "tx_contact") }.getOrDefault(0))
+    }
+    Page("Channel $n", onBack = { m.back() }, actions = {
+        TextButton(onClick = {
+            val rxF = rx.toDoubleOrNull(); val txF = tx.toDoubleOrNull()
+            if (rxF == null || txF == null) { m.notice = "Frequencies must be numbers."; return@TextButton }
+            val ok = m.edit { d ->
+                val ch = d["channels"].arr()[n - 1].obj()
+                ch["name"] = name; ch["rx"] = rxF; ch["tx"] = txF; ch["power"] = power; ch["bandwidth"] = bw
+                ch["rx_tone"] = rxTone.ifBlank { null }; ch["tx_tone"] = txTone.ifBlank { null }
+                if (digital) {
+                    ch["color_code"] = cc.toIntOrNull() ?: 1; ch["timeslot"] = slot; ch["tx_contact"] = curTg.value
+                }
+            }
+            if (ok) m.back()
+        }) { Text("Save") }
+    }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Mode: ${c["mode"]}", style = MaterialTheme.typography.bodySmall)
+            Field("Name (max 16)", name, { name = it })
+            Field("RX MHz", rx, { rx = it }, KeyboardType.Decimal)
+            Field("TX MHz", tx, { tx = it }, KeyboardType.Decimal)
+            Field("RX tone", rxTone, { rxTone = it })
+            Field("TX tone", txTone, { txTone = it })
+            Choice("Power", power, Codeplug.channelChoices("power").orEmpty()) { power = it }
+            Choice("Bandwidth", bw, Codeplug.channelChoices("bandwidth").orEmpty()) { bw = it }
+            if (digital) {
+                Field("Color code (0-15)", cc, { cc = it }, KeyboardType.Number)
+                Choice("Time slot", slot, Codeplug.channelChoices("timeslot").orEmpty()) { slot = it }
+                Choice("Transmit talk group", tgLabel(curTg.value), listOf("(none)") + groups.map { "${it["index"]} ${it["name"]}" }) { pick ->
+                    curTg.value = pick.substringBefore(' ').toIntOrNull() ?: 0
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================ talk groups
+@Composable
+fun TalkGroupsScreen(m: AppModel) {
+    var adding by remember { mutableStateOf(false) }
+    val list = tgs(m)
+    Page("Talk groups (${list.size})", onBack = { m.back() }, actions = { TextButton(onClick = { adding = true }) { Text("+ Add") } }) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+            items(list, key = { asInt(it["index"])!! }) { t ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${t["index"]}  ${t["name"]}", style = MaterialTheme.typography.titleSmall)
+                        Text("ID ${t["id"]} · ${t["type"]}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { m.edit { Ops.removeTalkGroup(it, t["index"]) } }) { Text("Delete") }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+    if (adding) {
+        var name by remember { mutableStateOf("") }
+        var id by remember { mutableStateOf("") }
+        var type by remember { mutableStateOf("group") }
+        AlertDialog(onDismissRequest = { adding = false }, title = { Text("Add talk group") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Field("Name (max 16)", name, { name = it })
+                Field("DMR ID", id, { id = it }, KeyboardType.Number)
+                Choice("Call type", type, listOf("group", "private", "all")) { type = it }
+            }
+        }, confirmButton = {
+            TextButton(onClick = {
+                val v = id.toIntOrNull()
+                if (name.isBlank() || v == null) { m.notice = "Enter a name and a numeric DMR ID."; return@TextButton }
+                if (m.edit { Ops.findOrAddTalkGroup(it, name, v, type) }) adding = false
+            }) { Text("Add") }
+        }, dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } })
+    }
+}
+
+// ============================================================================ zones
+@Composable
+fun ZonesScreen(m: AppModel) {
+    var adding by remember { mutableStateOf(false) }
+    val zones = (m.doc!!["zones"] as? List<*>)?.map { it.obj() } ?: emptyList()
+    Page("Zones (${zones.size})", onBack = { m.back() }, actions = { TextButton(onClick = { adding = true }) { Text("+ Add") } }) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+            items(zones, key = { asInt(it["number"])!! }) { z ->
+                val n = asInt(z["number"])!!
+                Row(Modifier.fillMaxWidth().clickable { m.screen = Screen.ZoneEdit(n) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("$n  ${z["name"]}", style = MaterialTheme.typography.titleSmall)
+                        Text("${z["channels"].arr().size} channels", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { m.edit { Ops.removeZone(it, n) } }) { Text("Delete") }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+    if (adding) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { adding = false }, title = { Text("New zone") }, text = { Field("Name (max 11)", name, { name = it }) },
+            confirmButton = { TextButton(onClick = { if (name.isNotBlank() && m.edit { Ops.addZone(it, name) }) adding = false }) { Text("Create") } },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+fun ZoneEditScreen(m: AppModel, n: Int) {
+    val zone = (m.doc!!["zones"] as? List<*>)?.getOrNull(n - 1)?.obj() ?: run { m.back(); return }
+    var chosen by remember(n) { mutableStateOf(zone["channels"].arr().map { asInt(it)!! }.toSet()) }
+    val all = chans(m)
+    Page("Zone: ${zone["name"]}", onBack = { m.back() }, actions = {
+        TextButton(onClick = { if (m.edit { it["zones"].arr()[n - 1].obj()["channels"] = ArrayList<Any?>(chosen.sorted()) }) m.back() }) { Text("Save") }
+    }) { pad ->
+        Column(Modifier.padding(pad)) {
+            Text("${chosen.size} of max 64 channels", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(all, key = { asInt(it["number"])!! }) { c ->
+                    val num = asInt(c["number"])!!
+                    Row(Modifier.fillMaxWidth().clickable { chosen = if (num in chosen) chosen - num else chosen + num }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = num in chosen, onCheckedChange = { chosen = if (it) chosen + num else chosen - num })
+                        Text("$num  ${c["name"]}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================ settings
+@Composable
+fun SettingsScreen(m: AppModel) {
+    val settings = m.doc!!["settings"].obj()
+    Page("Radio settings", onBack = { m.back() }) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(settings.keys.toList(), key = { it }) { key ->
+                val v = settings[key]
+                val label = key.replace('_', ' ')
+                when (Codeplug.settingKind(key)) {
+                    "bool" -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f))
+                        Switch(checked = v as Boolean, onCheckedChange = { b -> m.edit { it["settings"].obj()[key] = b } })
+                    }
+                    "enum" -> Choice(label, v.toString(), Codeplug.settingChoices(key).orEmpty()) { pick -> m.edit { it["settings"].obj()[key] = pick } }
+                    "int" -> {
+                        var text by remember(v) { mutableStateOf(v.toString()) }
+                        val r = Codeplug.settingRange(key)
+                        OutlinedTextField(text, { text = it }, label = { Text(label + (r?.let { " (${it.first}..${it.last})" } ?: "")) }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = { TextButton(onClick = {
+                                val n = text.toIntOrNull()
+                                if (n == null) m.notice = "$label must be a whole number" else m.edit { it["settings"].obj()[key] = n }
+                            }) { Text("Set") } })
+                    }
+                    else -> {
+                        var text by remember(v) { mutableStateOf(v?.toString() ?: "") }
+                        OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = { TextButton(onClick = { m.edit { it["settings"].obj()[key] = text } }) { Text("Set") } })
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================ share
+@Composable
+fun ShareShowScreen(m: AppModel, numbers: List<Int>) {
+    val codes = remember(numbers) { runCatching { m.shareCodes(numbers) }.getOrElse { m.notice = it.message; emptyList() } }
+    var part by remember { mutableIntStateOf(0) }
+    LaunchedEffect(codes) { while (codes.size > 1) { delay(2500); part = (part + 1) % codes.size } }
+    Page("Share ${numbers.size} channel(s)", onBack = { m.back() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (codes.isNotEmpty()) {
+                val bmp = remember(codes, part) { qrBitmap(codes[part]) }
+                Image(bmp, contentDescription = "QR code", modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                if (codes.size > 1) {
+                    Text("Code ${part + 1} of ${codes.size} — it changes every few seconds. The other phone must scan all of them.")
+                    Row { TextButton(onClick = { part = (part + codes.size - 1) % codes.size }) { Text("‹ Previous") }
+                        TextButton(onClick = { part = (part + 1) % codes.size }) { Text("Next ›") } }
+                } else Text("Scan this with DM32 Programmer on another phone. It contains frequencies and talk groups only — no keys or IDs.")
+            }
+        }
+    }
+}
+
+@Composable
+fun ShareScanScreen(m: AppModel) {
+    var zone by remember { mutableStateOf("") }
+    val scan = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { m.onScanned(it) } }
+    val launch = { scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false).setOrientationLocked(false)
+        .setPrompt("Scan a DM32 channel share code")) }
+    Page("Import shared channels", onBack = { m.back() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = { launch() }, modifier = Modifier.fillMaxWidth()) { Text(if (m.scanned.isEmpty()) "Scan QR code" else "Scan next code") }
+            if (m.scanStatus.isNotBlank()) Text(m.scanStatus)
+            val p = m.scanPayload
+            if (p != null) {
+                Text("Channels in this share:", style = MaterialTheme.typography.titleSmall)
+                p["ch"].arr().forEach { c -> Text("• ${c.obj()["name"]}  ${fmtFreq(c.obj()["rx"])} MHz  ${c.obj()["mode"] ?: "analog"}") }
+                Field("Add to zone (optional, max 11 chars)", zone, { zone = it })
+                Button(onClick = { m.importScanned(zone) }, modifier = Modifier.fillMaxWidth()) { Text("Add to my channels") }
+                Text("Nothing is written to the radio until you use Review & write.", style = MaterialTheme.typography.bodySmall)
+            }
+            if (m.scanned.isNotEmpty()) TextButton(onClick = { m.resetScan() }) { Text("Start over") }
+        }
+    }
+}
+
+// ============================================================================ backup / restore
+@Composable
+fun BackupScreen(m: AppModel) {
+    var withContacts by remember { mutableStateOf(true) }
+    val createRadio = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u: Uri? -> if (u != null) m.backupRadioTo(u) }
+    val createLoaded = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u: Uri? -> if (u != null) m.saveLoadedTo(u) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.openBackup(u) }
+    Page("Backup & restore", onBack = { m.back() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Backups are .dm32bak files: the radio's whole configuration area plus the contact list, with checksums. " +
+                "They can also be opened by the dm32 command-line tool.", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { createRadio.launch("dm32-backup.dm32bak") }, modifier = Modifier.fillMaxWidth()) { Text("Back up the radio now (reads it)") }
+            if (m.base != null) OutlinedButton(onClick = { createLoaded.launch("dm32-backup.dm32bak") }, modifier = Modifier.fillMaxWidth()) { Text("Save the data already read") }
+            HorizontalDivider()
+            OutlinedButton(onClick = { open.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Open a backup to restore…") }
+            val b = m.restoreBundle
+            if (b != null) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Backup: ${b.manifest["model"]} ${b.manifest["firmware"]}", style = MaterialTheme.typography.titleSmall)
+                        Text("Created ${b.manifest["created"]}" + if (b.contacts != null) " · includes contacts" else "", style = MaterialTheme.typography.bodySmall)
+                        if (b.contacts != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = withContacts, onCheckedChange = { withContacts = it }); Text("Also restore the contact list")
+                        }
+                        Text("Radio calibration is never restored from the app.", style = MaterialTheme.typography.bodySmall)
+                        val plan = m.restorePlan
+                        if (plan == null) {
+                            Button(onClick = { m.planRestore(withContacts) }, modifier = Modifier.fillMaxWidth()) { Text("Compare with the radio") }
+                        } else {
+                            Text(if (plan.changes.isEmpty() && !plan.restoreContacts) "The radio already matches this backup."
+                            else "${plan.changes.size} block(s) differ" + if (plan.restoreContacts) " + contacts" else "")
+                            plan.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                            if (plan.changes.isNotEmpty() || plan.restoreContacts) {
+                                var confirm by remember { mutableStateOf(false) }
+                                Button(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Restore to radio") }
+                                if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Restore?") },
+                                    text = { Text("This overwrites ${plan.changes.size} block(s) on the radio with the backup's content. The radio is read again first; every block is verified after writing.") },
+                                    confirmButton = { TextButton(onClick = { confirm = false; m.restore(withContacts) }) { Text("Restore") } },
+                                    dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+                            }
+                        }
+                        OutlinedButton(onClick = { m.editBackupOffline() }, modifier = Modifier.fillMaxWidth()) { Text("Open it for offline editing instead") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================ review & write
+@Composable
+fun WriteScreen(m: AppModel) {
+    val problems = remember(m.doc) { m.problems() }
+    var confirm by remember { mutableStateOf(false) }
+    Page("Review & write", onBack = { m.back() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (m.changedBlocks.isEmpty()) Text("No changes to write.")
+            else {
+                Text("${m.changedBlocks.size} block(s) will be written: " + m.changedBlocks.joinToString { "0x%02X".format(it) })
+                Text("Only changed blocks are written, each verified by reading it back. Calibration is never touched.", style = MaterialTheme.typography.bodySmall)
+            }
+            if (problems.isNotEmpty()) {
+                Text("Problems found — fix them before writing:", color = MaterialTheme.colorScheme.error)
+                problems.take(20).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            }
+            m.lastBackup?.let { Text("A safety backup was saved when you read the radio:\n${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
+            Button(onClick = { confirm = true }, enabled = m.changedBlocks.isNotEmpty() && problems.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Write to radio") }
+            if (m.changedBlocks.isNotEmpty()) TextButton(onClick = { m.discardEdits() }) { Text("Discard all edits") }
+        }
+    }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Write to the radio?") },
+        text = { Text("The radio must be switched on, connected, and must not be changed on its own while writing. Do not unplug the cable until it finishes.") },
+        confirmButton = { TextButton(onClick = { confirm = false; m.writeToRadio() }) { Text("Write") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+}

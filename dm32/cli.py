@@ -1,0 +1,484 @@
+"""dm32 - command-line programming tool for the Baofeng DM-32UV.
+
+  dm32 info                         live radio identity (read-only)
+  dm32 read -o radio.img            read the config region from the radio (read-only)
+  dm32 export radio.img -o cp.yaml  decode an image to an editable YAML codeplug
+  dm32 channels radio.img           table of channels
+  dm32 apply radio.img cp.yaml -o new.img   patch an image from edited YAML (offline)
+  dm32 diff radio.img new.img       what changed, field by field
+  dm32 check new.img                cross-reference problems
+  dm32 write new.img --base radio.img [--yes]   write only the changed pages (dry run unless --yes)
+
+Use --port sim:<image> to run any live command against a simulated radio.
+"""
+import argparse, json, os, sys, time
+import yaml
+
+from . import __version__
+from .codeplug import Codeplug, PlanError, SPEC_NOTES
+from .codec import CodecError
+from .image import Image, ImageError, SENTINEL
+from .link import Radio, LinkError
+from . import ops, share, transfer
+from .transfer import write_pages
+
+# Logical block ids this tool is allowed to write. Calibration (0x02) and anything
+# not understood are never written.
+WRITABLE = (set(range(0x12, 0x45)) | {0x04, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x67})
+PROTECTED = {0x02}
+
+
+def err(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def open_radio(port):
+    if port.startswith("sim:"):
+        from .sim import SimSerial
+        img = Image.load(port[4:])
+        r = Radio(serial_obj=SimSerial(img.raw), settle=False)
+        r.sim = r.s
+        return r
+    return Radio(port)
+
+
+def cmd_info(a):
+    r = open_radio(a.port)
+    try:
+        model = r.connect()
+        print(f"model:    {model}\nfirmware: {r.firmware}\nbuilt:    {r.vframes[3].decode()}\n"
+              f"codeplug: {r.vframes[0xB].decode()}")
+    finally:
+        r.close()
+
+
+def cmd_read(a):
+    r = open_radio(a.port)
+    try:
+        r.connect(); r.program()
+        t = time.time()
+        img = r.read_image(progress=lambda i, n: err(f"  reading {i}/{n} pages"))
+    finally:
+        r.close()
+    img.save(a.out)
+    with open(os.path.join(os.path.dirname(a.out) or ".", "manifest.json"), "w") as f:
+        json.dump(img.meta, f, indent=1)
+    err(f"saved {a.out} ({img.sha256()[:12]}…) in {time.time() - t:.0f}s")
+
+
+def load(path):
+    try:
+        return Image.load(path)
+    except (OSError, ImageError) as e:
+        sys.exit(f"{path}: {e}")
+
+
+def cmd_export(a):
+    doc = Codeplug(load(a.image)).export()
+    text = "# DM-32UV codeplug. Edit, then: dm32 apply <image> <this file> -o new.img\n" \
+           "# Notes: channels/zones are numbered by list position (keep 'number' == position).\n" \
+           "# scan_lists are read-only in this version.\n" + \
+           yaml.safe_dump(doc, sort_keys=False, width=100, allow_unicode=False)
+    if a.out:
+        open(a.out, "w").write(text)
+        err(f"wrote {a.out}")
+    else:
+        sys.stdout.write(text)
+
+
+def cmd_channels(a):
+    cp = Codeplug(load(a.image))
+    names = cp._names()
+    print(f"{'#':>4} {'name':<16} {'mode':<13} {'rx':>10} {'tx':>10}  {'rx tone':<7} {'tx tone':<7} extra")
+    for c in cp.decode_channels(names):
+        tx = "--" if c["tx"] is None else (c["tx"] if isinstance(c["tx"], str) else f"{c['tx']:.5f}")
+        rx = c["rx"] if isinstance(c["rx"], str) else f"{c['rx']:.5f}"
+        extra = ""
+        if c["mode"].endswith("digital"):
+            extra = f"CC{c['color_code']} {c['timeslot']} tg={c.get('tx_contact')} rxg={c['rx_group']}"
+        print(f"{c['number']:>4} {c['name']:<16} {c['mode']:<13} {rx:>10} {tx:>10}  "
+              f"{str(c['rx_tone'] or ''):<7} {str(c['tx_tone'] or ''):<7} {extra}")
+
+
+def load_yaml(path):
+    try:
+        doc = yaml.safe_load(open(path))
+    except (OSError, yaml.YAMLError) as e:
+        sys.exit(f"{path}: {e}")
+    if not isinstance(doc, dict):
+        sys.exit(f"{path}: expected a mapping at top level")
+    return doc
+
+
+def cmd_apply(a):
+    img = load(a.image)
+    doc = load_yaml(a.yaml)
+    sha = (doc.get("radio") or {}).get("image_sha256")
+    if sha and sha != img.sha256() and not a.force:
+        sys.exit("this YAML was exported from a different image "
+                 f"({sha[:12]}… vs {img.sha256()[:12]}…). Re-export, or use --force.")
+    try:
+        Codeplug(img).apply(doc)
+    except (PlanError, CodecError) as e:
+        sys.exit(f"error: {e}")
+    base = load(a.image)
+    changes = img.diff(base)
+    if not changes:
+        err("no changes")
+    else:
+        err("changed pages: " + ", ".join(f"0x{p:02X}" + ("(new)" if ad == SENTINEL else "") for p, ad, _ in changes))
+    if a.out:
+        img.save(a.out)
+        err(f"wrote {a.out}")
+    if changes and not a.out:
+        err("(dry run: pass -o to save)")
+
+
+def _flat(doc):
+    out = {f"settings.{k}": v for k, v in doc.get("settings", {}).items()}
+    for sec in ("radio_ids", "talk_groups", "rx_groups", "scan_lists"):
+        for r in doc.get(sec, []):
+            for k, v in r.items():
+                out[f"{sec}[{r.get('index')}].{k}"] = v
+    for sec in ("zones", "channels"):
+        for r in doc.get(sec, []):
+            for k, v in r.items():
+                out[f"{sec}[{r.get('number')}].{k}"] = v
+    return out
+
+
+def cmd_diff(a):
+    A, B = _flat(Codeplug(load(a.a)).export()), _flat(Codeplug(load(a.b)).export())
+    n = 0
+    for k in sorted(set(A) | set(B), key=lambda s: (s.split("[")[0].split(".")[0], int((s.split("[")[1].split("]")[0] or 0) if "[" in s else 0), s)):
+        if A.get(k, "<absent>") != B.get(k, "<absent>"):
+            print(f"{k}: {A.get(k, '<absent>')!r} -> {B.get(k, '<absent>')!r}")
+            n += 1
+    ia, ib = load(a.a), load(a.b)
+    pages = ib.diff(ia)
+    print(f"-- {n} field change(s); pages that differ: " +
+          (", ".join(f"0x{p:02X}" for p, _, _ in pages) or "none"), file=sys.stderr)
+
+
+def cmd_check(a):
+    probs = Codeplug(load(a.image)).check()
+    for p in probs:
+        print("WARN", p)
+    print(f"{len(probs)} problem(s)" if probs else "ok")
+    sys.exit(1 if probs else 0)
+
+
+def cmd_write(a):
+    new, base = load(a.image), load(a.base)
+    changes = new.diff(base)
+    if not changes:
+        sys.exit("nothing to write: image is identical to base")
+    for pid, _, _ in changes:
+        if pid in PROTECTED or pid not in WRITABLE:
+            sys.exit(f"refusing to write block 0x{pid:02X} (not on the writable list)")
+    probs = Codeplug(new).check()
+    if probs:
+        err("cross-reference warnings:")
+        for p in probs:
+            err("  WARN", p)
+        if not a.force:
+            sys.exit("fix these or pass --force")
+    r = open_radio(a.port)
+    try:
+        model = r.connect()
+        fw = r.firmware
+        if base.meta.get("firmware") and base.meta["firmware"] != fw and not a.force:
+            sys.exit(f"firmware differs from base image ({base.meta['firmware']} vs {fw}); use --force to override")
+        r.program()
+        err(f"radio: {model} {fw}")
+        ids = r.scan_ids()
+        for pid, addr, data in changes:
+            if addr == SENTINEL:
+                if pid in ids:
+                    sys.exit(f"block 0x{pid:02X} already exists on the radio but not in the base image; re-read first")
+            elif ids.get(pid) != addr:
+                sys.exit(f"block 0x{pid:02X} is at {ids.get(pid) and hex(ids[pid])} on the radio, base image says "
+                         f"0x{addr:06X}: the radio changed since the base read. Re-read.")
+            elif r.read(addr) != bytes(base.page(pid)) and not a.force:
+                sys.exit(f"block 0x{pid:02X} on the radio differs from the base image: re-read and re-apply (or --force)")
+        print(f"{len(changes)} page(s) to write:")
+        for pid, addr, data in changes:
+            print(f"  block 0x{pid:02X} -> " + ("(new page)" if addr == SENTINEL else f"0x{addr:06X}"))
+        if not a.yes:
+            print("dry run; pass --yes to write")
+            return
+        write_pages(r, changes, err)
+        print("done. Power-cycle the radio to apply changes.")
+    finally:
+        r.close()
+
+
+# ======================================================================= offline edit commands
+def parse_numbers(spec):
+    out = []
+    for part in str(spec).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            lo, hi = part.split("-", 1)
+            out += range(int(lo), int(hi) + 1)
+        else:
+            out.append(int(part))
+    return out
+
+
+def edit(a, fn):
+    """Load image -> export document -> fn(doc) -> validate+patch -> save to -o (or dry run)."""
+    img = load(a.image)
+    cp = Codeplug(img)
+    doc = cp.export()
+    try:
+        result = fn(doc)
+        cp.apply(doc)
+    except (PlanError, CodecError) as e:
+        sys.exit(f"error: {e}")
+    changes = img.diff(load(a.image))
+    err("changed pages: " + (", ".join(f"0x{p:02X}" for p, _, _ in changes) or "none"))
+    probs = cp.check()
+    for p in probs:
+        err("WARN", p)
+    if a.out:
+        img.save(a.out)
+        err(f"wrote {a.out}")
+    else:
+        err("(dry run: pass -o to save)")
+    return result
+
+
+def freq(v):
+    try:
+        return float(v)
+    except ValueError:
+        sys.exit(f"bad frequency {v!r}")
+
+
+def cmd_ch_add(a):
+    extra = {k: v for k, v in dict(rx_tone=a.rx_tone, tx_tone=a.tx_tone, power=a.power, bandwidth=a.bandwidth,
+                                   squelch=a.squelch).items() if v is not None}
+    n = edit(a, lambda d: ops.add_channel(d, a.name, freq(a.rx), None if a.tx is None else freq(a.tx), **extra))
+    err(f"added channel {n}: {a.name}")
+
+
+def cmd_ch_rm(a):
+    names = edit(a, lambda d: ops.remove_channels(d, parse_numbers(a.numbers)))
+    err(f"removed: {', '.join(names)}")
+
+
+def cmd_dmr_add(a):
+    def go(d):
+        n = ops.add_dmr_channel(d, a.name, freq(a.rx), None if a.tx is None else freq(a.tx), color_code=a.cc,
+                                timeslot=f"TS{a.slot}", tg_name=a.tg_name, tg_id=a.tg_id, tg_type=a.tg_type,
+                                tg=a.tg, rx_group=a.rx_group, power=a.power)
+        if a.zone:
+            try:
+                ops.zone_by(d, a.zone)
+            except PlanError:
+                ops.add_zone(d, a.zone)
+            ops.zone_add_channels(d, a.zone, [n])
+        return n
+    n = edit(a, go)
+    err(f"added DMR channel {n}: {a.name}")
+
+
+def cmd_tg_add(a):
+    def go(d):
+        return ops.find_or_add_talk_group(d, a.name, a.id, a.type)
+    err(f"talk group index {edit(a, go)}")
+
+
+def cmd_tg_rm(a):
+    n = edit(a, lambda d: ops.remove_talk_group(d, int(a.ref) if a.ref.isdigit() else a.ref,
+                                                reassign=a.reassign))
+    err(f"removed talk group ({n} channel(s) reassigned)")
+
+
+def cmd_zone(a):
+    if a.zcmd == "add":
+        edit(a, lambda d: ops.add_zone(d, a.name, parse_numbers(a.channels or "")))
+    elif a.zcmd == "rm":
+        edit(a, lambda d: ops.remove_zone(d, int(a.ref) if a.ref.isdigit() else a.ref))
+    elif a.zcmd == "addch":
+        edit(a, lambda d: ops.zone_add_channels(d, int(a.ref) if a.ref.isdigit() else a.ref, parse_numbers(a.channels)))
+
+
+# ======================================================================= sharing
+def cmd_share_export(a):
+    doc = Codeplug(load(a.image)).export()
+    try:
+        payload = share.export_channels(doc, parse_numbers(a.channels))
+    except PlanError as e:
+        sys.exit(f"error: {e}")
+    codes = share.encode(payload, a.max_chunk)
+    if a.png or a.terminal:
+        import segno
+    for i, c in enumerate(codes, 1):
+        print(c)
+        if a.png:
+            path = f"{a.png}-{i}.png" if len(codes) > 1 else f"{a.png}.png"
+            segno.make(c, error="l", mode="alphanumeric").save(path, scale=6, border=4)
+            err(f"wrote {path}")
+        if a.terminal:
+            segno.make(c, error="l", mode="alphanumeric").terminal(compact=True)
+    err(f"{len(payload['ch'])} channel(s) in {len(codes)} code(s)")
+
+
+def cmd_share_import(a):
+    codes = list(a.code or [])
+    if a.file:
+        codes += [ln.strip() for ln in open(a.file) if ln.strip()]
+    try:
+        payload = share.decode(codes)
+    except PlanError as e:
+        sys.exit(f"error: {e}")
+    new = edit(a, lambda d: share.import_channels(d, payload, a.zone))
+    err(f"imported channel(s) {new}")
+
+
+# ======================================================================= backup / restore
+def cmd_backup(a):
+    r = open_radio(a.port)
+    try:
+        r.connect(); r.program()
+        img = r.read_image(progress=lambda i, n: err(f"  config {i}/{n} pages"))
+        contacts = start = None
+        if a.contacts:
+            start, contacts = transfer.read_contacts(r, err)
+    finally:
+        r.close()
+    data = transfer.make_bundle(img, contacts, start)
+    open(a.out, "wb").write(data)
+    err(f"wrote {a.out} ({len(data) // 1024} KiB, config {img.sha256()[:12]}…)")
+
+
+def cmd_restore(a):
+    try:
+        man, backup, contacts = transfer.open_bundle(open(a.bundle, "rb").read())
+    except (ValueError, OSError, KeyError) as e:
+        sys.exit(f"{a.bundle}: {e}")
+    r = open_radio(a.port)
+    try:
+        model = r.connect()
+        if man.get("model") and man["model"] != model:
+            sys.exit(f"backup is for {man['model']} but the radio is {model}")
+        if man.get("firmware") and man["firmware"] != r.firmware and not a.force:
+            sys.exit(f"backup firmware {man['firmware']} differs from radio {r.firmware}; --force to override")
+        r.program()
+        live = r.read_image(progress=lambda i, n: err(f"  reading radio {i}/{n}"))
+        changes, notes = transfer.plan_restore(backup, live, a.include_calibration)
+        for n in notes:
+            err("note:", n)
+        if not changes and not (a.contacts and contacts):
+            print("radio already matches the backup")
+            return
+        print(f"{len(changes)} page(s) differ from the backup:")
+        for pid, addr, _ in changes:
+            print(f"  block 0x{pid:02X} -> " + ("(new page)" if addr == SENTINEL else f"0x{addr:06X}"))
+        if a.contacts and contacts:
+            print(f"  + contacts region ({len(contacts) // 4096} block(s))")
+        elif contacts:
+            print("  (backup contains contacts; pass --contacts to restore them)")
+        if not a.yes:
+            print("dry run; pass --yes to restore")
+            return
+        r.scan_ids()
+        write_pages(r, changes, err)
+        if a.contacts and contacts:
+            transfer.write_contacts(r, man["contacts"]["start"], contacts, err)
+        print("done. Power-cycle the radio to apply changes.")
+    finally:
+        r.close()
+
+
+def cmd_bundle_info(a):
+    try:
+        man, img, contacts = transfer.open_bundle(open(a.bundle, "rb").read())
+    except (ValueError, OSError) as e:
+        sys.exit(f"{a.bundle}: {e}")
+    print(json.dumps(man, indent=1))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="dm32", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version=f"dm32 {__version__}")
+    ap.add_argument("--port", default="/dev/ttyUSB0", help="serial port, or sim:<image> (default %(default)s)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("info"); s.set_defaults(f=cmd_info)
+    s = sub.add_parser("read"); s.add_argument("-o", "--out", required=True); s.set_defaults(f=cmd_read)
+    s = sub.add_parser("export"); s.add_argument("image"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_export)
+    s = sub.add_parser("channels"); s.add_argument("image"); s.set_defaults(f=cmd_channels)
+    s = sub.add_parser("apply"); s.add_argument("image"); s.add_argument("yaml")
+    s.add_argument("-o", "--out"); s.add_argument("--force", action="store_true"); s.set_defaults(f=cmd_apply)
+    s = sub.add_parser("diff"); s.add_argument("a"); s.add_argument("b"); s.set_defaults(f=cmd_diff)
+    s = sub.add_parser("check"); s.add_argument("image"); s.set_defaults(f=cmd_check)
+    s = sub.add_parser("write"); s.add_argument("image"); s.add_argument("--base", required=True)
+    s.add_argument("--yes", action="store_true", help="actually write (default is a dry run)")
+    s.add_argument("--force", action="store_true"); s.set_defaults(f=cmd_write)
+
+    # --- offline edits
+    def edit_parser(name, helptext, **kw):
+        s = sub.add_parser(name, help=helptext)
+        s.add_argument("image"); s.add_argument("-o", "--out", help="output image (omit for a dry run)")
+        return s
+    chp = sub.add_parser("ch", help="channel operations").add_subparsers(dest="chcmd", required=True)
+    s = chp.add_parser("list"); s.add_argument("image"); s.set_defaults(f=cmd_channels)
+    s = chp.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out")
+    s.add_argument("--name", required=True); s.add_argument("--rx", required=True); s.add_argument("--tx")
+    s.add_argument("--rx-tone"); s.add_argument("--tx-tone"); s.add_argument("--power")
+    s.add_argument("--bandwidth"); s.add_argument("--squelch", type=int); s.set_defaults(f=cmd_ch_add)
+    s = chp.add_parser("rm"); s.add_argument("image"); s.add_argument("numbers", help="e.g. 3,5-7")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_rm)
+    dmr = sub.add_parser("dmr", help="DMR channel operations").add_subparsers(dest="dcmd", required=True)
+    s = dmr.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out")
+    s.add_argument("--name", required=True); s.add_argument("--rx", required=True); s.add_argument("--tx")
+    s.add_argument("--cc", type=int, default=1); s.add_argument("--slot", type=int, choices=(1, 2), default=1)
+    s.add_argument("--tg", help="existing talk group (name or number)")
+    s.add_argument("--tg-name"); s.add_argument("--tg-id", type=int)
+    s.add_argument("--tg-type", choices=("group", "private", "all"), default="group")
+    s.add_argument("--rx-group", help="existing RX group name/number"); s.add_argument("--power")
+    s.add_argument("--zone", help="add to this zone (created if missing)"); s.set_defaults(f=cmd_dmr_add)
+    s = dmr.add_parser("rm"); s.add_argument("image"); s.add_argument("numbers"); s.add_argument("-o", "--out")
+    s.set_defaults(f=cmd_ch_rm)
+    tg = sub.add_parser("tg", help="talk group operations").add_subparsers(dest="tcmd", required=True)
+    s = tg.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out")
+    s.add_argument("--name", required=True); s.add_argument("--id", type=int, required=True)
+    s.add_argument("--type", choices=("group", "private", "all"), default="group"); s.set_defaults(f=cmd_tg_add)
+    s = tg.add_parser("rm"); s.add_argument("image"); s.add_argument("ref", help="name or number")
+    s.add_argument("-o", "--out"); s.add_argument("--reassign", type=int, help="move its channels to this talk group number")
+    s.set_defaults(f=cmd_tg_rm)
+    zn = sub.add_parser("zone", help="zone operations").add_subparsers(dest="zcmd", required=True)
+    s = zn.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out"); s.add_argument("--name", required=True)
+    s.add_argument("--channels"); s.set_defaults(f=cmd_zone)
+    s = zn.add_parser("rm"); s.add_argument("image"); s.add_argument("ref"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_zone)
+    s = zn.add_parser("addch"); s.add_argument("image"); s.add_argument("ref"); s.add_argument("channels")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_zone)
+    sh = sub.add_parser("share", help="share channels as QR codes").add_subparsers(dest="scmd", required=True)
+    s = sh.add_parser("export"); s.add_argument("image"); s.add_argument("-c", "--channels", required=True)
+    s.add_argument("--png", help="write QR image(s) with this path prefix"); s.add_argument("--terminal", action="store_true")
+    s.add_argument("--max-chunk", type=int, default=800); s.set_defaults(f=cmd_share_export)
+    s = sh.add_parser("import"); s.add_argument("image"); s.add_argument("-o", "--out")
+    s.add_argument("--code", nargs="*"); s.add_argument("--file"); s.add_argument("--zone"); s.set_defaults(f=cmd_share_import)
+    # --- live backup / restore
+    s = sub.add_parser("backup", help="back up the radio to one .dm32bak file (read-only)")
+    s.add_argument("-o", "--out", required=True); s.add_argument("--contacts", action="store_true"); s.set_defaults(f=cmd_backup)
+    s = sub.add_parser("restore", help="restore a .dm32bak (dry run unless --yes)")
+    s.add_argument("bundle"); s.add_argument("--yes", action="store_true"); s.add_argument("--contacts", action="store_true")
+    s.add_argument("--include-calibration", action="store_true", help="DANGEROUS: also restore factory calibration")
+    s.add_argument("--force", action="store_true"); s.set_defaults(f=cmd_restore)
+    s = sub.add_parser("bundle-info", help="show a backup bundle's manifest"); s.add_argument("bundle")
+    s.set_defaults(f=cmd_bundle_info)
+    a = ap.parse_args(argv)
+    try:
+        a.f(a)
+    except (LinkError, ImageError) as e:
+        sys.exit(f"error: {e}")
+
+
+if __name__ == "__main__":
+    main()

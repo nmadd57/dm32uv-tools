@@ -1,0 +1,852 @@
+"""Decode / patch the DM-32UV codeplug.
+
+Design rule: *patch, never regenerate*. Every encoder starts from the bytes the
+radio already holds and changes only the fields whose decoded value differs
+from what the user supplied. Unknown/undocumented bytes therefore survive
+untouched, and an unedited export -> apply cycle reproduces the image exactly.
+
+Layouts follow infamy/DM32-Protocol-Spec. Fields the spec marks DERIVED are
+labelled in SPEC_NOTES and surfaced by `dm32 check`.
+"""
+from .codec import (shift_of, CodecError, decode_freq, encode_freq, decode_tone, encode_tone,
+                    decode_str, encode_str, get_bits, set_bits, check_ascii)
+from .image import PAGE, ImageError
+
+# ----------------------------------------------------------------- constants
+CH_FIRST, CH_LAST = 0x12, 0x41
+CH_SIZE = 48
+MAX_CHANNELS = 4000
+TXC_A, TXC_B = 0x42, 0x43
+TG_BLOCK = 0x44
+RXG_BLOCK = 0x0F
+SCAN_BLOCK = 0x11
+ZONE_FIRST, ZONE_LAST = 0x5C, 0x64
+ZONE_SIZE, ZONES_PER_BLOCK, MAX_ZONES = 145, 28, 250
+RID_BLOCK = 0x67
+SET_BLOCK = 0x04
+
+MODES = {0: "analog", 1: "digital", 2: "fixed_analog", 3: "fixed_digital"}
+POWER = {0: "low", 1: "mid", 2: "high"}
+BANDWIDTH = {0: "12.5k", 1: "25k"}
+APRS = {0: "off", 1: "digital", 2: "analog"}
+RXSQL = {0: "carrier/ctc", 1: "optional", 2: "ctc&optional", 3: "ctc|optional"}
+STEP = {0: "2.5k", 1: "5k", 2: "6.25k", 3: "10k", 4: "12.5k", 5: "25k", 6: "50k", 7: "100k"}
+SIGNALING = {0: "none", 1: "dtmf", 2: "two_tone", 3: "five_tone", 4: "mdc1200"}
+PTTID = {0: "off", 1: "bot", 2: "eot", 3: "both"}
+SLOT = {0: "TS1", 1: "TS2"}
+CALLTYPE = {3: "private", 4: "group", 5: "all"}
+
+SPEC_NOTES = {
+    "bandwidth": "bit polarity is DERIVED in the spec (0=12.5k, 1=25k); verify on your radio before relying on it",
+    "radio_id_index": "0- vs 1-based indexing is unresolved in the spec; the value is passed through unchanged",
+    "vox/compander/ptt_id_display": "each exists twice in the record; both copies are written together",
+}
+
+
+# ---------------------------------------------------------------- radio settings (block 0x04)
+COLOURS = {0: "white", 1: "black", 2: "orange", 3: "red", 4: "yellow", 5: "green", 6: "cyan", 7: "blue"}
+POWER_ON = {0: "picture", 1: "message", 2: "battery"}
+APO = {0: "off", 1: "30min", 2: "60min", 3: "120min", 4: "240min", 5: "480min"}
+GPSMODE = {0: "gps", 1: "bds", 2: "gps+bds"}
+SPEEDU = {0: "kph", 1: "mph", 2: "kts"}
+BUTTONS = {i: n for i, n in enumerate([
+    "none", "power_select", "volt", "talkaround", "digital_encrypt", "call", "vox", "vfo_mem", "alarm",
+    "one_touch_call_1", "one_touch_call_2", "one_touch_call_3", "one_touch_call_4", "one_touch_call_5",
+    "sms", "csv_contacts", "zone_up", "zone_down", "scan", "record_switch", "previous_record",
+    "next_record", "fm_radio", "fm_search", "gps_information", "monitor", "switch_main_channel",
+    "lone_work", "keypad_lock", "nuisance_channel_delete", "tbst_send", "aprs_send", "channel_type",
+    "display_mode", "ctc_scan", "ctc_setting", "silent_tone", "roaming", "sub_ptt",
+    "analog_scramble_switch", "one_key_scan_freq", "flashlight", "man_down_alarm"])}
+
+# (key, offset, mask, kind, add)   kind: "bool" | enum dict | None (integer, displayed = raw + add)
+# Only fields the spec documents with byte offsets; DERIVED ones are noted in SPEC_NOTES["settings"].
+SET_FIELDS = [
+    ("power_on_interface", 0x000, 0xFF, POWER_ON, 0),
+    ("allow_reset", 0x01D, 0x01, "bool", 0),
+    ("auto_power_off", 0x01E, 0xFF, APO, 0),
+    ("backlight_brightness", 0x030, 0xFF, None, 1),          # shown 1-6, stored 0-5
+    ("backlight_duration_raw", 0x031, 0xFF, None, 0),        # 0-5 -> 5..30 s (derived)
+    ("callsign_colour", 0x034, 0x0F, COLOURS, 0),
+    ("standby_text_colour", 0x035, 0x0F, COLOURS, 0),
+    ("menu_exit_time", 0x036, 0xFF, None, 0),
+    ("channel_a_colour", 0x038, 0x0F, COLOURS, 0),
+    ("channel_b_colour", 0x039, 0x0F, COLOURS, 0),
+    ("zone_a_colour", 0x03A, 0x0F, COLOURS, 0),
+    ("zone_b_colour", 0x03B, 0x0F, COLOURS, 0),
+    ("gps_enabled", 0x040, 0x01, "bool", 0),
+    ("gps_distance_imperial", 0x040, 0x02, "bool", 0),
+    ("gps_mode", 0x040, 0x0C, GPSMODE, 0),
+    ("gps_speed_unit", 0x040, 0x30, SPEEDU, 0),
+    ("gps_display_dms", 0x040, 0x40, "bool", 0),
+    ("utc_offset", 0x041, 0xFF, None, -12),                  # stored 0-25 = UTC-12..UTC+13
+    ("gps_report_interval_s", 0x042, 0xFF, None, 0),
+    ("private_call_match", 0x060, 0x01, "bool", 0),
+    ("group_call_match", 0x060, 0x02, "bool", 0),
+    ("call_hold_time_s", 0x061, 0xFF, None, 0),
+    ("active_retries", 0x063, 0xFF, None, 0),
+    ("auto_key_lock", 0x085, 0x01, "bool", 0),
+    ("knob_lock", 0x085, 0x02, "bool", 0),
+    ("side_key_lock", 0x085, 0x04, "bool", 0),
+    ("auto_lock_delay_s", 0x086, 0xFF, None, 0),
+    ("sk1_short", 0x087, 0xFF, BUTTONS, 0),
+    ("sk1_long", 0x088, 0xFF, BUTTONS, 0),
+    ("sk2_short", 0x089, 0xFF, BUTTONS, 0),
+    ("sk2_long", 0x08A, 0xFF, BUTTONS, 0),
+    ("p1_short", 0x08D, 0xFF, BUTTONS, 0),
+    ("p1_long", 0x08E, 0xFF, BUTTONS, 0),
+    ("p2_short", 0x08F, 0xFF, BUTTONS, 0),
+    ("p2_long", 0x090, 0xFF, BUTTONS, 0),
+    ("long_press_time", 0x093, 0xFF, None, 1),               # shown 1-5, stored 0-4
+]
+SET_KEYS = {f[0] for f in SET_FIELDS} | {"power_on_line1", "power_on_line2"}
+SET_RANGE = {"backlight_brightness": (1, 6), "utc_offset": (-12, 13), "long_press_time": (1, 5),
+             "menu_exit_time": (1, 30), "gps_report_interval_s": (5, 255), "auto_lock_delay_s": (5, 60),
+             "call_hold_time_s": (0, 61), "active_retries": (1, 8)}
+SPEC_NOTES["settings"] = ("auto_power_off, allow_reset, backlight_duration_raw, utc_offset scaling and "
+                          "several others are marked DERIVED in the spec; verify on the radio")
+
+
+class PlanError(ValueError):
+    pass
+
+
+def _family(mode_raw):
+    return "analog" if mode_raw in (0, 2) else "digital"
+
+
+# (key, offset, mask, enum|"bool"|None, family|None, [duplicate (offset, mask)])
+CH_FIELDS = [
+    ("forbid_tx", 0x18, 0x08, "bool", None, ()),
+    ("power", 0x18, 0x06, POWER, None, ()),
+    ("lone_worker", 0x18, 0x01, "bool", None, ()),
+    ("bandwidth", 0x19, 0x80, BANDWIDTH, None, ()),
+    ("scan_add", 0x19, 0x40, "bool", None, ()),
+    ("scan_list", 0x19, 0x3C, None, None, ()),
+    ("forbid_talkaround", 0x1A, 0x80, "bool", None, ()),
+    ("aprs_rx", 0x1A, 0x04, "bool", None, ()),
+    ("emergency_indicator", 0x1B, 0x80, "bool", None, ()),
+    ("emergency_ack", 0x1B, 0x40, "bool", None, ()),
+    ("emergency_system", 0x1B, 0x1F, None, None, ()),
+    ("squelch", 0x1C, 0xF0, None, None, ()),
+    ("aprs_report", 0x1C, 0x0C, APRS, None, ()),
+    ("rx_squelch_mode", 0x26, 0x70, RXSQL, None, ()),
+    ("step", 0x27, 0xF0, STEP, None, ()),
+    ("signaling", 0x27, 0x0F, SIGNALING, None, ()),
+    ("ptt_id_type", 0x29, 0xF0, PTTID, None, ()),
+    ("radio_id_index", 0x2B, 0xFF, None, None, ()),
+    # analog only
+    ("vox", 0x1D, 0x80, "bool", "analog", ()),
+    ("scramble", 0x1D, 0x40, "bool", "analog", ()),
+    ("compander", 0x1D, 0x20, "bool", "analog", ((0x25, 0x20),)),
+    ("talkback", 0x1D, 0x10, "bool", "analog", ()),
+    ("ptt_id_display", 0x1F, 0x40, "bool", "analog", ((0x26, 0x80),)),
+    ("ptt_id", 0x1F, 0x3F, None, "analog", ()),
+    # digital only
+    ("encryption", 0x1D, 0x80, "bool", "digital", ()),
+    ("short_data_confirm", 0x1D, 0x40, "bool", "digital", ()),
+    ("tdma_direct", 0x1D, 0x20, "bool", "digital", ()),
+    ("timeslot", 0x1D, 0x10, SLOT, "digital", ()),
+    ("color_code", 0x1D, 0x0F, None, "digital", ()),
+    ("private_confirm", 0x1F, 0x40, "bool", "digital", ()),
+    ("rx_group", 0x1F, 0x3F, None, "digital", ()),
+    ("encryption_key", 0x2A, 0xFF, None, "digital", ()),
+]
+CH_KEYS = {f[0] for f in CH_FIELDS}
+REF_KEYS = {"rx_group", "scan_list"}          # may be given by name
+CH_ALLOWED = CH_KEYS | {"number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"}
+
+
+def _rev(enum):
+    return {v: k for k, v in enum.items()}
+
+
+def _unique_ref(names, idx):
+    """name for idx if it is unique among `names` (dict idx->name), else idx."""
+    n = names.get(idx)
+    if n and sum(1 for v in names.values() if v == n) == 1:
+        return n
+    return idx
+
+
+def _resolve_ref(v, names, what, old=None):
+    """Resolve a reference given as number or name. Names are looked up in the *pre-edit* state
+    first (the document was exported before the edit, so a rename in the same edit must not break
+    references), then in the post-edit state."""
+    if isinstance(v, int) and not isinstance(v, bool):
+        return v
+    for table in (old or {}, names):
+        hits = [i for i, n in table.items() if n == v]
+        if len(hits) == 1:
+            return hits[0]
+        if len(hits) > 1:
+            raise PlanError(f"{what} {v!r}: ambiguous name, use the number")
+    raise PlanError(f"{what} {v!r}: no such name")
+
+
+class Codeplug:
+    def __init__(self, image):
+        self.img = image
+
+    # ================================================================ channels
+    def channel_count(self):
+        if not self.img.has(CH_FIRST):
+            return 0
+        p = self.img.page(CH_FIRST)
+        n = p[0] | (p[1] << 8)
+        return 0 if n == 0xFFFF else n
+
+    @staticmethod
+    def _ch_loc(n):
+        if n <= 84:
+            return CH_FIRST, 0x10 + (n - 1) * CH_SIZE
+        return CH_FIRST + 1 + (n - 85) // 85, ((n - 85) % 85) * CH_SIZE
+
+    def _ch_rec(self, n, create=False):
+        pid, off = self._ch_loc(n)
+        if pid > CH_LAST:
+            raise PlanError(f"channel {n} is out of range")
+        return self.img.page(pid, create=create)[off:off + CH_SIZE]
+
+    @staticmethod
+    def _txc_loc(n):
+        if n <= 2047:
+            return TXC_A, (n - 1) * 2
+        return TXC_B, (n & 0x7FF) * 2
+
+    def _tx_index(self, n):
+        pid, off = self._txc_loc(n)
+        if not self.img.has(pid):
+            return 0
+        p = self.img.page(pid)
+        return ((p[off] >> 4) << 8) | p[off + 1]
+
+    def decode_channel(self, rec, n=0, names=None):
+        names = names or {}
+        mode_raw = rec[0x18] >> 4
+        fam = _family(mode_raw)
+        d = {"number": n, "name": decode_str(rec[0:16]),
+             "mode": MODES.get(mode_raw, mode_raw)}
+        try:
+            d["rx"] = decode_freq(rec[0x10:0x14])
+        except CodecError:
+            d["rx"] = "raw:" + bytes(rec[0x10:0x14]).hex()
+        try:
+            d["tx"] = decode_freq(rec[0x14:0x18])
+        except CodecError:
+            d["tx"] = "raw:" + bytes(rec[0x14:0x18]).hex()
+        d["rx_tone"] = decode_tone(rec[0x21:0x23])
+        d["tx_tone"] = decode_tone(rec[0x23:0x25])
+        for key, off, mask, kind, family, _dup in CH_FIELDS:
+            if family and family != fam:
+                continue
+            raw = get_bits(rec, off, mask)
+            if kind == "bool":
+                v = bool(raw)
+            elif isinstance(kind, dict):
+                v = kind.get(raw, raw)
+            else:
+                v = raw
+            if key == "radio_id_index" and raw == 0xFF:
+                v = None
+            elif key == "rx_group" and "rx_groups" in names:
+                v = _unique_ref(names["rx_groups"], raw) if raw else 0
+            elif key == "scan_list" and "scan_lists" in names:
+                v = _unique_ref(names["scan_lists"], raw) if raw else 0
+            d[key] = v
+        return d
+
+    def _apply_channel(self, rec, d, n, names):
+        cur = self.decode_channel(rec, n, names)
+        unknown = set(d) - CH_ALLOWED
+        if unknown:
+            raise PlanError(f"channel {n}: unknown field(s) {sorted(unknown)}")
+        # mode first: it redefines bytes 0x1D / 0x1F
+        if "mode" in d and d["mode"] != cur["mode"]:
+            m = d["mode"]
+            raw = _rev(MODES).get(m, m)
+            if raw not in MODES:
+                raise PlanError(f"channel {n}: bad mode {m!r}")
+            if _family(raw) != _family(rec[0x18] >> 4):
+                rec[0x1D] = 0
+                rec[0x1F] &= 0x80
+                if _family(raw) == "digital":
+                    rec[0x1D] = 0x01          # color code 1, TS1
+            rec[0x18] = (rec[0x18] & 0x0F) | (raw << 4)
+            cur = self.decode_channel(rec, n, names)
+        fam = _family(rec[0x18] >> 4)
+        if "name" in d and d["name"] != cur["name"]:
+            check_ascii(d["name"], 16, f"channel {n} name")
+            rec[0:16] = encode_str(d["name"], 16, pad=0x00, terminate=False)
+        for k, off in (("rx", 0x10), ("tx", 0x14)):
+            if k in d and d[k] != cur[k]:
+                v = d[k]
+                if isinstance(v, str) and v.startswith("raw:"):
+                    rec[off:off + 4] = bytes.fromhex(v[4:])
+                else:
+                    rec[off:off + 4] = encode_freq(v)
+        for k, off in (("rx_tone", 0x21), ("tx_tone", 0x23)):
+            if k in d and d[k] != cur[k]:
+                rec[off:off + 2] = encode_tone(d[k])
+        for key, off, mask, kind, family, dups in CH_FIELDS:
+            if key not in d:
+                continue
+            if family and family != fam:
+                if d[key] not in (None, False, 0):
+                    raise PlanError(f"channel {n}: '{key}' only applies to {family} channels")
+                continue
+            v = d[key]
+            if key in REF_KEYS and not (isinstance(v, int) and not isinstance(v, bool)):
+                tkey = "rx_groups" if key == "rx_group" else "scan_lists"
+                v = _resolve_ref(v, names.get(tkey, {}), f"channel {n} {key}", names.get(tkey + "_old"))
+            if kind == "bool" and not isinstance(v, bool):
+                raise PlanError(f"channel {n}: '{key}' must be true/false")
+            if v == cur.get(key) and type(v) is type(cur.get(key)):
+                continue
+            if key == "radio_id_index" and v is None:
+                raw = 0xFF
+            elif kind == "bool":
+                if not isinstance(v, bool):
+                    raise PlanError(f"channel {n}: '{key}' must be true/false")
+                raw = int(v)
+            elif isinstance(kind, dict):
+                raw = v if isinstance(v, int) and v in kind else _rev(kind).get(v)
+                if raw is None:
+                    raise PlanError(f"channel {n}: '{key}' must be one of {list(kind.values())}, got {v!r}")
+            else:
+                if not isinstance(v, int) or isinstance(v, bool):
+                    raise PlanError(f"channel {n}: '{key}' must be an integer")
+                raw = v
+            try:
+                set_bits(rec, off, mask, raw)
+                for doff, dmask in dups:
+                    set_bits(rec, doff, dmask, raw)
+            except CodecError as e:
+                raise PlanError(f"channel {n}: '{key}': {e}")
+
+    def decode_channels(self, names=None):
+        out = []
+        for n in range(1, self.channel_count() + 1):
+            d = self.decode_channel(self._ch_rec(n), n, names)
+            if self.img.has(TXC_A) or self.img.has(TXC_B):
+                if d["mode"] in ("digital", "fixed_digital"):
+                    idx = self._tx_index(n)
+                    tg = (names or {}).get("talk_groups", {})
+                    d["tx_contact"] = _unique_ref(tg, idx) if idx else 0
+            out.append(d)
+        return out
+
+    def apply_channels(self, chans, names):
+        if len(chans) > MAX_CHANNELS:
+            raise PlanError(f"too many channels ({len(chans)} > {MAX_CHANNELS})")
+        old = self.channel_count()
+        for i, d in enumerate(chans, 1):
+            if "number" in d and d["number"] != i:
+                raise PlanError(
+                    f"channel list position {i} has number {d['number']}: renumbering is not "
+                    "supported (zones/scan lists refer to channels by number). Keep numbers "
+                    "equal to list position.")
+        for i, d in enumerate(chans, 1):
+            d = dict(d)
+            tx_c = d.pop("tx_contact", None)
+            if i > old:                              # new channel: clone previous record as template
+                rec = self._ch_rec(i, create=True)
+                tmpl = bytes(self._ch_rec(i - 1)) if i > 1 else None
+                if tmpl:
+                    rec[:] = tmpl
+                else:
+                    rec[:] = b"\x00" * CH_SIZE
+                    rec[0x18] = 0
+                if "name" not in d or "rx" not in d:
+                    raise PlanError(f"new channel {i} needs at least 'name' and 'rx'")
+                d.setdefault("tx", d["rx"])
+            else:
+                rec = self._ch_rec(i)
+            fam_before = _family(rec[0x18] >> 4)
+            self._apply_channel(rec, d, i, names)
+            self._apply_tx_contact(i, rec, tx_c, names, is_new=i > old,
+                                   mode_changed=_family(rec[0x18] >> 4) != fam_before)
+        for i in range(len(chans) + 1, old + 1):        # removed channels
+            self._ch_rec(i)[:] = b"\xff" * CH_SIZE
+        if len(chans) != old:
+            p = self.img.page(CH_FIRST, create=True)
+            p[0] = len(chans) & 0xFF
+            p[1] = len(chans) >> 8
+
+    def _apply_tx_contact(self, n, rec, value, names, is_new, mode_changed):
+        """Update the per-channel TX contact entry (blocks 0x42/0x43), touching it
+        only when the contact index or the analog/digital flag really changes."""
+        digital = _family(rec[0x18] >> 4) == "digital"
+        pid, off = self._txc_loc(n)
+        have = self.img.has(pid)
+        cur_idx = self._tx_index(n) if have else 0
+        if value is None:
+            if not is_new and not mode_changed:
+                return
+            idx = cur_idx if not is_new else 0
+        elif value == 0:
+            idx = 0
+        else:
+            idx = _resolve_ref(value, names.get("talk_groups", {}), f"channel {n} tx_contact",
+                               names.get("talk_groups_old"))
+        if not 0 <= idx <= 4095:
+            raise PlanError(f"channel {n}: tx_contact {idx} out of range")
+        if have and idx == cur_idx and not (is_new or mode_changed):
+            return
+        p = self.img.page(pid, create=True)
+        b0 = (p[off] & 0x0E) | ((idx >> 8) << 4) | int(digital)
+        b1 = idx & 0xFF
+        if (p[off], p[off + 1]) != (b0, b1):
+            p[off], p[off + 1] = b0, b1
+
+    # ============================================================== talk groups
+    @staticmethod
+    def _tg_fb(n):
+        return 1 if n == 1 else 25 + (n - 2) * 24
+
+    def _tg_geom(self, n):
+        """(entry_start, field_base) for 1-based talk group n in block 0x44."""
+        if n == 1:
+            return 0, 1
+        s = 25 + (n - 2) * 24
+        return s, s
+
+    def _tg_max(self):
+        n = 1
+        while True:
+            s, fb = self._tg_geom(n + 1)
+            if fb + 24 > 0xFFE:
+                return n
+            n += 1
+
+    def decode_talk_groups(self):
+        if not self.img.has(TG_BLOCK):
+            return []
+        p, out = self.img.page(TG_BLOCK), []
+        for n in range(1, self._tg_max() + 1):
+            _, fb = self._tg_geom(n)
+            if p[fb + 1] in (0x00, 0xFF):
+                continue
+            ct = p[fb + 0x15]
+            out.append({"index": n, "name": decode_str(p[fb + 1:fb + 17]),
+                        "id": p[fb + 0x12] | (p[fb + 0x13] << 8) | (p[fb + 0x14] << 16),
+                        "type": CALLTYPE.get(ct, ct)})
+        return out
+
+    def apply_talk_groups(self, tgs):
+        if not tgs and not self.img.has(TG_BLOCK):
+            return
+        p = self.img.page(TG_BLOCK, create=True)
+        cur = {t["index"]: t for t in self.decode_talk_groups()}
+        want, nxt = {}, max(cur, default=0) + 1
+        for t in tgs:
+            idx = t.get("index")
+            if idx is None:
+                idx, nxt = nxt, nxt + 1
+            if not 1 <= idx <= self._tg_max():
+                raise PlanError(f"talk group index {idx} out of range (1..{self._tg_max()}; only block 0x44 is supported)")
+            if idx in want:
+                raise PlanError(f"duplicate talk group index {idx}")
+            bad = set(t) - {"index", "name", "id", "type"}
+            if bad:
+                raise PlanError(f"talk group {idx}: unknown field(s) {sorted(bad)}")
+            want[idx] = t
+        for idx in sorted(set(cur) | set(want)):
+            _, fb = self._tg_geom(idx)
+            if idx not in want:                                   # delete
+                s, _ = self._tg_geom(idx)
+                p[fb:fb + 24] = b"\x00" * 24
+                continue
+            t = want[idx]
+            if idx not in cur:                                    # new: zero entry
+                p[fb:fb + 24] = b"\x00" * 24
+                c = {"name": None, "id": None, "type": None}
+            else:
+                c = cur[idx]
+            if t.get("name") != c["name"]:
+                if not t.get("name"):
+                    raise PlanError(f"talk group {idx} needs a name")
+                check_ascii(t["name"], 16, f"talk group {idx} name")
+                p[fb + 1:fb + 17] = encode_str(t["name"], 16, pad=0x00, terminate=False)
+            if t.get("id") != c["id"]:
+                v = t.get("id")
+                if not isinstance(v, int) or not 0 <= v <= 0xFFFFFF:
+                    raise PlanError(f"talk group {idx}: id must be 0..16777215")
+                p[fb + 0x12:fb + 0x15] = v.to_bytes(3, "little")
+            if t.get("type") != c["type"]:
+                v = t.get("type", "group")
+                raw = _rev(CALLTYPE).get(v, v if v in CALLTYPE else None)
+                if raw is None:
+                    raise PlanError(f"talk group {idx}: type must be one of {list(CALLTYPE.values())}")
+                p[fb + 0x15] = raw
+
+    # =============================================================== radio ids
+    def decode_radio_ids(self):
+        if not self.img.has(RID_BLOCK):
+            return []
+        p = self.img.page(RID_BLOCK)
+        n = p[0] if p[0] != 0xFF else 0
+        out = []
+        for i in range(min(n, 250)):
+            o = 0x10 + i * 16
+            if set(p[o:o + 16]) <= {0, 0xFF}:
+                continue
+            out.append({"index": i + 1, "id": p[o] | (p[o + 1] << 8) | (p[o + 2] << 16),
+                        "name": decode_str(p[o + 3:o + 15])})
+        return out
+
+    def apply_radio_ids(self, rids):
+        if not rids and not self.img.has(RID_BLOCK):
+            return
+        p = self.img.page(RID_BLOCK, create=True)
+        cur = {r["index"]: r for r in self.decode_radio_ids()}
+        want = {}
+        for r in rids:
+            idx = r.get("index") or (max(want, default=max(cur, default=0)) + 1)
+            if not 1 <= idx <= 250:
+                raise PlanError(f"radio id index {idx} out of range")
+            if idx in want:
+                raise PlanError(f"duplicate radio id index {idx}")
+            if set(r) - {"index", "id", "name"}:
+                raise PlanError(f"radio id {idx}: unknown field(s)")
+            want[idx] = r
+        for idx in sorted(set(cur) | set(want)):
+            o = 0x10 + (idx - 1) * 16
+            if idx not in want:
+                p[o:o + 16] = b"\x00" * 16
+                continue
+            r, c = want[idx], cur.get(idx, {"id": None, "name": None})
+            if idx not in cur:
+                p[o:o + 16] = b"\x00" * 16
+            if r.get("id") != c["id"]:
+                v = r.get("id")
+                if not isinstance(v, int) or not 0 <= v <= 0xFFFFFF:
+                    raise PlanError(f"radio id {idx}: id must be 0..16777215")
+                p[o:o + 3] = v.to_bytes(3, "little")
+            if r.get("name") != c["name"]:
+                check_ascii(r.get("name") or "", 11, f"radio id {idx} name")
+                p[o + 3:o + 15] = encode_str(r.get("name") or "", 12, pad=0x00)
+        top = max(want, default=0)
+        if p[0] != top and (top or p[0] not in (0, 0xFF)):
+            p[0] = top
+
+    # ================================================================ rx groups
+    def decode_rx_groups(self):
+        if not self.img.has(RXG_BLOCK):
+            return []
+        p = self.img.page(RXG_BLOCK)
+        mask = int.from_bytes(bytes(p[0:4]), "little")
+        out = []
+        for i in range(32):
+            if not mask >> i & 1:
+                continue
+            o = 0x11 + i * 109
+            ids = []
+            for s in range(32):
+                v = int.from_bytes(bytes(p[o + 11 + s * 3:o + 14 + s * 3]), "little")
+                if v in (0, 0xFFFFFF):
+                    break
+                ids.append(v)
+            out.append({"index": i + 1, "name": decode_str(p[o:o + 11]), "ids": ids})
+        return out
+
+    def apply_rx_groups(self, groups):
+        if not groups and not self.img.has(RXG_BLOCK):
+            return
+        p = self.img.page(RXG_BLOCK, create=True)
+        cur = {g["index"]: g for g in self.decode_rx_groups()}
+        want = {}
+        for g in groups:
+            idx = g.get("index") or (max(want, default=max(cur, default=0)) + 1)
+            if not 1 <= idx <= 32:
+                raise PlanError(f"rx group index {idx} out of range (1..32)")
+            if idx in want:
+                raise PlanError(f"duplicate rx group index {idx}")
+            if set(g) - {"index", "name", "ids"}:
+                raise PlanError(f"rx group {idx}: unknown field(s)")
+            want[idx] = g
+        for idx in sorted(set(cur) | set(want)):
+            o = 0x11 + (idx - 1) * 109
+            if idx not in want:
+                p[o:o + 109] = b"\xff" * 109
+                continue
+            g, c = want[idx], cur.get(idx, {"name": None, "ids": None})
+            if idx not in cur:
+                p[o:o + 109] = b"\x00" * 109
+            if g.get("name") != c["name"]:
+                check_ascii(g.get("name") or "", 11, f"rx group {idx} name")
+                p[o:o + 11] = encode_str(g.get("name") or "", 11, pad=0x00, terminate=False)
+            ids = g.get("ids", [])
+            if ids != c["ids"]:
+                if len(ids) > 32 or any(not isinstance(v, int) or not 1 <= v <= 0xFFFFFE for v in ids):
+                    raise PlanError(f"rx group {idx}: up to 32 DMR ids in 1..16777214")
+                blob = b"".join(v.to_bytes(3, "little") for v in ids) + b"\x00" * (3 * (32 - len(ids)))
+                p[o + 11:o + 107] = blob
+        mask = 0
+        for i in want:
+            mask |= 1 << (i - 1)
+        old = int.from_bytes(bytes(p[0:4]), "little")
+        if old != mask:
+            p[0:4] = mask.to_bytes(4, "little")
+
+    # ================================================================== zones
+    def zone_count(self):
+        if not self.img.has(ZONE_FIRST):
+            return 0
+        n = self.img.page(ZONE_FIRST)[0]
+        return 0 if n == 0xFF else n
+
+    @staticmethod
+    def _zone_loc(n):
+        i = n - 1
+        return ZONE_FIRST + i // ZONES_PER_BLOCK, (16 if i < ZONES_PER_BLOCK else 0) + (i % ZONES_PER_BLOCK) * ZONE_SIZE
+
+    def decode_zones(self):
+        out = []
+        for n in range(1, self.zone_count() + 1):
+            pid, off = self._zone_loc(n)
+            if not self.img.has(pid):
+                break
+            r = self.img.page(pid)[off:off + ZONE_SIZE]
+            chans = []
+            for i in range(min(r[0x10], 64)):
+                v = r[0x11 + i * 2] | (r[0x12 + i * 2] << 8)
+                if v in (0, 0xFFFF):
+                    break
+                chans.append(v)
+            out.append({"number": n, "name": decode_str(r[0:11]), "channels": chans})
+        return out
+
+    def apply_zones(self, zones):
+        if len(zones) > MAX_ZONES:
+            raise PlanError(f"too many zones ({len(zones)} > {MAX_ZONES})")
+        old = self.zone_count()
+        for i, z in enumerate(zones, 1):
+            if set(z) - {"number", "name", "channels"}:
+                raise PlanError(f"zone {i}: unknown field(s) {sorted(set(z) - {'number', 'name', 'channels'})}")
+            if "number" in z and z["number"] != i:
+                raise PlanError(f"zone list position {i} has number {z['number']}; keep numbers equal to list position")
+            pid, off = self._zone_loc(i)
+            if pid > ZONE_LAST:
+                raise PlanError(f"zone {i}: out of range")
+            page = self.img.page(pid, create=True)
+            r = page[off:off + ZONE_SIZE]
+            if i > old:
+                r[:] = b"\xff" * ZONE_SIZE
+            cur = self.decode_zones()[i - 1] if i <= old else {"name": None, "channels": None}
+            if z.get("name") != cur["name"]:
+                if not z.get("name"):
+                    raise PlanError(f"zone {i} needs a name")
+                check_ascii(z["name"], 11, f"zone {i} name")
+                r[0:11] = encode_str(z["name"], 11, pad=0xFF, terminate=False)
+            ch = z.get("channels", [])
+            if ch != cur["channels"]:
+                if len(ch) > 64:
+                    raise PlanError(f"zone {i}: at most 64 channels")
+                if any(not isinstance(c, int) or not 1 <= c <= MAX_CHANNELS for c in ch):
+                    raise PlanError(f"zone {i}: channel numbers must be integers 1..{MAX_CHANNELS}")
+                r[0x10] = len(ch)
+                r[0x11:0x91] = b"".join(c.to_bytes(2, "little") for c in ch) + b"\xff" * (128 - 2 * len(ch))
+        for i in range(len(zones) + 1, old + 1):
+            pid, off = self._zone_loc(i)
+            self.img.page(pid)[off:off + ZONE_SIZE] = b"\xff" * ZONE_SIZE
+        if len(zones) != old:
+            self.img.page(ZONE_FIRST, create=True)[0] = len(zones)
+
+    # ============================================================== scan lists
+    def decode_scan_lists(self):
+        if not self.img.has(SCAN_BLOCK):
+            return []
+        p = self.img.page(SCAN_BLOCK)
+        n = p[0] if p[0] != 0xFF else 0
+        out = []
+        for i in range(1, min(n, 71) + 1):
+            o = 57 * i - 56
+            if o + 57 > 0xFFF:
+                break
+            chans = []
+            for s in range(15):
+                v = p[o + 0x1A + s * 2] | (p[o + 0x1B + s * 2] << 8)
+                if v in (0, 0xFFFF):
+                    break
+                chans.append(v)
+            out.append({"index": i, "name": decode_str(p[o:o + 11]), "channels": chans})
+        return out
+
+
+
+    SCAN_MAX = 32
+    SCAN_SLOTS = 15
+
+    def apply_scan_lists(self, lists):
+        """Edit scan lists. Layout confirmed against 25 CPS-written lists on real hardware:
+        name(11) at +0, count at +0x0B = channels+1, channel numbers (u16 LE, 0-filled) at +0x1A,
+        15 slots. Every other byte of a record is preserved."""
+        if not lists and not self.img.has(SCAN_BLOCK):
+            return
+        if len(lists) > self.SCAN_MAX:
+            raise PlanError(f"too many scan lists ({len(lists)} > {self.SCAN_MAX})")
+        p = self.img.page(SCAN_BLOCK, create=True)
+        old = p[0] if p[0] != 0xFF else 0
+        cur = {s["index"]: s for s in self.decode_scan_lists()}
+        for i, sl in enumerate(lists, 1):
+            if set(sl) - {"index", "name", "channels"}:
+                raise PlanError(f"scan list {i}: unknown field(s) {sorted(set(sl) - {'index', 'name', 'channels'})}")
+            if "index" in sl and sl["index"] != i:
+                raise PlanError(f"scan list position {i} has index {sl['index']}: channels refer to scan lists by "
+                                "number, so renumbering is refused; keep index == position")
+            o = 57 * i - 56
+            rec = p[o:o + 57]
+            if i > old:
+                rec[:] = bytes(p[57 * old - 56:57 * old + 1]) if old else b"\x00" * 57
+                rec[0:11] = b"\x00" * 11
+                rec[0x0B] = 1
+                rec[0x1A:0x38] = b"\x00" * 30
+            c = cur.get(i, {"name": None, "channels": None})
+            if sl.get("name") != c["name"]:
+                if not sl.get("name"):
+                    raise PlanError(f"scan list {i} needs a name")
+                check_ascii(sl["name"], 11, f"scan list {i} name")
+                rec[0:11] = encode_str(sl["name"], 11, pad=0x00, terminate=False)
+            ch = sl.get("channels", [])
+            if ch != c["channels"]:
+                if len(ch) > self.SCAN_SLOTS:
+                    raise PlanError(f"scan list {i}: at most {self.SCAN_SLOTS} channels")
+                if any(not isinstance(x, int) or isinstance(x, bool) or not 1 <= x <= MAX_CHANNELS for x in ch):
+                    raise PlanError(f"scan list {i}: channel numbers must be integers 1..{MAX_CHANNELS}")
+                rec[0x0B] = len(ch) + 1
+                rec[0x1A:0x38] = b"".join(x.to_bytes(2, "little") for x in ch) + b"\x00" * (30 - 2 * len(ch))
+        for i in range(len(lists) + 1, old + 1):
+            o = 57 * i - 56
+            p[o:o + 57] = b"\x00" * 57
+        if len(lists) != old:
+            p[0] = len(lists)
+
+    # ============================================================ radio settings
+    def decode_settings(self):
+        if not self.img.has(SET_BLOCK):
+            return {}
+        p = self.img.page(SET_BLOCK)
+        d = {"power_on_line1": decode_str(p[0x001:0x00F]), "power_on_line2": decode_str(p[0x00F:0x01D])}
+        for key, off, mask, kind, add in SET_FIELDS:
+            raw = get_bits(p, off, mask)
+            if kind == "bool":
+                v = bool(raw)
+            elif isinstance(kind, dict):
+                v = kind.get(raw, raw)
+            else:
+                v = raw + add
+            d[key] = v
+        return d
+
+    def apply_settings(self, new):
+        if not new:
+            return
+        bad = set(new) - SET_KEYS
+        if bad:
+            raise PlanError(f"settings: unknown field(s) {sorted(bad)}")
+        p = self.img.page(SET_BLOCK)
+        cur = self.decode_settings()
+        for k, off, size in (("power_on_line1", 0x001, 14), ("power_on_line2", 0x00F, 14)):
+            if k in new and new[k] != cur[k]:
+                check_ascii(new[k] or "", 13, f"settings {k}")
+                p[off:off + size] = encode_str(new[k] or "", size, pad=0x00)
+        for key, off, mask, kind, add in SET_FIELDS:
+            if key not in new:
+                continue
+            v = new[key]
+            if kind == "bool" and not isinstance(v, bool):
+                raise PlanError(f"settings: '{key}' must be true/false")
+            if isinstance(v, bool) and kind != "bool":
+                raise PlanError(f"settings: '{key}' must not be true/false")
+            if v == cur[key] and type(v) is type(cur[key]):
+                continue
+            if kind == "bool":
+                raw = int(v)
+            elif isinstance(kind, dict):
+                raw = v if isinstance(v, int) and v in kind else _rev(kind).get(v)
+                if raw is None:
+                    raise PlanError(f"settings: '{key}' must be one of {list(kind.values())}, got {v!r}")
+            else:
+                if not isinstance(v, int) or isinstance(v, bool):
+                    raise PlanError(f"settings: '{key}' must be an integer")
+                lo, hi = SET_RANGE.get(key, (0 + add, (mask >> shift_of(mask)) + add))
+                if not lo <= v <= hi:
+                    raise PlanError(f"settings: '{key}' must be {lo}..{hi}, got {v}")
+                raw = v - add
+            set_bits(p, off, mask, raw)
+
+    # ============================================================ export/apply
+    def _names(self):
+        return {
+            "talk_groups": {t["index"]: t["name"] for t in self.decode_talk_groups()},
+            "rx_groups": {g["index"]: g["name"] for g in self.decode_rx_groups()},
+            "scan_lists": {s["index"]: s["name"] for s in self.decode_scan_lists()},
+        }
+
+    def export(self):
+        names = self._names()
+        meta = self.img.meta
+        return {
+            "radio": {"model": meta.get("model"), "firmware": meta.get("firmware"),
+                      "image_sha256": self.img.sha256()},
+            "settings": self.decode_settings(),
+            "radio_ids": self.decode_radio_ids(),
+            "talk_groups": self.decode_talk_groups(),
+            "rx_groups": self.decode_rx_groups(),
+            "scan_lists": self.decode_scan_lists(),
+            "zones": self.decode_zones(),
+            "channels": self.decode_channels(names),
+        }
+
+    SECTIONS = ("settings", "radio_ids", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+
+    def apply(self, doc):
+        """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
+        extra = set(doc) - {"radio", "scan_lists", *self.SECTIONS}
+        if extra:
+            raise PlanError(f"unknown top-level key(s): {sorted(extra)}")
+        old_names = self._names()                   # before any edit: exported names refer to this state
+        if "scan_lists" in doc:
+            self.apply_scan_lists(doc["scan_lists"])
+        if "settings" in doc:
+            self.apply_settings(doc["settings"])
+        if "talk_groups" in doc:
+            self.apply_talk_groups(doc["talk_groups"])
+        if "rx_groups" in doc:
+            self.apply_rx_groups(doc["rx_groups"])
+        if "radio_ids" in doc:
+            self.apply_radio_ids(doc["radio_ids"])
+        names = self._names()                       # after talk/rx groups are applied
+        names.update({k + "_old": v for k, v in old_names.items()})
+        if "channels" in doc:
+            self.apply_channels(doc["channels"], names)
+        if "zones" in doc:
+            self.apply_zones(doc["zones"])
+
+    # ================================================================== checks
+    def check(self):
+        """Cross-reference problems in the current image. Returns list of strings."""
+        probs = []
+        nch = self.channel_count()
+        tg = {t["index"] for t in self.decode_talk_groups()}
+        rxg = {g["index"] for g in self.decode_rx_groups()}
+        rids = {r["index"] for r in self.decode_radio_ids()}
+        for z in self.decode_zones():
+            for c in z["channels"]:
+                if c > nch:
+                    probs.append(f"zone {z['number']} '{z['name']}': channel {c} does not exist (only {nch} channels)")
+        for sl in self.decode_scan_lists():
+            for c in sl["channels"]:
+                if c > nch:
+                    probs.append(f"scan list {sl['index']} '{sl['name']}': channel {c} does not exist (only {nch} channels)")
+        for d in self.decode_channels():
+            if d["mode"] in ("digital", "fixed_digital"):
+                idx = self._tx_index(d["number"])
+                if idx and idx not in tg:
+                    probs.append(f"channel {d['number']} '{d['name']}': tx contact index {idx} is not a defined talk group")
+                if d.get("rx_group") and d["rx_group"] not in rxg:
+                    probs.append(f"channel {d['number']} '{d['name']}': rx group {d['rx_group']} is not defined")
+            r = d.get("radio_id_index")
+            if r not in (None,) and rids and r not in rids and (r + 1) not in rids:
+                probs.append(f"channel {d['number']} '{d['name']}': radio id index {r} matches no radio id")
+        return probs

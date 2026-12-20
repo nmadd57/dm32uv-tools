@@ -1,0 +1,605 @@
+{
+ "scenarios": [
+  {
+   "name": "rename_channel",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      4,
+      "name"
+     ],
+     "value": "RENAMED CH"
+    }
+   ]
+  },
+  {
+   "name": "channel_fields",
+   "steps": [
+    {
+     "update": [
+      "channels",
+      5
+     ],
+     "values": {
+      "rx": 145.455,
+      "tx_tone": "127.3",
+      "rx_tone": "D023N",
+      "power": "low",
+      "squelch": 5,
+      "bandwidth": "12.5k",
+      "vox": true,
+      "compander": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "digital_fields",
+   "steps": [
+    {
+     "update": [
+      "channels",
+      0
+     ],
+     "values": {
+      "color_code": 7,
+      "timeslot": "TS2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "mode_analog_to_digital",
+   "steps": [
+    {
+     "update": [
+      "channels",
+      30
+     ],
+     "remove": [
+      "vox",
+      "scramble",
+      "compander",
+      "talkback",
+      "ptt_id_display",
+      "ptt_id"
+     ],
+     "values": {
+      "mode": "digital",
+      "color_code": 2,
+      "timeslot": "TS1",
+      "encryption": false,
+      "short_data_confirm": false,
+      "tdma_direct": false,
+      "private_confirm": false,
+      "rx_group": 0,
+      "encryption_key": 0,
+      "tx_contact": "TG LOCAL"
+     }
+    }
+   ]
+  },
+  {
+   "name": "add_analog",
+   "steps": [
+    {
+     "op": "add_channel",
+     "args": {
+      "name": "NEW FM",
+      "rx": 146.52,
+      "rx_tone": "100.0"
+     }
+    }
+   ]
+  },
+  {
+   "name": "add_dmr_new_tg",
+   "steps": [
+    {
+     "op": "add_dmr_channel",
+     "args": {
+      "name": "DMR T",
+      "rx": 441.0,
+      "tg_name": "Fresh",
+      "tg_id": 3100,
+      "color_code": 3,
+      "timeslot": "TS2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "add_dmr_existing_tg_twice",
+   "steps": [
+    {
+     "op": "add_dmr_channel",
+     "args": {
+      "name": "DMR A",
+      "rx": 441.0,
+      "tg_name": "Fresh",
+      "tg_id": 3100
+     }
+    },
+    {
+     "op": "add_dmr_channel",
+     "args": {
+      "name": "DMR B",
+      "rx": 441.1,
+      "tg_name": "Fresh again",
+      "tg_id": 3100
+     }
+    }
+   ]
+  },
+  {
+   "name": "add_dmr_rx_group",
+   "steps": [
+    {
+     "op": "add_dmr_channel",
+     "args": {
+      "name": "DMR RXG",
+      "rx": 441.2,
+      "tg": "TG WORLD",
+      "rx_group": [
+       91,
+       4001,
+       7777
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_channels",
+   "steps": [
+    {
+     "op": "remove_channels",
+     "args": {
+      "numbers": [
+       6,
+       7
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_many",
+   "steps": [
+    {
+     "op": "remove_channels",
+     "args": {
+      "numbers": [
+       1,
+       6,
+       7,
+       27,
+       60
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "add_talk_group",
+   "steps": [
+    {
+     "op": "find_or_add_talk_group",
+     "args": {
+      "name": "NEWTG",
+      "dmr_id": 4242
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_talk_group_reassign",
+   "steps": [
+    {
+     "op": "remove_talk_group",
+     "args": {
+      "ref": 1,
+      "reassign": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "add_zone",
+   "steps": [
+    {
+     "op": "add_zone",
+     "args": {
+      "name": "MYZONE",
+      "channels": [
+       1,
+       2
+      ]
+     }
+    },
+    {
+     "op": "zone_add_channels",
+     "args": {
+      "ref": "MYZONE",
+      "channels": [
+       3,
+       3,
+       4
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_zone",
+   "steps": [
+    {
+     "op": "remove_zone",
+     "args": {
+      "ref": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "settings",
+   "steps": [
+    {
+     "update": [
+      "settings"
+     ],
+     "values": {
+      "power_on_line1": "HELLO",
+      "backlight_brightness": 3,
+      "sk1_short": "flashlight",
+      "callsign_colour": "red",
+      "gps_enabled": false,
+      "utc_offset": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "scan_list_edit",
+   "steps": [
+    {
+     "update": [
+      "scan_lists",
+      0
+     ],
+     "values": {
+      "channels": [
+       5,
+       6,
+       7
+      ],
+      "name": "RENAMED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "scan_list_new",
+   "steps": [
+    {
+     "op": "add_scan_list",
+     "args": {
+      "name": "NEWLIST",
+      "channels": [
+       1,
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "rx_group_ids",
+   "steps": [
+    {
+     "set": [
+      "rx_groups",
+      0,
+      "ids"
+     ],
+     "value": [
+      91,
+      3100
+     ]
+    }
+   ]
+  },
+  {
+   "name": "radio_id_rename",
+   "steps": [
+    {
+     "set": [
+      "radio_ids",
+      0,
+      "name"
+     ],
+     "value": "ME"
+    }
+   ]
+  },
+  {
+   "name": "full_width_names",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      0,
+      "name"
+     ],
+     "value": "ABCDEFGHIJKLMNOP"
+    },
+    {
+     "set": [
+      "zones",
+      0,
+      "name"
+     ],
+     "value": "ABCDEFGHIJK"
+    },
+    {
+     "set": [
+      "talk_groups",
+      0,
+      "name"
+     ],
+     "value": "ABCDEFGHIJKLMNOP"
+    }
+   ]
+  },
+  {
+   "name": "noop",
+   "steps": []
+  }
+ ],
+ "errors": [
+  {
+   "name": "freq_out_of_range",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      5,
+      "rx"
+     ],
+     "value": 1000.0
+    }
+   ]
+  },
+  {
+   "name": "name_too_long",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      5,
+      "name"
+     ],
+     "value": "ABCDEFGHIJKLMNOPQ"
+    }
+   ]
+  },
+  {
+   "name": "name_non_ascii",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      5,
+      "name"
+     ],
+     "value": "caf\u00e9"
+    }
+   ]
+  },
+  {
+   "name": "analog_field_on_digital",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      0,
+      "vox"
+     ],
+     "value": true
+    }
+   ]
+  },
+  {
+   "name": "bad_tone",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      5,
+      "tx_tone"
+     ],
+     "value": "D999N"
+    }
+   ]
+  },
+  {
+   "name": "bad_enum",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      5,
+      "power"
+     ],
+     "value": "turbo"
+    }
+   ]
+  },
+  {
+   "name": "int_out_of_range",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      5,
+      "squelch"
+     ],
+     "value": 99
+    }
+   ]
+  },
+  {
+   "name": "unknown_field",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      5,
+      "bogus"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "bool_must_be_bool",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      5,
+      "forbid_tx"
+     ],
+     "value": "yes"
+    }
+   ]
+  },
+  {
+   "name": "settings_bool_strict",
+   "steps": [
+    {
+     "set": [
+      "settings",
+      "gps_enabled"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "settings_range",
+   "steps": [
+    {
+     "set": [
+      "settings",
+      "backlight_brightness"
+     ],
+     "value": 9
+    }
+   ]
+  },
+  {
+   "name": "settings_unknown",
+   "steps": [
+    {
+     "set": [
+      "settings",
+      "bogus"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "renumbering_refused",
+   "steps": [
+    {
+     "op": "__pop_first_channel"
+    }
+   ]
+  },
+  {
+   "name": "scan_list_too_many",
+   "steps": [
+    {
+     "set": [
+      "scan_lists",
+      0,
+      "channels"
+     ],
+     "value": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ]
+    }
+   ]
+  },
+  {
+   "name": "zone_channel_range",
+   "steps": [
+    {
+     "set": [
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": [
+      9999
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_group_in_use",
+   "steps": [
+    {
+     "op": "remove_talk_group",
+     "args": {
+      "ref": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_missing_channel",
+   "steps": [
+    {
+     "op": "remove_channels",
+     "args": {
+      "numbers": [
+       9999
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "unknown_talk_group_name",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      0,
+      "tx_contact"
+     ],
+     "value": "NOPE"
+    }
+   ]
+  }
+ ]
+}

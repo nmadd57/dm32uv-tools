@@ -1,0 +1,67 @@
+# Android app: design
+
+Goal: configure channels, radio settings, DMR channels and talk groups; share channels by QR; back up and
+restore the radio. This repository is the reference implementation and test oracle; the app is a port.
+
+## Constraints that shape the design
+* Radio link is the CH340 USB-serial programming cable (115200 8N1, 4 KB pages, ~80 s for a full read).
+  The phone needs a USB-OTG adapter. Library: `mik3y/usb-serial-for-android` (supports CH340).
+* The radio has no wireless programming path; the app must hold the USB connection for the whole read/write
+  and survive being backgrounded (foreground service while connected).
+* Writes are page-atomic (4 KB) but a multi-page edit is not transactional: a disconnect mid-write can leave
+  e.g. a channel block updated and the zone block not. The app must therefore always keep a pre-write backup
+  and offer "restore" when it detects an interrupted write.
+
+## Decision (taken): Kotlin port of the core
+The core is ported (`android/core`) and verified against the Python reference; the table records why.
+
+## Options that were weighed
+| Option | For | Against |
+|---|---|---|
+| **A. Port `dm32/` to Kotlin (recommended)** | small APK, no runtime, idiomatic, easy to contribute to | ~1,500 lines to port; risk of divergence |
+| B. Embed this Python with Chaquopy | zero duplicate logic | +15-20 MB, Python-on-Android build complexity, callback bridge for serial |
+
+Divergence risk in A is controlled by the golden vectors (`tools/make_vectors.py`): the Kotlin core must
+reproduce, for each scenario, the same changed-page set and final image SHA-256, plus the codec and share
+vectors. The Python suite stays the source of truth.
+
+## Modules (option A)
+    core/   pure Kotlin/JVM, no Android deps: codec, Image, Codeplug (patch encoders), ops, share, bundle
+    link/   Radio protocol over an interface SerialPort { read, write, close }; a SimSerial for tests
+    app/    Android: USB permission + SerialPort impl, Compose UI, ML Kit QR scan, ZXing QR render
+
+`core` and `link` are unit-tested on the JVM against the vectors and the simulator, so most of the app is
+verifiable without a phone or a radio.
+
+## Screens
+1. **Connect**: detect cable, request USB permission, identify radio (model/firmware), "Read radio".
+2. **Channels**: list/search; edit; add analog; add DMR (talk group picker, color code, slot); delete (with the
+   zone/scan-list renumbering preview); multi-select -> Share.
+3. **Zones / Scan lists / Talk groups / RX groups / Radio IDs**.
+4. **Settings**: power-on text, display, GPS, key assignments.
+5. **Share**: show QR (animated if multi-part); scan QR -> preview what will be added -> import.
+6. **Backup / Restore**: `.dm32bak` through the system file picker / share sheet; restore shows the page diff.
+7. **Review & write**: field-level diff, page list, "Write" with progress; verify and power-cycle prompt.
+
+## Safety rules (implemented in `core/Writer.kt`, tested against the simulator)
+* Work on an in-memory copy of a full read; a write is refused if the radio no longer matches that read.
+* Edits write only changed pages from an allow-list of blocks, each verified by read-back; calibration
+  (block 0x02) is never written. The firmware string must match the base read.
+* Restore writes any config block of a verified backup (same model and firmware) except calibration, and the
+  app never offers to restore calibration at all (the CLI has an explicit opt-in).
+* The app saves a `.dm32bak` safety backup to its private storage on every radio read.
+* All imported data (QR, backups) is untrusted: sizes capped, checksums verified, unknown fields rejected,
+  and everything still passes the normal codeplug validation before it can reach a page.
+* A failed or interrupted write is not transactional across blocks: read the radio again and compare.
+
+## Status
+* `core`: done and verified byte-for-byte against the Python reference (21 edit scenarios, 18 must-reject
+  cases, codec/share vectors) plus simulator tests for read, write, backup and restore.
+* `app`: first version, compiled by CI. The USB layer, camera QR scanning and the UI have **not** been
+  exercised on a phone. The demo radio (simulator) exercises everything except USB and camera.
+* Keep the app in the foreground during transfers (the screen is held awake); there is no foreground
+  service yet.
+
+## Not built yet (in the reference too)
+Contact database (92-byte entries, 4.4 MB region) editing and CSV import, remaining settings (APRS,
+menus, one-key/Fun+), DTMF, emergency systems, encryption keys, boot image.

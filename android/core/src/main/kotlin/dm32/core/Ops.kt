@@ -1,0 +1,197 @@
+package dm32.core
+
+import dm32.core.Codeplug.Companion.MAX_CHANNELS
+import dm32.core.Codeplug.Companion.MAX_ZONES
+
+/**
+ * High-level operations on the exported document (what a UI calls). They keep cross references
+ * consistent and never touch bytes: the result is a document that [Codeplug.apply] validates and patches.
+ */
+object Ops {
+    private fun analogDefaults(): MutableMap<String, Any?> = linkedMapOf(
+        "mode" to "analog", "forbid_tx" to false, "power" to "high", "lone_worker" to false, "bandwidth" to "25k",
+        "scan_add" to false, "scan_list" to 0, "forbid_talkaround" to false, "aprs_rx" to false,
+        "squelch" to 3, "rx_squelch_mode" to "carrier/ctc", "ptt_id_type" to "off", "ptt_id" to 0,
+        "vox" to false, "scramble" to false, "compander" to false, "talkback" to false, "ptt_id_display" to false,
+        "rx_tone" to null, "tx_tone" to null)
+
+    private fun digitalDefaults(): MutableMap<String, Any?> = linkedMapOf(
+        "mode" to "digital", "forbid_tx" to false, "power" to "high", "lone_worker" to false, "bandwidth" to "12.5k",
+        "scan_add" to false, "scan_list" to 0, "forbid_talkaround" to false, "aprs_rx" to false, "squelch" to 3,
+        "rx_squelch_mode" to "carrier/ctc", "ptt_id_type" to "off", "color_code" to 1, "timeslot" to "TS1",
+        "encryption" to false, "short_data_confirm" to false, "tdma_direct" to false,
+        "private_confirm" to false, "rx_group" to 0, "rx_tone" to null, "tx_tone" to null)
+
+    fun defaultsFor(digital: Boolean) = if (digital) digitalDefaults() else analogDefaults()
+
+    private fun section(doc: Doc, name: String): MutableList<Any?> {
+        val v = doc[name]
+        if (v == null) { val l = ArrayList<Any?>(); doc[name] = l; return l }
+        return v.arr()
+    }
+
+    private fun channels(doc: Doc) = doc["channels"].arr()
+
+    fun renumber(doc: Doc) {
+        channels(doc).forEachIndexed { i, c -> c.obj()["number"] = i + 1 }
+        (doc["zones"] as? List<*>)?.forEachIndexed { i, z -> z.obj()["number"] = i + 1 }
+    }
+
+    /** Resolve a reference (name or number) against doc[section] -> index. */
+    fun refIndex(doc: Doc, sec: String, v: Any?, what: String): Int {
+        asInt(v)?.let { return it }
+        val hits = ((doc[sec] as? List<*>) ?: emptyList<Any?>()).map { it.obj() }.filter { it["name"] == v }.map { asInt(it["index"])!! }
+        if (hits.size != 1) throw PlanError("$what '$v': ${if (hits.isEmpty()) "no such name" else "ambiguous, use the number"}")
+        return hits[0]
+    }
+
+    private fun freeIndex(items: List<Any?>, limit: Int, what: String): Int {
+        val used = items.mapNotNull { asInt(it.obj()["index"]) }.toSet()
+        for (i in 1..limit) if (i !in used) return i
+        throw PlanError("no free $what slot")
+    }
+
+    private fun nonNull(m: Map<String, Any?>) = m.filterValues { it != null }
+
+    // ------------------------------------------------------------------ channels
+    /** Append an analog channel (digital ones: use [addDmrChannel]). Returns its number. */
+    fun addChannel(doc: Doc, name: String, rx: Any?, tx: Any? = null, fields: Map<String, Any?> = emptyMap()): Int {
+        if (channels(doc).size >= MAX_CHANNELS) throw PlanError("channel table is full")
+        val f = LinkedHashMap(fields)
+        if (!f.containsKey("mode")) f["mode"] = "analog"
+        if (f["mode"] == "digital" || f["mode"] == "fixed_digital") throw PlanError("use add_dmr_channel for digital channels")
+        val ch = analogDefaults(); ch.putAll(nonNull(f))
+        ch["name"] = name; ch["rx"] = rx; ch["tx"] = tx ?: rx
+        if ((doc["radio_ids"] as? List<*>)?.isNotEmpty() == true && !ch.containsKey("radio_id_index")) ch["radio_id_index"] = 0
+        channels(doc).add(ch)
+        renumber(doc)
+        return channels(doc).size
+    }
+
+    /** Remove channels and renumber; zones and scan lists drop them and follow the renumbering. Returns removed names. */
+    fun removeChannels(doc: Doc, numbers: Collection<Int>): List<String> {
+        val nums = numbers.toSortedSet().toList()
+        val n = channels(doc).size
+        val bad = nums.filter { it !in 1..n }
+        if (bad.isNotEmpty()) throw PlanError("no such channel(s): $bad")
+        val gone = nums.toSet()
+        val newnum = HashMap<Int, Int>()
+        var k = 0
+        for (old in 1..n) if (old !in gone) { k++; newnum[old] = k }
+        val removed = channels(doc).map { it.obj() }.filter { asInt(it["number"]) in gone }.map { it["name"] as String }
+        val kept = channels(doc).filter { asInt(it.obj()["number"]) !in gone }
+        doc["channels"] = ArrayList(kept)
+        for (sec in listOf("zones", "scan_lists"))
+            for (item in (doc[sec] as? List<*>) ?: emptyList<Any?>()) {
+                val m = item.obj()
+                m["channels"] = ArrayList<Any?>(((m["channels"] as? List<*>) ?: emptyList<Any?>()).mapNotNull { newnum[asInt(it)] })
+            }
+        renumber(doc)
+        return removed
+    }
+
+    // ------------------------------------------------------------------ talk groups / rx groups
+    fun findOrAddTalkGroup(doc: Doc, name: String, dmrId: Int, callType: String = "group"): Int {
+        val tgs = section(doc, "talk_groups")
+        for (t in tgs) if (same(t.obj()["id"], dmrId) && t.obj()["type"] == callType) return asInt(t.obj()["index"])!!
+        val idx = freeIndex(tgs, 169, "talk group")
+        tgs.add(linkedMapOf<String, Any?>("index" to idx, "name" to name, "id" to dmrId, "type" to callType))
+        tgs.sortBy { asInt(it.obj()["index"]) }
+        return idx
+    }
+
+    /** Remove a talk group; channels using it must be reassigned (or the call is refused). Returns number reassigned. */
+    fun removeTalkGroup(doc: Doc, ref: Any?, reassign: Any? = null): Int {
+        val idx = refIndex(doc, "talk_groups", ref, "talk group")
+        val users = channels(doc).map { it.obj() }.filter {
+            val tc = it["tx_contact"]
+            !(tc == null || (isInt(tc) && asInt(tc) == 0)) && refIndex(doc, "talk_groups", tc, "tx_contact") == idx
+        }
+        if (users.isNotEmpty() && reassign == null)
+            throw PlanError("talk group $idx is used by channel(s) ${users.map { it["number"] }}; pass a replacement or remove them first")
+        for (c in users) c["tx_contact"] = reassign ?: 0
+        doc["talk_groups"] = ArrayList(doc["talk_groups"].arr().filter { asInt(it.obj()["index"]) != idx })
+        return users.size
+    }
+
+    fun findOrAddRxGroup(doc: Doc, name: String, ids: List<Any?>): Int {
+        val groups = section(doc, "rx_groups")
+        for (g in groups) if (same(g.obj()["ids"], ids)) return asInt(g.obj()["index"])!!
+        val idx = freeIndex(groups, 32, "rx group")
+        groups.add(linkedMapOf<String, Any?>("index" to idx, "name" to name.take(11), "ids" to ArrayList(ids)))
+        groups.sortBy { asInt(it.obj()["index"]) }
+        return idx
+    }
+
+    // ------------------------------------------------------------------ DMR channel
+    /**
+     * Add a digital channel. The transmit talk group is either an existing one (`tg`: name or number) or
+     * (tgName, tgId[, tgType]) which is created if no talk group has that ID/type yet. `rxGroup` is an
+     * existing group (name/number) or a list of DMR IDs (a group is found or created).
+     */
+    fun addDmrChannel(doc: Doc, name: String, rx: Any?, tx: Any? = null, colorCode: Int = 1, timeslot: String = "TS1",
+                      tgName: String? = null, tgId: Int? = null, tgType: String = "group", tg: Any? = null,
+                      rxGroup: Any? = null, fields: Map<String, Any?> = emptyMap()): Int {
+        if (channels(doc).size >= MAX_CHANNELS) throw PlanError("channel table is full")
+        val tgIdx = when {
+            tg != null -> refIndex(doc, "talk_groups", tg, "talk group")
+            tgId != null -> findOrAddTalkGroup(doc, tgName ?: "TG $tgId", tgId, tgType)
+            else -> 0
+        }
+        var rxg = 0
+        if (rxGroup != null) {
+            rxg = if (rxGroup is List<*>) findOrAddRxGroup(doc, "RXG $name".take(11), rxGroup)
+            else refIndex(doc, "rx_groups", rxGroup, "rx group")
+        }
+        val ch = digitalDefaults(); ch.putAll(nonNull(fields))
+        ch["name"] = name; ch["rx"] = rx; ch["tx"] = tx ?: rx; ch["color_code"] = colorCode; ch["timeslot"] = timeslot
+        ch["rx_group"] = rxg; ch["tx_contact"] = tgIdx
+        if ((doc["radio_ids"] as? List<*>)?.isNotEmpty() == true && !ch.containsKey("radio_id_index")) ch["radio_id_index"] = 0
+        channels(doc).add(ch)
+        renumber(doc)
+        return channels(doc).size
+    }
+
+    // ------------------------------------------------------------------ zones
+    fun addZone(doc: Doc, name: String, chans: List<Int> = emptyList()): Int {
+        val zones = section(doc, "zones")
+        if (zones.size >= MAX_ZONES) throw PlanError("zone table is full")
+        zones.add(linkedMapOf<String, Any?>("number" to zones.size + 1, "name" to name, "channels" to ArrayList<Any?>(chans)))
+        return zones.size
+    }
+
+    fun zoneBy(doc: Doc, ref: Any?): MutableMap<String, Any?> {
+        val zs = (doc["zones"] as? List<*>) ?: emptyList<Any?>()
+        asInt(ref)?.let {
+            if (it !in 1..zs.size) throw PlanError("no zone $it")
+            return zs[it - 1].obj()
+        }
+        val hits = zs.map { it.obj() }.filter { it["name"] == ref }
+        if (hits.size != 1) throw PlanError("zone '$ref': ${if (hits.isEmpty()) "no such zone" else "ambiguous"}")
+        return hits[0]
+    }
+
+    fun zoneAddChannels(doc: Doc, ref: Any?, chans: List<Int>) {
+        val z = zoneBy(doc, ref)
+        val list = z["channels"].arr()
+        for (c in chans) {
+            if (c !in 1..channels(doc).size) throw PlanError("no such channel $c")
+            if (list.none { asInt(it) == c }) list.add(c)
+        }
+        if (list.size > 64) throw PlanError("a zone holds at most 64 channels")
+    }
+
+    fun removeZone(doc: Doc, ref: Any?) {
+        val z = zoneBy(doc, ref)
+        val zones = doc["zones"].arr()
+        zones.removeAll { it === z }
+        zones.forEachIndexed { i, zz -> zz.obj()["number"] = i + 1 }
+    }
+
+    // ------------------------------------------------------------------ scan lists
+    fun addScanList(doc: Doc, name: String, chans: List<Int> = emptyList()): Int {
+        val sl = section(doc, "scan_lists")
+        sl.add(linkedMapOf<String, Any?>("index" to sl.size + 1, "name" to name, "channels" to ArrayList<Any?>(chans)))
+        return sl.size
+    }
+}

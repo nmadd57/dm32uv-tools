@@ -1,0 +1,94 @@
+"""A deterministic, fictional codeplug used for tests and test vectors (no real user data).
+
+`build()` returns (raw_config_region, meta). The layout mirrors a real radio: logical blocks live at
+shuffled physical pages, the same set of blocks exists, names use the radio's full-width fields.
+"""
+import random
+from .image import Image, PAGE, NPAGES, SIZE
+from .codeplug import Codeplug
+
+RADIO_ID = 3100001
+TG_LOCAL, TG_WORLD = "TG LOCAL", "TG WORLD"
+FIRMWARE = "DM32.NRF.01.049"
+
+BLOCKS = ([0x02, 0x04, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67])
+
+
+def _blank(raw):
+    rnd = random.Random(20260101)
+    slots = list(range(NPAGES))
+    rnd.shuffle(slots)
+    for pid, slot in zip(BLOCKS, slots):
+        o = slot * PAGE
+        fill = 0xFF if (0x42 <= pid <= 0x43 or 0x5C <= pid <= 0x64) else 0x00
+        raw[o:o + PAGE] = bytes([fill]) * PAGE
+        raw[o + 0xFFF] = pid
+        if pid == 0x02:                                   # fake calibration
+            raw[o:o + 0xFFF] = bytes(rnd.randrange(256) for _ in range(0xFFF))
+
+
+def _document():
+    chans = []
+    def analog(name, rx, tx, tone=None, **kw):
+        c = dict(name=name, mode="analog", rx=rx, tx=tx, rx_tone=None, tx_tone=tone, power="high",
+                 bandwidth="25k", squelch=3, radio_id_index=0)
+        c.update(kw); chans.append(c)
+    def digital(name, rx, tx, tg, cc=1, slot="TS1", rxg=0, **kw):
+        c = dict(name=name, mode="digital", rx=rx, tx=tx, power="high", bandwidth="12.5k", squelch=3,
+                 color_code=cc, timeslot=slot, tx_contact=tg, rx_group=rxg, radio_id_index=0)
+        c.update(kw); chans.append(c)
+    for i in range(4):
+        digital(f"OPS DMR {i + 1}", 451.8125 + i * 0.025, 451.8125 + i * 0.025, 1, cc=1 + i % 2, slot="TS1" if i < 3 else "TS2", rxg=1 + i % 2)
+    reps = [(145.45, 144.85, "74.4"), (145.37, 144.77, "136.5"), (147.315, 147.915, "100.0"), (145.41, 144.81, "74.4"),
+            (146.655, 146.055, "74.4"), (442.3, 447.3, "74.4"), (442.1, 447.1, "88.5"), (441.95, 446.95, "82.5"),
+            (146.97, 146.37, "114.8"), (146.925, 146.325, "100.0"), (145.31, 144.71, "100.0"), (449.025, 444.025, "88.5"),
+            (449.875, 444.875, "103.5"), (147.21, 147.81, "88.5"), (146.61, 146.01, "146.2"), (446.825, 441.825, "100.0")]
+    for i, (rx, tx, t) in enumerate(reps):
+        analog(f"REPEATER {i + 1:02d}", rx, tx, t)
+    analog("TEST REPEATER 20", 442.2, 447.2, "100.0")              # exactly 16 characters
+    while len(chans) < 26:
+        analog(f"SIMPLEX {len(chans)}", 146.4 + 0.01 * len(chans), 146.4 + 0.01 * len(chans))
+    digital("DMR LOCAL 1", 145.34, 144.74, 1, cc=3)
+    digital("DMR LOCAL 2", 145.27, 144.67, 1, cc=7, rxg=3)
+    digital("DMR SIMPLEX", 441.0, 441.0, 2, cc=1, slot="TS2")
+    for name, f in (("2M CALL", 146.52), ("2M S1", 146.55), ("2M S2", 146.58), ("70CM CALL", 446.0), ("70CM S1", 446.025)):
+        analog(name, f, f)
+    n = 0
+    while len(chans) < 60:
+        n += 1
+        analog(f"GMRS {n}", 462.5625 + 0.025 * n, 462.5625 + 0.025 * n)
+    for i, c in enumerate(chans, 1):
+        c["number"] = i
+    return {
+        "settings": {"power_on_line1": "WELCOME", "power_on_line2": "DM-32UV", "power_on_interface": "picture",
+                     "backlight_brightness": 5, "utc_offset": -5, "gps_report_interval_s": 10,
+                     "sk1_short": "fm_radio", "sk2_short": "monitor", "long_press_time": 2,
+                     "callsign_colour": "yellow", "menu_exit_time": 10, "auto_lock_delay_s": 10,
+                     "call_hold_time_s": 3, "active_retries": 3},
+        "radio_ids": [{"index": 1, "id": RADIO_ID, "name": "TESTER"}],
+        "talk_groups": [{"index": 1, "name": TG_LOCAL, "id": 4001, "type": "group"},
+                        {"index": 2, "name": TG_WORLD, "id": 91, "type": "group"},
+                        {"index": 3, "name": "PARROT", "id": 9990, "type": "private"}],
+        "rx_groups": [{"index": 1, "name": "RXG ONE", "ids": [4001, 4002]},
+                      {"index": 2, "name": "RXG TWO", "ids": [91, 4001, 4003]},
+                      {"index": 3, "name": "RXG THREE", "ids": [9990]}],
+        "scan_lists": [{"index": 1, "name": "SCAN-OPS", "channels": [3, 4, 1, 2, 5]},
+                       {"index": 2, "name": "SCAN-REPEAT", "channels": [6, 7, 8, 9, 10, 11, 12]},
+                       {"index": 3, "name": "SCAN-ELEVEN", "channels": [13, 14, 15, 16, 17]},
+                       {"index": 4, "name": "SCAN-MIXED", "channels": [1, 6, 27, 31, 32]}],
+        "zones": [{"number": 1, "name": "OPS", "channels": [1, 2, 3, 4, 5]},
+                  {"number": 2, "name": "ZONE-ELEVEN", "channels": [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]},
+                  {"number": 3, "name": "SIMPLEX", "channels": [27, 28, 29, 30, 31, 32, 33, 34]},
+                  {"number": 4, "name": "MIXED", "channels": [1, 6, 7, 20, 27]}],
+        "channels": chans,
+    }
+
+
+def build():
+    raw = bytearray(b"\xff" * SIZE)
+    _blank(raw)
+    img = Image(bytes(raw), {"model": "DP570UV", "firmware": FIRMWARE, "codeplug_version": "C1.00.01.001",
+                              "build_date": "2022-06-27"})
+    Codeplug(img).apply(_document())
+    assert not img.new_pages
+    return bytes(img.raw), dict(img.meta)
