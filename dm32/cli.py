@@ -449,8 +449,8 @@ def cmd_splash_write(a):
         endian, sure = splash.detect_endian(old)
         layout = (a.order, a.endian or endian)
         new = _load_picture(a.file, layout, a.fit)
-        if new == old:
-            err("the radio already shows this picture; nothing to do"); return
+        if new == old and not a.force:
+            err("the radio already shows this picture; nothing to do (--force rewrites it anyway, to test the write path)"); return
         backup = a.backup or f"splash-backup-{_t.strftime('%Y%m%d-%H%M%S')}.bin"
         if not a.yes:
             err(f"dry run: would save the current picture to {backup}, then replace it with {a.file} "
@@ -621,7 +621,8 @@ def main(argv=None):
     x = spx.add_parser("write", help="replace the picture (saves the old one first; dry run without --yes)")
     x.add_argument("file", help="a raw 153,600-byte picture, or an image file (needs Pillow)")
     x.add_argument("--fit", choices=("cover", "contain", "stretch"), default="cover")
-    x.add_argument("--backup", help="where to save the current picture first"); x.add_argument("--yes", action="store_true"); _layout(x); x.set_defaults(f=cmd_splash_write)
+    x.add_argument("--backup", help="where to save the current picture first"); x.add_argument("--yes", action="store_true")
+    x.add_argument("--force", action="store_true", help="write even if the radio already shows this exact picture"); _layout(x); x.set_defaults(f=cmd_splash_write)
 
     s = sub.add_parser("export"); s.add_argument("image"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_export)
     s = sub.add_parser("channels"); s.add_argument("image"); s.set_defaults(f=cmd_channels)
