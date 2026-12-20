@@ -74,6 +74,9 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import dm32.core.Vault
 import androidx.compose.ui.unit.dp
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -153,7 +156,8 @@ private fun Screens(m: AppModel) {
 private fun AppDialogs(m: AppModel) {
     val view = LocalView.current
     SideEffect { view.keepScreenOn = m.busy != null }          // never let the phone sleep mid-transfer
-    m.busy?.let { title ->
+    m.passwordPrompt?.let { PasswordPromptDialog(m, it) }
+    m.busy?.takeIf { m.passwordPrompt == null }?.let { title ->
         AlertDialog(onDismissRequest = {}, confirmButton = {}, title = { Text(title) }, text = {
             Column {
                 val p = m.progress
@@ -560,8 +564,43 @@ private fun ContactDialog(initial: Contact?, onBadId: () -> Unit, onDismiss: () 
 // ============================================================================ offline saving, presets, compare
 @Composable
 fun SaveBackupButton(m: AppModel) {
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u: Uri? -> if (u != null) m.saveWorkingAs(u) }
-    AppOutlinedButton(onClick = { save.launch("dm32-edited.dm32bak") }, modifier = Modifier.fillMaxWidth()) { Text("Save as backup file…") }
+    var protect by remember { mutableStateOf(false) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u: Uri? -> if (u != null) m.saveWorkingAs(u) else m.dropBackupPassword() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Protect the file with a password", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Switch(checked = protect, onCheckedChange = { protect = it })
+    }
+    AppOutlinedButton(onClick = { m.protectThen(protect) { save.launch("dm32-edited.dm32bak") } }, modifier = Modifier.fillMaxWidth()) { Text("Save as backup file…") }
+}
+
+/** Asks for a backup password. When choosing one ("confirm") it asks twice and needs the minimum length. */
+@Composable
+private fun PasswordPromptDialog(m: AppModel, p: AppModel.PasswordPrompt) {
+    var a by remember { mutableStateOf("") }
+    var b by remember { mutableStateOf("") }
+    var show by remember { mutableStateOf(false) }
+    val tooShort = p.confirm && a.codePointCount(0, a.length) < Vault.MIN_PASSWORD
+    val mismatch = p.confirm && a != b
+    val ok = a.isNotEmpty() && !tooShort && !mismatch
+    val visual = if (show) VisualTransformation.None else PasswordVisualTransformation()
+    AlertDialog(onDismissRequest = { m.answerPassword(null) }, title = { Text(p.title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(p.body, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(a, { a = it }, label = { Text(if (p.confirm) "New password" else "Password") }, singleLine = true, visualTransformation = visual,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                if (p.confirm) OutlinedTextField(b, { b = it }, label = { Text("Type it again") }, singleLine = true, visualTransformation = visual,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Show the password", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = show, onCheckedChange = { show = it })
+                }
+                if (p.confirm && a.isNotEmpty() && tooShort) Text("At least ${Vault.MIN_PASSWORD} characters.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (p.confirm && !tooShort && b.isNotEmpty() && mismatch) Text("The two entries differ.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(enabled = ok, onClick = { m.answerPassword(a) }) { Text(if (p.confirm) "Encrypt" else "Unlock") } },
+        dismissButton = { TextButton(onClick = { m.answerPassword(null) }) { Text("Cancel") } })
 }
 
 private fun kindLabel(k: String) = when (k) {
@@ -1305,15 +1344,21 @@ fun ShareScanScreen(m: AppModel) {
 @Composable
 fun BackupScreen(m: AppModel) {
     var withContacts by remember { mutableStateOf(true) }
-    val createRadio = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u: Uri? -> if (u != null) m.backupRadioTo(u) }
-    val createLoaded = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u: Uri? -> if (u != null) m.saveLoadedTo(u) }
+    var protect by remember { mutableStateOf(false) }
+    val createRadio = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u: Uri? -> if (u != null) m.backupRadioTo(u) else m.dropBackupPassword() }
+    val createLoaded = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u: Uri? -> if (u != null) m.saveLoadedTo(u) else m.dropBackupPassword() }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.openBackup(u) }
     Page("Backup & restore", onBack = { m.back() }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Backups are .dm32bak files: the radio's whole configuration area plus the contact list, with checksums. " +
                 "They can also be opened by the dm32 command-line tool.", style = MaterialTheme.typography.bodySmall)
-            AppButton(onClick = { createRadio.launch("dm32-backup.dm32bak") }, modifier = Modifier.fillMaxWidth()) { Text("Back up the radio now (reads it)") }
-            if (m.base != null) AppOutlinedButton(onClick = { createLoaded.launch("dm32-backup.dm32bak") }, modifier = Modifier.fillMaxWidth()) { Text("Save the data already read") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Protect the file with a password", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                InfoButton("Password-protected backups", "The file is encrypted (AES-256-GCM, key from your password with PBKDF2, 600,000 rounds) so it cannot be read without the password. There is no way to recover it if you forget the password, and the password is never stored. Use a long, unique one. The app asks for it again when you open the file. The automatic safety copy made on each read stays in the app's private storage and is not password-protected.")
+                Switch(checked = protect, onCheckedChange = { protect = it })
+            }
+            AppButton(onClick = { m.protectThen(protect) { createRadio.launch("dm32-backup.dm32bak") } }, modifier = Modifier.fillMaxWidth()) { Text("Back up the radio now (reads it)") }
+            if (m.base != null) AppOutlinedButton(onClick = { m.protectThen(protect) { createLoaded.launch("dm32-backup.dm32bak") } }, modifier = Modifier.fillMaxWidth()) { Text("Save the data already read") }
             HorizontalDivider()
             AppOutlinedButton(onClick = { open.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Open a backup to restore…") }
             val b = m.restoreBundle

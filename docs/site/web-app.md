@@ -29,6 +29,10 @@ A talk group is who a DMR call is addressed to. Each has a name, a DMR ID and a 
 
 Below the talk group list, a collapsible **Quick text messages** group holds the canned messages the radio can send (up to 20, 127 characters each, plain ASCII). Add, edit and delete them there. Deleting one moves the later ones up, and the **Undo** button in the top bar reverses it. They are written to the radio together with your other edits.
 
+### Password-protected backups
+
+**Save encrypted backup…** on the Radio tab asks for a new password twice (at least 8 characters) and downloads a file only that password opens. Opening a protected file, or choosing one to restore, asks for the password and asks again after a wrong one. Encryption happens in your browser with its built-in cryptography, which needs a secure page (https or localhost); the password and the data never leave the page. See [backups](#/docs/backups) for the format and what it does and doesn't protect.
+
 ### Band check
 
 The collapsible **Band check** group on the Channels tab flags channels whose TX frequency is outside the ranges of a model variant you choose (the five variants the vendor software lists). It is a warning only and never blocks an edit, because the radio does not report which variant it is, so you pick one from your radio's documentation. Receiving is not limited, receive-only channels are skipped, and the choice is remembered in the browser.

@@ -7,7 +7,7 @@ order: 3
 
 ## What the apps handle
 
-The configuration of a radio can contain personal information: names, call signs, DMR IDs, frequencies you use, contact lists. Treat backups and shares as personal data.
+The configuration of a radio can contain personal information: names, call signs, DMR IDs, frequencies you use, contact lists. Treat backups and shares as personal data. Backups can be [protected with a password](#/docs/backups); shares (QR codes) cannot, so share only what you are happy for the recipient to keep.
 
 ## Web app
 

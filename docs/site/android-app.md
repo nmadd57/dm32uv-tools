@@ -22,6 +22,7 @@ Keep the app open and the screen on while a read or write is running (about 80 s
 - **Crossed-out deletions**: deleting a channel, talk group, zone or contact leaves it visible, crossed out, with an **Undo** instead of a delete button, until you write.
 - **Camera scanning** of QR codes.
 - **Info buttons** beside titles and settings.
+- **Password-protected backups:** the **Protect the file with a password** switch on Backup & restore (and above **Save as backup file…**) asks for a new password twice before the file is created. Opening a protected backup, using it for a preset or comparing with it asks for the password. See the backups page for the format and its limits. The password is held in memory for that one save and then forgotten.
 - **Band check:** a line at the top of the Channels screen, with a **Change** button, warns about channels that transmit outside a model variant's TX ranges. It is advisory only, and the choice lasts until the app closes.
 - **Channels and zones as CSV:** the **CSV** action on the Channels screen exports either list or imports a file, with a preview of how many rows will be added or updated before anything changes. Undo reverts an import.
 

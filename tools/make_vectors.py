@@ -106,6 +106,17 @@ _edges = [{"profile": p, "tx": t, "inside": bands.inside(t, p)}
 json.dump({"profiles": {k: {"label": v[0], "ranges": v[1]} for k, v in bands.PROFILES.items()},
            "outside": {p: [c["number"] for c in bands.check(_cd, p)] for p in bands.PROFILES}, "edges": _edges},
           open(f"{out}/bands.json", "w"), indent=1)
+
+# ---- password-protected backups: fixed salt and nonce make the bytes reproducible, so every port must match exactly
+from dm32 import vault
+_plain = bytes((i * 7 + 3) % 256 for i in range(777))
+_pw = "p\u00e4ssw\u00f6rd \u2713 0123"
+_salt, _nonce = bytes(range(16)), bytes(range(100, 112))
+_enc = vault.encrypt(_plain, _pw, iterations=1000, salt=_salt, nonce=_nonce)
+json.dump({"password": _pw, "iterations": 1000, "salt_hex": _salt.hex(), "nonce_hex": _nonce.hex(),
+           "plain_hex": _plain.hex(), "encrypted_hex": _enc.hex(),
+           "decomposed_password": __import__("unicodedata").normalize("NFD", _pw)},
+          open(f"{out}/vault.json", "w"), indent=1)
 # ---- contacts: inputs, edit cases with expected results, must-reject cases
 import base64
 b64 = lambda b: base64.b64encode(b).decode()

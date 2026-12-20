@@ -23,4 +23,6 @@ order: 5
 
 **Is the vendor's file format supported?** No. The vendor software saves its own file format; these tools use the radio's own memory image and a `.dm32bak` bundle. CSV import and export is supported for contacts.
 
+**Can I password-protect a backup?** Yes, in the web app, the Android app and the command line: see [backups](#/docs/backups). There is no way to recover a protected backup if you forget its password.
+
 **Can I share a configuration with a friend?** Yes: [QR sharing](#/docs/sharing) for channels, zones, talk groups and contacts, or send a `.dm32bak`.

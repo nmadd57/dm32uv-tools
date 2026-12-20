@@ -43,9 +43,12 @@ import dm32.core.Share
 import dm32.core.SimSerial
 import dm32.core.TracingPort
 import dm32.core.Transfer
+import dm32.core.Vault
+import dm32.core.VaultError
 import dm32.core.Writer
 import dm32.core.arr
 import dm32.core.obj
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
@@ -163,9 +166,49 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         busy = title
         progress = null
         viewModelScope.launch(Dispatchers.IO) {
-            try { block() } catch (e: Throwable) { notice = describe(e) } finally { busy = null; progress = null }
+            try { block() } catch (e: Cancelled) { /* the user backed out of a password prompt */ } catch (e: Throwable) { notice = describe(e) } finally { busy = null; progress = null; backupPassword = null }
         }
     }
+
+    // ---- password-protected backups: a prompt a background task can wait on, unlock after reading, seal before saving
+    class PasswordPrompt(val title: String, val body: String, val confirm: Boolean, val result: CompletableDeferred<String?>)
+    class Cancelled : Exception("cancelled")
+    var passwordPrompt by mutableStateOf<PasswordPrompt?>(null)
+    private var backupPassword: String? = null     // chosen by protectThen, used once by the next save, then dropped
+
+    private suspend fun askPassword(title: String, body: String, confirm: Boolean = false): String? {
+        val d = CompletableDeferred<String?>()
+        passwordPrompt = PasswordPrompt(title, body, confirm, d)
+        return try { d.await() } finally { passwordPrompt = null }
+    }
+
+    fun answerPassword(pw: String?) { passwordPrompt?.result?.complete(pw) }
+
+    /** The bytes of a backup, decrypted when it is password-protected (asks again after a wrong password). */
+    private suspend fun unlock(data: ByteArray): ByteArray {
+        if (!Vault.isEncrypted(data)) return data
+        var note = ""
+        while (true) {
+            val pw = askPassword("Password-protected backup", "${note}Enter the password for this backup.") ?: throw Cancelled()
+            try { return Vault.decrypt(data, pw) }
+            catch (e: VaultError) { if (e.message?.startsWith("wrong password") == true) { note = "That password did not work. "; continue }; throw e }
+        }
+    }
+
+    /** Before a save: when `protect` is on, ask for a new password first, then run `then` (which opens the file picker). */
+    fun protectThen(protect: Boolean, then: () -> Unit) {
+        backupPassword = null
+        if (!protect) { then(); return }
+        viewModelScope.launch {
+            val pw = askPassword("Protect this backup", "Choose a password of at least ${Vault.MIN_PASSWORD} characters. There is no way to recover the backup if you forget it, and it is not stored anywhere.", true)
+            if (pw != null) { backupPassword = pw; then() }
+        }
+    }
+
+    fun dropBackupPassword() { backupPassword = null }
+
+    /** Encrypt `data` with the password chosen for this save, if one was; the password is used once and forgotten. */
+    private fun seal(data: ByteArray): ByteArray { val pw = backupPassword; backupPassword = null; return if (pw == null) data else Vault.encrypt(data, pw) }
 
     private fun onProgress(p: Writer.Progress) {
         busy = p.step.replaceFirstChar { it.uppercase() } + "…"
@@ -467,8 +510,9 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     // --- offline saving
     fun saveWorkingAs(uri: Uri) = launchBusy("Saving…") {
         val img = workingImage()
-        writeUri(uri, Transfer.makeBundle(img, contacts, contactsStart))
-        notice = "Saved a backup file with your edits (${changedBlocks.size} config block(s), ${contactBlocksChanged} contact block(s) changed)."
+        val lock = backupPassword != null
+        writeUri(uri, seal(Transfer.makeBundle(img, contacts, contactsStart)))
+        notice = "Saved a ${if (lock) "password-protected " else ""}backup file with your edits (${changedBlocks.size} config block(s), ${contactBlocksChanged} contact block(s) changed)."
     }
 
     // --- creating presets
@@ -483,7 +527,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun createPresetFromBackup(uri: Uri, name: String, notes: String) = launchBusy("Reading backup…") {
-        val b = Transfer.openBundle(readCapped(uri))
+        val b = Transfer.openBundle(unlock(readCapped(uri)))
         presetStore.create(name, "backup", b.image, b.contacts, b.contactsStart, notes)
         refreshPresets(); notice = "Created '${name.trim()}' from the backup."
     }
@@ -531,7 +575,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun updatePresetFromBackup(id: String, uri: Uri) = launchBusy("Reading backup…") {
-        val b = Transfer.openBundle(readCapped(uri))
+        val b = Transfer.openBundle(unlock(readCapped(uri)))
         presetStore.updateContents(id, b.image, b.contacts, b.contactsStart, kind = "backup")
         refreshPresets(); notice = "Updated the preset from the backup."
     }
@@ -646,7 +690,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     fun compareWithPreset(id: String, from: Screen) { attempt { val b = presetStore.load(id); finishCompare("preset '${presetStore.get(id).name}'", b.image, b.contacts, from) } }
 
     fun compareWithBackup(uri: Uri, from: Screen) = launchBusy("Reading backup…") {
-        val b = Transfer.openBundle(readCapped(uri)); finishCompare("the backup file", b.image, b.contacts, from)
+        val b = Transfer.openBundle(unlock(readCapped(uri))); finishCompare("the backup file", b.image, b.contacts, from)
     }
 
     fun compareWithLiveRadio(from: Screen) {
@@ -879,16 +923,18 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         val r = openRadio()
         try {
             val b = Writer.backup(r, withContacts = true, log = ::log, progress = ::onProgress)
-            writeUri(uri, Transfer.makeBundle(b.image, b.contacts, b.contactsStart))
-            notice = "Backup saved (config + ${(b.contacts?.size ?: 0) / 4096} contacts block(s))."
+            val lock = backupPassword != null
+            writeUri(uri, seal(Transfer.makeBundle(b.image, b.contacts, b.contactsStart)))
+            notice = "${if (lock) "Password-protected backup" else "Backup"} saved (config + ${(b.contacts?.size ?: 0) / 4096} contacts block(s))."
         } finally { r.close() }
     }
 
     fun saveLoadedTo(uri: Uri) {
         val b = base ?: return
         launchBusy("Saving…") {
-            writeUri(uri, Transfer.makeBundle(b, contacts, contactsStart))
-            notice = "Saved the image that was read from the radio (without your unsaved edits)."
+            val lock = backupPassword != null
+            writeUri(uri, seal(Transfer.makeBundle(b, contacts, contactsStart)))
+            notice = "Saved the image that was read from the radio${if (lock) ", password-protected," else ""} (without your unsaved edits)."
         }
     }
 
@@ -898,7 +944,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     fun openBackup(uri: Uri) = launchBusy("Opening backup…") {
         val bytes = (app.contentResolver.openInputStream(uri) ?: throw LinkError("cannot read that file")).use { it.readBytes() }
-        restoreBundle = Transfer.openBundle(bytes)
+        restoreBundle = Transfer.openBundle(unlock(bytes))
         restorePlan = null
     }
 

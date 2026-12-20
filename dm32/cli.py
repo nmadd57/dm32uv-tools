@@ -19,7 +19,7 @@ from .codeplug import Codeplug, PlanError, SPEC_NOTES
 from .codec import CodecError
 from .image import Image, ImageError, SENTINEL
 from .link import Radio, LinkError
-from . import bands, contacts, csvlists, ops, share, transfer
+from . import bands, contacts, csvlists, ops, share, transfer, vault
 from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
@@ -423,7 +423,7 @@ def cmd_share_export(a):
         if a.contact:
             if not a.contacts_file:
                 sys.exit("error: --contact needs --contacts-file")
-            allc = contacts.decode(_load_contacts(a.contacts_file))
+            allc = contacts.decode(_load_contacts(a.contacts_file, a))
             refs = [_ref(x) for x in a.contact.split(",")]
             for r in refs:
                 hit = [c for c in allc if (isinstance(r, int) and c["dmr_id"] == r) or (isinstance(r, str) and c["name"] == r)]
@@ -471,7 +471,7 @@ def cmd_share_import(a):
         if not (a.contacts and a.contacts_out):
             err(f"this share has {len(payload['ct'])} contact(s); pass --contacts FILE --contacts-out FILE to import them")
             return
-        old = _load_contacts(a.contacts)
+        old = _load_contacts(a.contacts, a)
         try:
             merged, crep = contacts.merge_shared(contacts.decode(old), payload["ct"])
             new = contacts.apply(old, merged)
@@ -482,6 +482,45 @@ def cmd_share_import(a):
 
 
 # ======================================================================= backup / restore
+def _password(a, confirm=False, what="backup password"):
+    """The password for an encrypted backup. Never taken from the command line (it would sit in the shell history
+    and the process list): a file given with --password-file, the DM32_BACKUP_PASSWORD variable, or a prompt."""
+    f = getattr(a, "password_file", None)
+    if f:
+        try:
+            return open(f, encoding="utf-8").readline().rstrip("\r\n")
+        except OSError as e:
+            sys.exit(f"cannot read the password file: {e}")
+    if os.environ.get("DM32_BACKUP_PASSWORD"):
+        return os.environ["DM32_BACKUP_PASSWORD"]
+    import getpass
+    pw = getpass.getpass(f"{what}: ")
+    if confirm and getpass.getpass("again: ") != pw:
+        sys.exit("the two passwords differ")
+    return pw
+
+
+def _read_bundle(a, path):
+    """Bytes of a .dm32bak, decrypted first when it is password-protected."""
+    raw = open(path, "rb").read()
+    if vault.is_encrypted(raw):
+        try:
+            raw = vault.decrypt(raw, _password(a, what=f"password for {path}"))
+        except vault.VaultError as e:
+            sys.exit(f"{path}: {e}")
+    return raw
+
+
+def _seal(a, data):
+    """Encrypt `data` when --encrypt was asked for."""
+    if not getattr(a, "encrypt", False):
+        return data
+    try:
+        return vault.encrypt(data, _password(a, confirm=not (getattr(a, "password_file", None) or os.environ.get("DM32_BACKUP_PASSWORD"))))
+    except vault.VaultError as e:
+        sys.exit(f"error: {e}")
+
+
 def cmd_backup(a):
     r = open_radio(a.port)
     try:
@@ -492,9 +531,9 @@ def cmd_backup(a):
             start, contacts = transfer.read_contacts(r, err)
     finally:
         r.close()
-    data = transfer.make_bundle(img, contacts, start)
+    data = _seal(a, transfer.make_bundle(img, contacts, start))
     open(a.out, "wb").write(data)
-    err(f"wrote {a.out} ({len(data) // 1024} KiB, config {img.sha256()[:12]}…)")
+    err(f"wrote {a.out} ({len(data) // 1024} KiB, config {img.sha256()[:12]}…{', password-protected' if vault.is_encrypted(data) else ''})")
 
 
 def _load_picture(path, layout, fit):
@@ -574,7 +613,7 @@ def cmd_splash_write(a):
 
 def cmd_restore(a):
     try:
-        man, backup, contacts = transfer.open_bundle(open(a.bundle, "rb").read())
+        man, backup, contacts = transfer.open_bundle(_read_bundle(a, a.bundle))
     except (ValueError, OSError, KeyError) as e:
         sys.exit(f"{a.bundle}: {e}")
     r = open_radio(a.port)
@@ -612,9 +651,14 @@ def cmd_restore(a):
 
 
 # ---------------------------------------------------------------- DMR contact database
-def _load_contacts(path):
-    """A raw contacts file, or the contacts inside a .dm32bak."""
+def _load_contacts(path, a=None):
+    """A raw contacts file, or the contacts inside a .dm32bak (password-protected ones are decrypted first)."""
     raw = open(path, "rb").read()
+    if vault.is_encrypted(raw):
+        try:
+            raw = vault.decrypt(raw, _password(a if a is not None else argparse.Namespace(), what=f"password for {path}"))
+        except vault.VaultError as e:
+            sys.exit(f"{path}: {e}")
     if raw[:4] == b"PK\x03\x04":
         _, _, c = transfer.open_bundle(raw)
         if c is None:
@@ -646,7 +690,7 @@ def cmd_contacts_read(a):
 
 
 def cmd_contacts_ls(a):
-    cs = contacts.decode(_load_contacts(a.file))
+    cs = contacts.decode(_load_contacts(a.file, a))
     if a.csv:
         sys.stdout.write(contacts.export_csv(cs)); return
     q = (a.search or "").lower()
@@ -657,7 +701,7 @@ def cmd_contacts_ls(a):
 
 
 def cmd_contacts_add(a):
-    old = _load_contacts(a.file)
+    old = _load_contacts(a.file, a)
     new = contacts.apply(old, contacts.add(contacts.decode(old), a.name, a.id, callsign=a.callsign or "", city=a.city or "",
                                            state=a.state or "", country=a.country or "", remark=a.remark or ""))
     err(f"{contacts.count_of(old)} -> {contacts.count_of(new)} contacts; blocks changed: {contacts.changed_blocks(old, new)}")
@@ -665,14 +709,14 @@ def cmd_contacts_add(a):
 
 
 def cmd_contacts_rm(a):
-    old = _load_contacts(a.file)
+    old = _load_contacts(a.file, a)
     new = contacts.apply(old, contacts.remove(contacts.decode(old), [_ref(x) for x in a.refs]))
     err(f"{contacts.count_of(old)} -> {contacts.count_of(new)} contacts; blocks changed: {contacts.changed_blocks(old, new)}")
     _save_contacts(a, new)
 
 
 def cmd_contacts_import(a):
-    old = _load_contacts(a.file)
+    old = _load_contacts(a.file, a)
     merged, rep = contacts.import_csv(contacts.decode(old), open(a.csv, encoding="utf-8-sig").read(), replace=a.replace)
     err(f"added {rep['added']}, updated {rep['updated']}, unchanged {rep['unchanged']}, rejected {len(rep['rejected'])}")
     for ln, why in rep["rejected"][:20]:
@@ -685,7 +729,7 @@ def cmd_contacts_import(a):
 
 
 def cmd_contacts_write(a):
-    new, base = _load_contacts(a.file), _load_contacts(a.base)
+    new, base = _load_contacts(a.file, a), _load_contacts(a.base, a)
     ch = contacts.changed_blocks(base, new)
     if not ch:
         sys.exit("nothing to write: identical to base")
@@ -703,9 +747,36 @@ def cmd_contacts_write(a):
     err("done")
 
 
+def cmd_bundle_encrypt(a):
+    raw = open(a.bundle, "rb").read()
+    if vault.is_encrypted(raw):
+        sys.exit(f"{a.bundle} is already password-protected")
+    try:
+        transfer.open_bundle(raw)
+    except (ValueError, OSError) as e:
+        sys.exit(f"{a.bundle}: {e}")
+    a.encrypt = True
+    out = _seal(a, raw)
+    open(a.out, "wb").write(out)
+    err(f"wrote {a.out} (password-protected). Keep the password: there is no way to recover the backup without it.")
+
+
+def cmd_bundle_decrypt(a):
+    raw = open(a.bundle, "rb").read()
+    if not vault.is_encrypted(raw):
+        sys.exit(f"{a.bundle} is not password-protected")
+    try:
+        data = vault.decrypt(raw, _password(a, what=f"password for {a.bundle}"))
+        transfer.open_bundle(data)
+    except (vault.VaultError, ValueError) as e:
+        sys.exit(f"{a.bundle}: {e}")
+    open(a.out, "wb").write(data)
+    err(f"wrote {a.out} (NOT password-protected: anyone with the file can read it)")
+
+
 def cmd_bundle_info(a):
     try:
-        man, img, contacts = transfer.open_bundle(open(a.bundle, "rb").read())
+        man, img, contacts = transfer.open_bundle(_read_bundle(a, a.bundle))
     except (ValueError, OSError) as e:
         sys.exit(f"{a.bundle}: {e}")
     print(json.dumps(man, indent=1))
@@ -804,13 +875,19 @@ def main(argv=None):
     s.set_defaults(f=cmd_share_import)
     # --- live backup / restore
     s = sub.add_parser("backup", help="back up the radio to one .dm32bak file (read-only)")
-    s.add_argument("-o", "--out", required=True); s.add_argument("--contacts", action="store_true"); s.set_defaults(f=cmd_backup)
+    s.add_argument("-o", "--out", required=True); s.add_argument("--contacts", action="store_true")
+    s.add_argument("--encrypt", action="store_true", help="protect the file with a password (prompted, or --password-file, or DM32_BACKUP_PASSWORD)")
+    s.add_argument("--password-file", help="read the password from the first line of this file"); s.set_defaults(f=cmd_backup)
     s = sub.add_parser("restore", help="restore a .dm32bak (dry run unless --yes)")
     s.add_argument("bundle"); s.add_argument("--yes", action="store_true"); s.add_argument("--contacts", action="store_true")
     s.add_argument("--include-calibration", action="store_true", help="DANGEROUS: also restore factory calibration")
-    s.add_argument("--force", action="store_true"); s.set_defaults(f=cmd_restore)
+    s.add_argument("--force", action="store_true"); s.add_argument("--password-file", help="password of a protected backup (first line of this file)"); s.set_defaults(f=cmd_restore)
     s = sub.add_parser("bundle-info", help="show a backup bundle's manifest"); s.add_argument("bundle")
-    s.set_defaults(f=cmd_bundle_info)
+    s.add_argument("--password-file", help="password of a protected backup (first line of this file)"); s.set_defaults(f=cmd_bundle_info)
+    s = sub.add_parser("bundle-encrypt", help="protect an existing backup with a password"); s.add_argument("bundle"); s.add_argument("-o", "--out", required=True)
+    s.add_argument("--password-file", help="read the password from the first line of this file"); s.set_defaults(f=cmd_bundle_encrypt)
+    s = sub.add_parser("bundle-decrypt", help="remove the password protection from a backup"); s.add_argument("bundle"); s.add_argument("-o", "--out", required=True)
+    s.add_argument("--password-file", help="password of the backup (first line of this file)"); s.set_defaults(f=cmd_bundle_decrypt)
     cp = sub.add_parser("contacts", help="DMR contact database").add_subparsers(dest="ccmd", required=True)
     s = cp.add_parser("read", help="read the contact database from the radio"); s.add_argument("-o", "--out", required=True)
     s.set_defaults(f=cmd_contacts_read)

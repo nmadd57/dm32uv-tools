@@ -1,6 +1,6 @@
 import { useRef, useState } from "preact/hooks";
 import { serialSupported } from "../serial";
-import { askUser, backupBytes, canWrite, clearLoaded, editCount, loadDemo, openFile, readRadio, restoreFromBackup, useStore } from "../store";
+import { askUser, backupFile, canWrite, clearLoaded, editCount, loadDemo, openFile, readRadio, restoreFromBackup, useStore } from "../store";
 import { Card, ConfirmButton, Group, Switch, download, stamp } from "./kit";
 import { ScanDialog } from "./share";
 
@@ -19,7 +19,8 @@ export function RadioHome() {
         <div class="row">
           <button class="btn" disabled={!serial} onClick={() => { if (!loaded || !edits) void readRadio(); else void askUser("Read the radio again?", "You have unsaved edits. Reading again replaces them.", "Read").then((y) => { if (y) void readRadio(); }); }}>Read radio</button>
           <button class="btn alt" onClick={() => open.current?.click()}>Open backup…</button>
-          {loaded && <button class="btn alt" onClick={() => { const b = backupBytes(); if (b) download(`dm32-backup-${stamp()}.dm32bak`, b, "application/zip"); }}>Save backup</button>}
+          {loaded && <button class="btn alt" onClick={() => { void backupFile(false).then((b) => { if (b) download(`dm32-backup-${stamp()}.dm32bak`, b, "application/zip"); }); }}>Save backup</button>}
+          {loaded && <button class="btn alt" onClick={() => { void backupFile(true).then((b) => { if (b) download(`dm32-backup-${stamp()}.dm32bak`, b, "application/octet-stream"); }); }}>Save encrypted backup…</button>}
         </div>
         <input ref={open} class="sr" type="file" accept=".dm32bak,.zip,.img,.bin" onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openFile(f); (e.target as HTMLInputElement).value = ""; }} />
         {!serial && <p class="small bad" style="margin-top:.6rem">This browser can't talk to USB serial devices. Use Chrome, Edge or another Chromium browser (desktop or Android). You can still open backups and use the demo here.</p>}

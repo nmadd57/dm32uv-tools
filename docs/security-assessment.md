@@ -66,3 +66,19 @@ Decisions and settings that belong to the owner:
 4. **Existing releases.** Twenty-two pre-release APKs exist. They become public with the repository. Older ones were signed with throwaway keys; consider deleting releases before `v0.1.6`.
 5. **Repository settings** to enable at the same time: secret scanning and push protection, Dependabot alerts and security updates, private vulnerability reporting, a branch ruleset on the default branch requiring the CI checks, Actions limited to pinned actions with approval required for workflows from outside collaborators and read-only default workflow permissions.
 6. **Pages and the domain.** Point the domain's DNS at GitHub Pages, **verify the domain** in the account's Pages settings first (this prevents someone else claiming it), enable "Enforce HTTPS", then set the `PAGES_ENABLED` repository variable to publish.
+
+## Addendum: password-protected backups
+
+Added after the assessment above. The design and what was checked:
+
+- **Construction.** AES-256-GCM with a key from PBKDF2-HMAC-SHA256 (600,000 rounds, a fresh random 16-byte salt per file) and a random 12-byte nonce. Both come from the platform's secure random source. Because the salt is new for every file, every file has its own key, so the random nonce can never repeat under one key. The 36-byte header is authenticated as associated data, so no header field can be altered without detection. Only standard primitives from the platform libraries are used (Python `cryptography`, the JVM's `javax.crypto`, the browser's WebCrypto); the only hand-written part is PBKDF2 on the JVM, over the platform HMAC, so that the key bytes cannot depend on how a platform encodes the password. It is checked byte for byte against the other two implementations.
+- **Hostile files.** The iteration count in a file is read before any key work, and anything outside 1,000 to 10,000,000 is refused, so a crafted file cannot make the app spend minutes or run out of memory. Truncated files, a wrong magic, and any flipped byte (tested for every byte position in the Python tests, and for a sample of positions in the other two) are refused. A file that decrypts is then parsed by the same size-capped, checksum-verified bundle reader as an unprotected one.
+- **Passwords.** At least 8 characters are required when encrypting; the strength beyond that is the user's. Text is normalised (NFC) so the same password typed on different keyboards opens the same file. The command line never takes the password as an argument; the apps never write it anywhere.
+- **Failure messages.** A wrong password and a damaged file are indistinguishable by design, and the message says so, so there is no oracle beyond the authentication check itself.
+- **Known limits, accepted.**
+  - Passwords and decrypted data live in ordinary strings and arrays until garbage collection: in a browser tab, an app process or a Python process they cannot be wiped on demand.
+  - The magic bytes and rough file size are visible, so the file reveals that it is a radio backup.
+  - PBKDF2 resists guessing much less than a memory-hard function would. It was chosen because all three platforms provide it natively and identically; the 8-character minimum and the advice to use a long passphrase carry the rest.
+  - The automatic safety copy and the Android presets are stored in app-private storage without a password.
+  - QR shares are not encrypted.
+- **Not covered.** No external cryptographic review, and no testing on a physical device.

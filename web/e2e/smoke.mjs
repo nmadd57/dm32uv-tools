@@ -96,6 +96,31 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.screenshot({ path: `e2e/shots/${name}-5-qr.png` });
   await page.keyboard.press("Escape");
 
+  // encrypted backup: save it with a password (the file must not be readable), then open it with a wrong and the right password
+  await page.click("a[href='#/radio']");
+  await page.click("button:has-text('Save encrypted backup')");
+  await page.waitForSelector(".dlg input[type=password]");
+  const pws = page.locator(".dlg input[type=password]");
+  await pws.nth(0).fill("short");
+  check(await page.locator(".dlg button:has-text('Encrypt')").isDisabled(), `${name}: a short password cannot be used`);
+  await pws.nth(0).fill("correct horse battery"); await pws.nth(1).fill("correct horse batterX");
+  check(await page.locator(".dlg button:has-text('Encrypt')").isDisabled(), `${name}: mismatched passwords cannot be used`);
+  await pws.nth(1).fill("correct horse battery");
+  const [encDl] = await Promise.all([page.waitForEvent("download"), page.click(".dlg button:has-text('Encrypt')")]);
+  const encPath = await encDl.path();
+  const encBytes = (await import("node:fs")).readFileSync(encPath);
+  check(encBytes.subarray(0, 8).toString("latin1") === "DM32ENC1" && !encBytes.includes("config.img"), `${name}: the saved backup is encrypted (${encBytes.length} bytes)`);
+  await page.setInputFiles("input[type=file][accept*='.dm32bak']:not([accept='.dm32bak,.zip'])", { name: "enc.dm32bak", mimeType: "application/octet-stream", buffer: encBytes });
+  await page.waitForSelector(".dlg input[type=password]");
+  await page.locator(".dlg input[type=password]").fill("not the password");
+  await page.click(".dlg button:has-text('Unlock')");
+  await page.waitForSelector("text=That password did not work");
+  check(true, `${name}: a wrong password is refused and asked again`);
+  await page.locator(".dlg input[type=password]").fill("correct horse battery");
+  await page.click(".dlg button:has-text('Unlock')");
+  await page.waitForSelector("text=enc.dm32bak");
+  check(true, `${name}: the right password opens the backup`);
+
   await page.click("a[href='#/docs']");
   check(await page.locator("article.prose h1").count() === 1, `${name}: docs render`);
   await page.screenshot({ path: `e2e/shots/${name}-6-docs.png` });

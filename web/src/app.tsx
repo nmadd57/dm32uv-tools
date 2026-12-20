@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Channels } from "./ui/channels";
+import { PasswordDialog } from "./ui/password";
 import { ContactsScreen } from "./ui/contacts";
 import { Docs, firstDoc } from "./ui/docs";
 import { Dialog, Progress } from "./ui/kit";
@@ -54,6 +55,7 @@ export function App() {
       {st.notice && <div class="toast" role="status">{st.notice}</div>}
       {st.busy && <div class="busy" role="alertdialog" aria-live="polite" aria-label="Working"><div class="dlg"><h2>{st.busy.label}…</h2><p class="muted small">Keep the cable connected and the radio on. Don't close this tab.</p><Progress done={st.busy.done} total={st.busy.total} /></div></div>}
       {st.error && <Dialog title="Something went wrong" onClose={clearError} actions={<><button class="btn plain" onClick={() => void navigator.clipboard?.writeText(st.error ?? "")}>Copy</button><button class="btn" onClick={clearError}>OK</button></>}><div class="body">{st.error}</div></Dialog>}
+      {st.pw && <PasswordDialog ask={st.pw} />}
       {st.ask && <Dialog title={st.ask.title} onClose={() => st.ask!.resolve(false)} actions={<><button class="btn plain" onClick={() => st.ask!.resolve(false)}>Cancel</button><button class="btn" onClick={() => st.ask!.resolve(true)}>{st.ask.ok}</button></>}><div class="body">{st.ask.body}</div></Dialog>}
     </div>
   );

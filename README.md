@@ -58,6 +58,7 @@ block 0 with the count last, each verified; the radio must still match the file 
 ```
 python -m dm32 qt ls radio.img                           # quick text messages (canned messages)
 python -m dm32 qt add radio.img "On my way" -o new.img   # also: qt set N TEXT, qt rm N; dry run without -o
+python -m dm32 backup -o radio.dm32bak --encrypt          # password-protected backup (prompted); also bundle-encrypt / bundle-decrypt
 python -m dm32 ch bands radio.img v3                    # advisory: channels whose TX is outside a model variant's ranges (v1..v5, or list)
 python -m dm32 ch export radio.img -o channels.csv       # channels as CSV (vendor column names); same for: zone export
 python -m dm32 ch import radio.img channels.csv -o new.img [--replace]   # rows matched by name; dry run without -o

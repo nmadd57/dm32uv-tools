@@ -38,6 +38,7 @@
 !/vectors/contacts.json
 !/vectors/csvlists.json
 !/vectors/bands.json
+!/vectors/vault.json
 
 # build output and local files anywhere
 build/
