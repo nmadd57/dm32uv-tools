@@ -467,6 +467,14 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     fun closePreset() { unload() }
 
+    /** Forget everything loaded in the app (data, edits, contacts, comparison). The radio, presets and backups are untouched. */
+    fun clearLoaded() {
+        unload()
+        comparison = null
+        lastBackup = null
+        notice = "Cleared the loaded config."
+    }
+
     // --- updating, renaming, applying
     fun updatePresetFromLoaded(id: String) = attempt {
         presetStore.updateContents(id, workingImage(), contacts, contactsStart, kind = kindOfSource())

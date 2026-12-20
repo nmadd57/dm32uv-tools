@@ -265,8 +265,6 @@ fun HomeScreen(m: AppModel) {
                 if (m.liveStatus.isNotBlank()) Text("Live: ${m.liveStatus}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             AppButton(onClick = { m.readRadio() }, modifier = Modifier.fillMaxWidth()) { Text(if (img == null) "Read radio" else "Read radio again (discards edits)") }
-            AppOutlinedButton(onClick = { m.startDemo() }, modifier = Modifier.fillMaxWidth()) { Text("Try the demo radio") }
-            ScanShareButton(m, Screen.Home)
             AppOutlinedButton(onClick = { m.screen = Screen.Presets }, modifier = Modifier.fillMaxWidth()) { Text("Presets (${m.presets.size})") }
             if (img != null) {
                 var choosing by remember { mutableStateOf(false) }
@@ -274,7 +272,18 @@ fun HomeScreen(m: AppModel) {
                 if (choosing) CompareChooser(m, Screen.Home) { choosing = false }
             }
             AppOutlinedButton(onClick = { openBackup.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Open a backup file") }
-            Group("More", "Review & write, contacts, backup & restore", initiallyOpen = img != null) {
+            if (img != null) {
+                var clearing by remember { mutableStateOf(false) }
+                AppOutlinedButton(onClick = { if (m.hasPendingEdits() || m.liveOn) clearing = true else m.clearLoaded() }, modifier = Modifier.fillMaxWidth()) { Text("Clear loaded config") }
+                if (clearing) AlertDialog(onDismissRequest = { clearing = false }, title = { Text("Clear the loaded config?") },
+                    text = { Text("This removes the data loaded in the app" + (if (m.hasPendingEdits()) " and discards your unsaved edits" else "") +
+                        (if (m.liveOn) ", and ends live update mode" else "") + ". Nothing on the radio changes, and saved presets and backups are kept.") },
+                    confirmButton = { TextButton(onClick = { clearing = false; m.clearLoaded() }) { Text("Clear") } },
+                    dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancel") } })
+            }
+            Group("More", "Demo radio, scan a QR code, review & write, contacts, backup & restore", initiallyOpen = img != null) {
+                AppOutlinedButton(onClick = { m.startDemo() }, modifier = Modifier.fillMaxWidth()) { Text("Try the demo radio") }
+                ScanShareButton(m, Screen.Home)
                 if (img != null) {
                     AppOutlinedButton(onClick = { m.screen = Screen.Write }, modifier = Modifier.fillMaxWidth()) { Text("Review & write to radio") }
                 }
@@ -415,6 +424,12 @@ private fun kindLabel(k: String) = when (k) {
 @Composable
 fun PresetsScreen(m: AppModel) {
     var creating by remember { mutableStateOf(false) }
+    // The picker's result must outlive the dialog, which closes while the file chooser is open.
+    var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
+        val p = pending; pending = null
+        if (u != null && p != null) m.createPresetFromBackup(u, p.first, p.second)
+    }
     Page("Presets (${m.presets.size})", onBack = { m.back() }, actions = { TextButton(onClick = { creating = true }) { Text("+ New") } }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             item {
@@ -433,16 +448,15 @@ fun PresetsScreen(m: AppModel) {
             if (m.presets.isEmpty()) item { Text("No presets yet. Tap + New.", Modifier.padding(16.dp)) }
         }
     }
-    if (creating) NewPresetDialog(m) { creating = false }
+    if (creating) NewPresetDialog(m, onPickBackup = { n, t -> pending = n to t; pickBackup.launch(arrayOf("*/*")) }) { creating = false }
 }
 
 @Composable
-private fun NewPresetDialog(m: AppModel, close: () -> Unit) {
+private fun NewPresetDialog(m: AppModel, onPickBackup: (String, String) -> Unit, close: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     val options = listOf("Scratch (empty)", "The data loaded now", "A backup file…", "The live radio (reads it now)")
     var from by remember { mutableStateOf(options[0]) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.createPresetFromBackup(u, name, notes) }
     AlertDialog(onDismissRequest = close, title = { Text("New preset") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Field("Name", name, { name = it })
@@ -460,7 +474,7 @@ private fun NewPresetDialog(m: AppModel, close: () -> Unit) {
             when (from) {
                 options[0] -> m.createPresetScratch(name, notes)
                 options[1] -> m.savePresetFromLoaded(name, notes)
-                options[2] -> { if (name.isBlank()) { m.notice = "Give the preset a name first."; return@TextButton }; pick.launch(arrayOf("*/*")) }
+                options[2] -> { if (name.isBlank()) { m.notice = "Give the preset a name first."; return@TextButton }; onPickBackup(name, notes) }
                 else -> m.createPresetFromRadio(name, notes)
             }
             close()
