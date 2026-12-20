@@ -40,7 +40,9 @@ def read_contacts(r, log=lambda *a: None):
     if start == 0 and end == 0:
         return start, b""
     count = int.from_bytes(r.read(start, 4), "little")
-    if count == 0xFFFFFFFF or count > 150000:
+    if count == 0xFFFFFFFF:
+        count = 0                                       # a blank region: no contacts yet
+    if count > 150000:
         raise LinkError(f"implausible contact count {count}")
     blocks = max(1, -(-count // CONTACT_PER_BLOCK))
     out = bytearray()

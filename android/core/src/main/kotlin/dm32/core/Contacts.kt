@@ -26,7 +26,7 @@ object Contacts {
     const val REC = 92
     const val PER = 44
     const val HDR = 0x10
-    const val MAX_CONTACTS = 50000
+    const val MAX_CONTACTS = 150000                       // the largest any firmware allows (stock 50000, "L01" 150000)
     const val MAX_ID = 0xFFFFFF
     private val STR = linkedMapOf("name" to (0 to 16), "callsign" to (20 to 8), "city" to (28 to 16),
         "state" to (44 to 16), "country" to (60 to 16), "remark" to (76 to 16))

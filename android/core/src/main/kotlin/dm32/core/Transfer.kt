@@ -45,8 +45,9 @@ object Transfer {
         val (start, end) = contactsRange(r)
         if (start == 0 && end == 0) return start to ByteArray(0)
         val h = r.read(start, 4)
-        val count = (h[0].toLong() and 0xFF) or ((h[1].toLong() and 0xFF) shl 8) or ((h[2].toLong() and 0xFF) shl 16) or ((h[3].toLong() and 0xFF) shl 24)
-        if (count == 0xFFFFFFFFL || count > 150000) throw LinkError("implausible contact count $count")
+        var count = (h[0].toLong() and 0xFF) or ((h[1].toLong() and 0xFF) shl 8) or ((h[2].toLong() and 0xFF) shl 16) or ((h[3].toLong() and 0xFF) shl 24)
+        if (count == 0xFFFFFFFFL) count = 0                    // a blank region: no contacts yet
+        if (count > 150000) throw LinkError("implausible contact count $count")
         val blocks = maxOf(1, ((count + CONTACT_PER_BLOCK - 1) / CONTACT_PER_BLOCK).toInt())
         val out = ByteArrayOutputStream()
         for (k in 0 until blocks) { out.write(r.read(start + k * PAGE)); log("  contacts block ${k + 1}/$blocks") }

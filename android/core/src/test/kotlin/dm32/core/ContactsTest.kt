@@ -88,3 +88,15 @@ class ContactsTest {
         assertEquals(0, sim.writes.size)
     }
 }
+
+class BlankContactsTest {
+    @Test
+    fun aRadioWithABlankContactRegionReadsAsNoContacts() {
+        val sim = SimSerial(Vectors.image().raw, contacts = ByteArray(Contacts.PAGE) { 0xFF.toByte() })
+        val r = Radio(sim, settle = false)
+        r.connect(); r.program()
+        val (start, data) = Transfer.readContacts(r)
+        assertEquals(0x278000, start)
+        assertEquals(emptyList(), Contacts.decode(data))
+    }
+}

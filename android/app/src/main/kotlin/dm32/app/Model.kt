@@ -9,6 +9,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dm32.core.Codeplug
+import dm32.core.Contact
+import dm32.core.ContactError
+import dm32.core.Contacts
+import dm32.core.CsvReport
 import dm32.core.CodecError
 import dm32.core.Doc
 import dm32.core.Image
@@ -45,6 +49,7 @@ sealed interface Screen {
     object ShareScan : Screen
     object Backup : Screen
     object Write : Screen
+    object Contacts : Screen
 }
 
 enum class Source { NONE, RADIO, DEMO, FILE }
@@ -74,8 +79,15 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     var liveOn by mutableStateOf(false)
     var liveStatus by mutableStateOf("")
 
-    private var contacts: ByteArray? = null
+    private var contacts: ByteArray? = null               // the working contact database (edited in memory)
+    private var contactsBase: ByteArray? = null           // what the radio holds (last read or written)
     private var contactsStart: Int? = null
+    var contactList by mutableStateOf<List<Contact>>(emptyList())
+    var contactBlocksChanged by mutableStateOf(0)
+    var contactsError by mutableStateOf<String?>(null)
+    var csvPreview by mutableStateOf<CsvPreview?>(null)
+    class CsvPreview(val result: List<Contact>, val report: CsvReport, val replace: Boolean)
+    val hasContacts get() = contacts != null
     private var sim: SimSerial? = null
     private var useDemo = false
 
@@ -92,6 +104,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         screen = when (screen) {
             is Screen.ChannelEdit, is Screen.ShareShow -> Screen.Channels
             is Screen.ZoneEdit -> Screen.Zones
+            Screen.Contacts -> Screen.TalkGroups
             else -> Screen.Home
         }
     }
@@ -139,7 +152,10 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         doc = exported                                 // the UI treats "base != null" as "loaded" and reads doc
         base = img
         contacts = ct
+        contactsBase = ct
         contactsStart = ctStart
+        csvPreview = null
+        refreshContacts()
         changedBlocks = emptyList()
         source = src
         scanned.clear(); scanPayload = null; scanStatus = ""
@@ -149,6 +165,67 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         endLive()
         screen = Screen.Home                           // leave the data screens before their data disappears
         base = null; doc = null; changedBlocks = emptyList(); source = Source.NONE
+        contacts = null; contactsBase = null; csvPreview = null; refreshContacts()
+    }
+
+    // ------------------------------------------------------------------ DMR contacts
+    private fun refreshContacts() {
+        val c = contacts
+        contactsError = null
+        contactList = if (c == null) emptyList() else try { Contacts.decode(c) } catch (e: ContactError) {
+            contactsError = "The contact list could not be read (${e.message}). It is kept as it is in backups, but cannot be edited."
+            emptyList()
+        }
+        val b = contactsBase
+        contactBlocksChanged = if (c == null || b == null) 0 else Contacts.changedBlocks(b, c).size
+    }
+
+    /** Apply an edit to the contact list; nothing changes if it is invalid (the reason is shown). */
+    fun editContacts(f: (List<Contact>) -> List<Contact>): Boolean {
+        val c = contacts ?: run { notice = "No contact data is loaded."; return false }
+        if (contactsError != null) { notice = contactsError; return false }
+        return try { contacts = Contacts.apply(c, f(contactList)); refreshContacts(); true }
+        catch (e: ContactError) { notice = e.message; false }
+    }
+
+    fun previewCsv(uri: Uri, replace: Boolean) = launchBusy("Reading CSV…") {
+        val input = app.contentResolver.openInputStream(uri) ?: throw LinkError("cannot read that file")
+        val bytes = input.use { s ->
+            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(65536); var total = 0
+            while (true) { val n = s.read(buf); if (n < 0) break; total += n; if (total > 32 * 1024 * 1024) throw ContactError("that CSV is larger than 32 MB"); out.write(buf, 0, n) }
+            out.toByteArray()
+        }
+        val (result, report) = Contacts.importCsv(contactList, String(bytes, Charsets.UTF_8), replace)
+        csvPreview = CsvPreview(result, report, replace)
+    }
+
+    fun applyCsv() {
+        val p = csvPreview ?: return
+        csvPreview = null
+        editContacts { p.result }
+    }
+
+    fun exportContactsCsv(uri: Uri) = launchBusy("Saving CSV…") {
+        writeUri(uri, Contacts.exportCsv(contactList).toByteArray(Charsets.UTF_8))
+        notice = "Saved ${contactList.size} contact(s)."
+    }
+
+    fun writeContacts() {
+        val work = contacts ?: return
+        val old = contactsBase ?: return
+        if (source != Source.RADIO && source != Source.DEMO) { notice = "Contacts can only be written to a radio that was read in this app."; return }
+        if (liveOn) { notice = "Switch live update mode off first: contacts are written on their own connection."; return }
+        launchBusy("Writing contacts…") {
+            val r = openRadio()
+            try {
+                r.connect(); r.program()
+                val start = contactsStart ?: Transfer.contactsRange(r).first
+                val ids = Contacts.writeChanges(r, start, old, work, ::log) { d, t -> progress = d / t.toFloat() }
+                contactsBase = work
+                refreshContacts()
+                notice = "Wrote and verified ${ids.size} contact block(s)."
+            } finally { r.close() }
+        }
     }
 
     fun readRadio() { useDemo = false; doRead() }

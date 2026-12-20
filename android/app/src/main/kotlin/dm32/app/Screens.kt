@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import dm32.core.Codeplug
+import dm32.core.Contact
+import dm32.core.Contacts
 import dm32.core.Ops
 import dm32.core.arr
 import dm32.core.asInt
@@ -87,7 +89,7 @@ private val TABS = listOf("Radio" to Icons.Default.Home, "Channels" to Icons.Def
 private fun tabOf(s: Screen) = when (s) {
     Screen.Home, Screen.ShareScan, Screen.Backup, Screen.Write -> 0
     Screen.Channels, is Screen.ChannelEdit, is Screen.ShareShow -> 1
-    Screen.TalkGroups -> 2
+    Screen.TalkGroups, Screen.Contacts -> 2
     Screen.Zones, is Screen.ZoneEdit -> 3
     Screen.Settings -> 4
 }
@@ -127,6 +129,7 @@ private fun Screens(m: AppModel) {
         Screen.ShareScan -> ShareScanScreen(m)
         Screen.Backup -> BackupScreen(m)
         Screen.Write -> WriteScreen(m)
+        Screen.Contacts -> ContactsScreen(m)
     }
 }
 
@@ -247,10 +250,122 @@ fun HomeScreen(m: AppModel) {
                     AppOutlinedButton(onClick = { m.screen = Screen.ShareScan }, modifier = Modifier.fillMaxWidth()) { Text("Scan a shared channel QR code") }
                     AppOutlinedButton(onClick = { m.screen = Screen.Write }, modifier = Modifier.fillMaxWidth()) { Text("Review & write to radio") }
                 }
+                if (img != null && m.hasContacts) AppOutlinedButton(onClick = { m.screen = Screen.Contacts }, modifier = Modifier.fillMaxWidth()) { Text("DMR contacts (${m.contactList.size})") }
                 AppOutlinedButton(onClick = { m.screen = Screen.Backup }, modifier = Modifier.fillMaxWidth()) { Text("Backup & restore") }
             }
         }
     }
+}
+
+// ============================================================================ contacts
+@Composable
+fun ContactsScreen(m: AppModel) {
+    var query by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(setOf<Int>()) }
+    var editing by remember { mutableStateOf<Contact?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var confirmWrite by remember { mutableStateOf(false) }
+    var replace by remember { mutableStateOf(false) }
+    val all = m.contactList
+    val shown = remember(all, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) all else all.filter { "${it.name} ${it.callsign} ${it.dmrId} ${it.city}".lowercase().contains(q) }
+    }
+    val openCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) m.previewCsv(u, replace) }
+    val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { u: Uri? -> if (u != null) m.exportContactsCsv(u) }
+    Page("Contacts (${all.size})", onBack = { m.back() }, actions = {
+        if (selected.isNotEmpty()) TextButton(onClick = { if (m.editContacts { Contacts.remove(it, selected.toList()) }) selected = emptySet() }) { Text("Delete ${selected.size}") }
+        else TextButton(onClick = { adding = true }) { Text("+ Add") }
+    }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                m.contactsError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                OutlinedTextField(query, { query = it }, label = { Text("Search name, callsign, ID or city") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (m.contactBlocksChanged > 0) Panel("Unsaved changes",
+                    info = "Contacts are stored in 4 KB blocks. Only the blocks that changed are written, and each is read back to check it. The radio must still match what was last read.") {
+                    Text("${m.contactBlocksChanged} contact block(s) differ from the radio.", style = MaterialTheme.typography.bodyMedium)
+                    AppButton(onClick = { confirmWrite = true }, modifier = Modifier.fillMaxWidth(), enabled = m.source == Source.RADIO || m.source == Source.DEMO) { Text("Write contacts to radio") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppOutlinedButton(onClick = { openCsv.launch(arrayOf("text/*", "application/*")) }, modifier = Modifier.weight(1f)) { Text("Import CSV") }
+                    AppOutlinedButton(onClick = { saveCsv.launch("dm32-contacts.csv") }, modifier = Modifier.weight(1f)) { Text("Export CSV") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Replace the whole list when importing", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = replace, onCheckedChange = { replace = it })
+                }
+            }
+            HorizontalDivider()
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(shown, key = { it.dmrId }) { c ->
+                    Row(Modifier.fillMaxWidth().clickable { if (selected.isNotEmpty()) selected = if (c.dmrId in selected) selected - c.dmrId else selected + c.dmrId else editing = c }
+                        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = c.dmrId in selected, onCheckedChange = { selected = if (it) selected + c.dmrId else selected - c.dmrId })
+                        Column {
+                            Text(c.name, style = MaterialTheme.typography.titleSmall)
+                            Text("ID ${c.dmrId}" + (if (c.callsign.isNotEmpty()) " · ${c.callsign}" else "") + (if (c.city.isNotEmpty()) " · ${c.city}" else ""),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    HorizontalDivider()
+                }
+                if (all.isEmpty() && m.contactsError == null) item { Text("No contacts yet. Add one, or import a CSV.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+    }
+    if (adding) ContactDialog(null, onBadId = { m.notice = "Enter a numeric DMR ID." }, onDismiss = { adding = false }) { c -> if (m.editContacts { it + c }) adding = false }
+    editing?.let { cur ->
+        ContactDialog(cur, onBadId = { m.notice = "Enter a numeric DMR ID." }, onDismiss = { editing = null }) { c -> if (m.editContacts { l -> l.map { if (it.dmrId == cur.dmrId) c else it } }) editing = null }
+    }
+    if (confirmWrite) AlertDialog(onDismissRequest = { confirmWrite = false }, title = { Text("Write contacts?") },
+        text = { Text("This writes ${m.contactBlocksChanged} contact block(s) to the radio, each checked after writing. The radio can't be used until the transfer finishes.") },
+        confirmButton = { TextButton(onClick = { confirmWrite = false; m.writeContacts() }) { Text("Write") } },
+        dismissButton = { TextButton(onClick = { confirmWrite = false }) { Text("Cancel") } })
+    m.csvPreview?.let { p ->
+        val r = p.report
+        AlertDialog(onDismissRequest = { m.csvPreview = null }, title = { Text(if (p.replace) "Replace the list?" else "Import contacts?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${r.added} new · ${r.updated} updated · ${r.unchanged} unchanged · ${r.rejected.size} rejected")
+                    Text("The list will hold ${p.result.size} contact(s)" + if (p.replace) ", replacing the current ${m.contactList.size}." else ".")
+                    if (r.rejected.isNotEmpty()) {
+                        Text("Rejected rows are skipped:", style = MaterialTheme.typography.titleSmall)
+                        r.rejected.take(8).forEach { (line, why) -> Text("row $line: $why", style = MaterialTheme.typography.bodySmall) }
+                        if (r.rejected.size > 8) Text("…and ${r.rejected.size - 8} more", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { m.applyCsv() }) { Text("Apply") } },
+            dismissButton = { TextButton(onClick = { m.csvPreview = null }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun ContactDialog(initial: Contact?, onBadId: () -> Unit, onDismiss: () -> Unit, onSave: (Contact) -> Unit) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var id by remember { mutableStateOf(initial?.dmrId?.toString() ?: "") }
+    var call by remember { mutableStateOf(initial?.callsign ?: "") }
+    var city by remember { mutableStateOf(initial?.city ?: "") }
+    var state by remember { mutableStateOf(initial?.state ?: "") }
+    var country by remember { mutableStateOf(initial?.country ?: "") }
+    var remark by remember { mutableStateOf(initial?.remark ?: "") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) "Add contact" else "Edit contact") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Field("Name (max 15)", name, { name = it })
+            Field("DMR ID", id, { id = it }, KeyboardType.Number)
+            Field("Callsign (max 7)", call, { call = it })
+            Field("City", city, { city = it })
+            Field("State / province", state, { state = it })
+            Field("Country", country, { country = it })
+            Field("Remark", remark, { remark = it })
+        }
+    }, confirmButton = {
+        TextButton(onClick = {
+            val v = id.trim().toIntOrNull()
+            if (v == null) { onBadId(); return@TextButton }
+            onSave(Contact(name.trim(), v, call.trim(), city.trim(), state.trim(), country.trim(), remark.trim(), initial?.flag ?: 0))
+        }) { Text("Save") }
+    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 // ============================================================================ channels
@@ -397,6 +512,12 @@ fun TalkGroupsScreen(m: AppModel) {
     val list = tgs(m)
     Page("Talk groups (${list.size})", actions = { TextButton(onClick = { adding = true }) { Text("+ Add") } }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+            if (m.hasContacts) item {
+                Column(Modifier.padding(16.dp)) {
+                    AppOutlinedButton(onClick = { m.screen = Screen.Contacts }, modifier = Modifier.fillMaxWidth()) { Text("DMR contacts (${m.contactList.size})") }
+                }
+                HorizontalDivider()
+            }
             items(list, key = { asInt(it["index"])!! }) { t ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

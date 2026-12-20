@@ -164,3 +164,10 @@ def test_cli_roundtrip_add_import_rm_write(tmp_path, capsys):
     assert [c["dmr_id"] for c in C.decode(bytes(sim.contacts[:4096]))] == ids
     with pytest.raises(SystemExit):
         cli.main(["contacts", "add", out3, "--name", "DUP", "--id", "8"])
+
+
+def test_a_radio_with_a_blank_contact_region_reads_as_no_contacts():
+    sim, r = _radio(b"\xff" * C.PAGE)
+    r.connect(); r.program()
+    start, data = transfer.read_contacts(r)
+    assert start == 0x278000 and C.decode(data) == []
