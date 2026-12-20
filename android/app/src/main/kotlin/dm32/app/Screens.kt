@@ -92,7 +92,7 @@ fun App(m: AppModel) {
     }
     m.notice?.let { msg ->
         AlertDialog(onDismissRequest = { m.notice = null }, confirmButton = { TextButton(onClick = { m.notice = null }) { Text("OK") } },
-            text = { Text(msg) })
+            text = { Text(msg, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyMedium) })
     }
 }
 
@@ -135,6 +135,8 @@ private fun tgs(m: AppModel) = (m.doc!!["talk_groups"] as? List<*>)?.map { it.ob
 // ============================================================================ home
 @Composable
 fun HomeScreen(m: AppModel) {
+    var cable by remember { mutableStateOf(m.usb.describe()) }
+    LaunchedEffect(Unit) { while (true) { cable = m.usb.describe(); delay(1500) } }          // follows plug / unplug
     Page("DM32 Programmer") { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> if (u != null) { m.openBackup(u); m.screen = Screen.Backup } }
@@ -143,7 +145,7 @@ fun HomeScreen(m: AppModel) {
                     val img = m.base
                     if (img == null) {
                         Text("No radio data loaded", style = MaterialTheme.typography.titleMedium)
-                        Text(m.usb.describe(), style = MaterialTheme.typography.bodySmall)
+                        Text(cable, style = MaterialTheme.typography.bodySmall)
                         Text("Connect the programming cable through a USB-OTG adapter and switch the radio on normally. " +
                             "Reading takes about 80 seconds.", style = MaterialTheme.typography.bodySmall)
                     } else {

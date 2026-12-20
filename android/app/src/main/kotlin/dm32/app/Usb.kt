@@ -18,20 +18,32 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** [SerialPort] over a usb-serial-for-android port (the CH340 programming cable, 115200 8N1). */
+/**
+ * [SerialPort] over a usb-serial-for-android port (the CH340 programming cable, 115200 8N1).
+ * Reads always use a large buffer and hand the surplus out on later calls: a bulk transfer into a buffer
+ * smaller than what the adapter delivers silently loses the rest, which corrupts the radio's replies.
+ */
 class UsbPortAdapter(private val port: UsbSerialPort) : SerialPort {
+    private val buf = ByteArray(4096)
+    private var pending = ByteArray(0)
+
     override fun write(data: ByteArray) = port.write(data, 5000)
 
     override fun read(n: Int, timeoutMs: Int): ByteArray {
-        val buf = ByteArray(n)
-        val got = port.read(buf, maxOf(timeoutMs, 1))
-        return if (got <= 0) ByteArray(0) else buf.copyOf(got)
+        if (pending.isEmpty()) {
+            val got = port.read(buf, maxOf(timeoutMs, 1))
+            if (got > 0) pending = buf.copyOf(got)
+        }
+        val k = minOf(n, pending.size)
+        val out = pending.copyOfRange(0, k)
+        pending = pending.copyOfRange(k, pending.size)
+        return out
     }
 
     override fun resetInput() {
+        pending = ByteArray(0)
         runCatching { port.purgeHwBuffers(false, true) }
-        val tmp = ByteArray(256)
-        while (runCatching { port.read(tmp, 20) }.getOrDefault(0) > 0) { /* drain */ }
+        while (runCatching { port.read(buf, 20) }.getOrDefault(0) > 0) { /* drain */ }
     }
 
     // closing the port is how the radio leaves programming mode
@@ -55,6 +67,8 @@ class UsbLink(private val app: Application) {
         val port = driver.ports[0]
         port.open(conn)
         port.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+        runCatching { port.setDTR(true) }          // the Python tool's serial library asserts both lines on open
+        runCatching { port.setRTS(true) }
         return UsbPortAdapter(port)
     }
 

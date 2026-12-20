@@ -167,3 +167,20 @@ class LinkTest {
         assertFailsWith<ImageError> { Image(raw) }
     }
 }
+
+class TraceTest {
+    @Test
+    fun tracesHandshakeTrafficAndKeepsOnlyTheTail() {
+        val sim = SimSerial(Vectors.image().raw)
+        val port = TracingPort(sim, keep = 6)
+        val r = Radio(port, settle = false)
+        r.connect()
+        val tail = port.tail(100)
+        assertEquals(6, tail.size)
+        assertTrue(tail.all { " TX " in it || " RX " in it || it.startsWith("(") })
+        // a huge read is summarised, not dumped
+        r.program()
+        r.read(Image.BASE)
+        assertTrue(port.tail(3).any { "4096B" in it && it.endsWith("…") || "4102B" in it })
+    }
+}

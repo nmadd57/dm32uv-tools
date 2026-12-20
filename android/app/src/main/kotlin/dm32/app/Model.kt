@@ -20,6 +20,7 @@ import dm32.core.PlanError
 import dm32.core.Radio
 import dm32.core.Share
 import dm32.core.SimSerial
+import dm32.core.TracingPort
 import dm32.core.Transfer
 import dm32.core.Writer
 import dm32.core.arr
@@ -91,8 +92,12 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun log(s: String) { logLines.add(s); if (logLines.size > 200) logLines.removeAt(0) }
 
+    private var trace: TracingPort? = null
+
     private fun describe(e: Throwable): String = when (e) {
-        is PlanError, is CodecError, is LinkError, is ImageError, is IllegalArgumentException -> e.message ?: e::class.simpleName.orEmpty()
+        is LinkError -> (e.message ?: "link error") + (trace?.tail()?.takeIf { it.isNotEmpty() }
+            ?.let { "\n\nLast traffic (TX = sent, RX = received):\n" + it.joinToString("\n") } ?: "")
+        is PlanError, is CodecError, is ImageError, is IllegalArgumentException -> e.message ?: e::class.simpleName.orEmpty()
         else -> "${e::class.simpleName}: ${e.message}"
     }
 
@@ -110,8 +115,11 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         progress = p.done / p.total.toFloat()
     }
 
-    private suspend fun openRadio(): Radio =
-        if (useDemo) Radio(sim!!, settle = false, log = ::log) else Radio(usb.open(), settle = true, log = ::log)
+    private suspend fun openRadio(): Radio {
+        val port = TracingPort(if (useDemo) sim!! else usb.open())
+        trace = port
+        return Radio(port, settle = !useDemo, log = ::log)
+    }
 
     // ------------------------------------------------------------------ loading
     private fun load(img: Image, ct: ByteArray?, ctStart: Int?, src: Source) {
