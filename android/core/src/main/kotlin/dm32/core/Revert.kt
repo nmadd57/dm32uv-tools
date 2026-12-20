@@ -6,7 +6,7 @@ package dm32.core
  * `key` of a [ItemChange] is all that is needed. Works on the document only; nothing touches a radio.
  */
 object Revert {
-    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo")
+    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key")
     fun supported(section: String) = section in SECTIONS || section == "contacts"
 
     private fun copy(v: Any?): Any? = when (v) {
@@ -86,6 +86,13 @@ object Revert {
             @Suppress("UNCHECKED_CAST")
             val dst = (all[key] as? MutableMap<String, Any?>) ?: LinkedHashMap<String, Any?>().also { all[key] = it }
             fillChannel(dst, rv, target, ref)
+            return
+        }
+        if (section == "one_key") {                               // key is "table:position"; the entry is put back as it was
+            val table = key.substringBefore(':'); val at = (key.substringAfter(':').toIntOrNull() ?: return) - 1
+            val rr = ((ref["one_key"] as? Map<*, *>)?.get(table) as? List<*>)?.getOrNull(at)?.obj() ?: return
+            val tr = ((target["one_key"] as? Map<*, *>)?.get(table) as? List<*>)?.getOrNull(at)?.obj() ?: return
+            tr.clear(); tr.putAll(copy(rr) as Map<String, Any?>)
             return
         }
         if (section !in SECTIONS) throw PlanError("this kind of change can't be undone one item at a time")

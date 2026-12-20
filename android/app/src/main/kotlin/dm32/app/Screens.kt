@@ -65,6 +65,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -958,6 +959,15 @@ private fun ChannelRowView(m: AppModel, r: PRow, selected: Set<Int>, setSelected
     HorizontalDivider()
 }
 
+/** Make channels receive-only (no TX frequency, forbid-transmit set). Each shows as edited and can be undone. */
+private fun blockTx(m: AppModel, numbers: List<Int>, done: () -> Unit) {
+    var n = 0
+    if (m.edit { n = Ops.blockTransmit(it, numbers) }) {
+        m.notice = if (n == 0) "Those channels already can't transmit." else "Transmit blocked on $n channel${if (n == 1) "" else "s"}. Undo is on each channel."
+        done()
+    }
+}
+
 @Composable
 private fun VfoRowView(m: AppModel, w: String, v: Map<String, Any?>, base: Map<String, Any?>?, onClick: () -> Unit) {
     val edited = base != null && Json.write(v, sortKeys = true) != Json.write(base, sortKeys = true)
@@ -1050,6 +1060,7 @@ fun ChannelsScreen(m: AppModel) {
     Page("Channels (${live.size}) · $zoneCount zones", actions = {
         if (selected.isNotEmpty()) {
             TextButton(onClick = { m.openShare(ShareSelection(channels = selected.sorted()), Screen.Channels) }) { Text("Share") }
+            TextButton(onClick = { blockTx(m, selected.sorted()) { selected = emptySet() } }) { Text("Block TX") }
             TextButton(onClick = { if (m.edit { Ops.removeChannels(it, selected) }) selected = emptySet() }) { Text("Delete") }
         } else {
             TextButton(onClick = { m.listsCsvOpen = true }) { Text("CSV") }
@@ -1097,6 +1108,7 @@ fun ChannelsScreen(m: AppModel) {
                             Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 8.dp)) {
                                 TextButton(onClick = { m.screen = Screen.ZoneEdit(n) }) { Text("Edit channels") }
                                 TextButton(onClick = { m.openShare(ShareSelection(zones = listOf(n)), Screen.Channels) }) { Text("Share") }
+                                TextButton(onClick = { blockTx(m, z["channels"].arr().mapNotNull { asInt(it) }) {} }) { Text("Block TX") }
                                 TextButton(onClick = { m.edit { Ops.removeZone(it, n) } }) { Text("Delete zone") }
                             }
                             if (members.isEmpty()) Text("No channels in this zone yet.", Modifier.padding(start = 40.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall)
@@ -1193,6 +1205,7 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
     }
     Page("Channel $n", onBack = { m.back() }, actions = {
         TextButton(onClick = { m.openShare(ShareSelection(channels = listOf(n)), Screen.ChannelEdit(n)) }) { Text("Share") }
+        TextButton(onClick = { blockTx(m, listOf(n)) { m.back() } }) { Text("Block TX") }
         TextButton(onClick = {
             val rxF = rx.toDoubleOrNull(); val txF = tx.toDoubleOrNull()
             if (rxF == null || txF == null) { m.notice = "Frequencies must be numbers."; return@TextButton }
@@ -1372,9 +1385,75 @@ fun SettingsScreen(m: AppModel) {
                 val present = keys.filter { it in settings }
                 if (present.isNotEmpty()) Group(title, hint) { present.forEach { SettingRow(m, it, settings[it]) } }
             }
+            if ((m.doc!!["one_key"] as? Map<*, *>)?.isNotEmpty() == true) OneKeyGroup(m)
             if (other.isNotEmpty()) Group("Other", "settings without a group") { other.forEach { SettingRow(m, it, settings[it]) } }
         }
     }
+}
+
+private fun okTitle(t: String) = if (t == "one_touch_call") "One touch call" else "Fun+"
+private val OK_HELP = mapOf(
+    "call_type" to "What this one-touch key does: nothing (off), an analog call, or a digital (DMR) call.",
+    "call_object" to "Who the key calls: the contact or ID number the radio uses. One touch call takes up to 65535, Fun+ up to 255.",
+    "digital_call_type" to "For a digital call, the kind of call to send: private, group, message, call alert, radio check, remote monitor, active or kill.",
+    "sms" to "The number of the canned message to send, for a message call.",
+    "operate_mode" to "Call places a call; menu opens a radio menu.",
+    "menu_select" to "The menu this Fun+ key opens when its operate mode is menu.",
+    "call_way" to "Off, analog or digital, for a Fun+ key that places a call.")
+
+@Composable
+private fun OneKeyGroup(m: AppModel) {
+    var dlg by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val one = m.doc!!["one_key"].obj()
+    val base = m.baseDoc()?.get("one_key") as? Map<*, *>
+    Group("One-key operation", "One Touch Call and Fun+ keys") {
+        Text("One Touch Call places a call with one key; Fun+ opens a menu or places a call from the keypad. Only the fields of an entry are edited: the radio's other bytes are left alone. The Analog Call table is not editable because the notes are unclear about its layout.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        one.keys.forEach { t ->
+            Text(okTitle(t), style = MaterialTheme.typography.titleSmall)
+            one[t].arr().forEachIndexed { i, r ->
+                val row = r.obj()
+                val was = ((base?.get(t) as? List<*>)?.getOrNull(i))?.obj()
+                val edited = was != null && Json.write(was, sortKeys = true) != Json.write(row, sortKeys = true)
+                Row(Modifier.fillMaxWidth().clickable { dlg = t to i }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${okTitle(t)} ${i + 1}")
+                        Text(row.filterKeys { it != "index" }.values.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                        MarkLabel(if (edited) Mark.EDITED else Mark.NONE)
+                    }
+                    if (edited) TextButton(onClick = { m.undoPending("one_key", "$t:${i + 1}") }) { Text("Undo") }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+    dlg?.let { (t, i) -> OneKeyDialog(m, t, i) { dlg = null } }
+}
+
+@Composable
+private fun OneKeyDialog(m: AppModel, t: String, at: Int, close: () -> Unit) {
+    val row = m.doc!!["one_key"].obj()[t].arr().getOrNull(at)?.obj() ?: run { close(); return }
+    val info = Codeplug.oneKeyFieldInfo(t)
+    val values = remember(t, at) { mutableStateMapOf<String, String>().also { mm -> info.forEach { f -> mm[f.key] = row[f.key].toString() } } }
+    AlertDialog(onDismissRequest = close, title = { Text("${okTitle(t)} ${at + 1}") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            info.forEach { f ->
+                val label = f.key.replace('_', ' ')
+                if (f.choices != null) Choice(label, values.getValue(f.key), f.choices, info = OK_HELP[f.key]) { values[f.key] = it }
+                else Field("$label (0-${f.max})", values.getValue(f.key), { values[f.key] = it }, KeyboardType.Number, info = OK_HELP[f.key])
+            }
+        }
+    }, confirmButton = {
+        TextButton(onClick = {
+            val out = LinkedHashMap<String, Any?>()
+            for (f in info) {
+                val v = values.getValue(f.key)
+                if (f.choices != null) out[f.key] = v
+                else { val n = v.trim().toIntOrNull(); if (n == null || n < 0 || n > f.max!!) { m.notice = "${f.key.replace('_', ' ')} must be a whole number from 0 to ${f.max}."; return@TextButton }; out[f.key] = n }
+            }
+            if (m.edit { d -> d["one_key"].obj()[t].arr()[at].obj().putAll(out) }) close()
+        }) { Text("Save") }
+    }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
 }
 
 // ============================================================================ share

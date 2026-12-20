@@ -29,6 +29,20 @@ RID_BLOCK = 0x67
 QT_BLOCK = 0x0A          # quick text messages: 20 slots of 1 status byte + 128 text bytes, from offset 0x10
 QT_MAX, QT_MAXLEN = 20, 127
 SET_BLOCK = 0x04
+# One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
+# the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
+CALL_WAY = {0: "off", 1: "analog", 2: "digital"}
+DIGITAL_CALL = {0: "off", 1: "private", 2: "group", 3: "message", 4: "call_alert", 5: "radio_check", 6: "remote_monitor", 7: "active", 8: "kill"}
+OPERATE_MODE = {0: "call", 1: "menu"}
+MENU_SELECT = {0: "off", 1: "sms", 2: "new_sms", 3: "shortcut_text", 4: "inbox", 5: "outbox", 6: "contact_list", 7: "manual_dial",
+               8: "call_log", 9: "sent_call", 10: "answered_call", 11: "missed_call", 12: "zone", 13: "radio_setting"}
+# (key, offset in the entry, size in bytes, enum | None for a plain integer)
+ONE_TOUCH = {"base": 0x200, "stride": 5, "count": 5, "fields": [("call_type", 0, 1, CALL_WAY), ("call_object", 1, 2, None),
+                                                                 ("digital_call_type", 3, 1, DIGITAL_CALL), ("sms", 4, 1, None)]}
+FUN_PLUS = {"base": 0x230, "stride": 7, "count": 10, "fields": [("operate_mode", 0, 1, OPERATE_MODE), ("menu_select", 1, 1, MENU_SELECT),
+                                                                 ("call_way", 3, 1, CALL_WAY), ("call_object", 4, 1, None),
+                                                                 ("digital_call_type", 5, 1, DIGITAL_CALL), ("sms", 6, 1, None)]}
+ONE_KEY_TABLES = {"one_touch_call": ONE_TOUCH, "fun_plus": FUN_PLUS}
 
 MODES = {0: "analog", 1: "digital", 2: "fixed_analog", 3: "fixed_digital"}
 POWER = {0: "low", 1: "mid", 2: "high"}
@@ -394,6 +408,67 @@ class Codeplug:
         except Exception:
             for w, b in saved.items():          # a refused edit changes nothing, not even part of it
                 self._vfo_rec(w)[:] = b
+            raise
+
+    # ================================================================ one-key operation (One Touch Call, Fun+)
+    def decode_one_key(self):
+        """{'one_touch_call': [5 entries], 'fun_plus': [10 entries]}; empty when the image has no settings block."""
+        if not self.img.has(SET_BLOCK):
+            return {}
+        p = self.img.page(SET_BLOCK)
+        out = {}
+        for name, t in ONE_KEY_TABLES.items():
+            rows = []
+            for i in range(t["count"]):
+                o = t["base"] + i * t["stride"]
+                d = {"index": i + 1}
+                for key, off, size, enum in t["fields"]:
+                    raw = int.from_bytes(bytes(p[o + off:o + off + size]), "little")
+                    d[key] = enum.get(raw, raw) if enum else raw
+                rows.append(d)
+            out[name] = rows
+        return out
+
+    def apply_one_key(self, doc):
+        extra = set(doc) - set(ONE_KEY_TABLES)
+        if extra:
+            raise PlanError(f"unknown one-key table(s): {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(SET_BLOCK):
+            raise PlanError("this image has no settings block (0x04)")
+        p = self.img.page(SET_BLOCK)
+        saved = bytes(p)
+        try:
+            for name, rows in doc.items():
+                t = ONE_KEY_TABLES[name]
+                if not isinstance(rows, list) or len(rows) != t["count"]:
+                    raise PlanError(f"{name} needs exactly {t['count']} entries")
+                for i, row in enumerate(rows):
+                    if row.get("index", i + 1) != i + 1:
+                        raise PlanError(f"{name}: entry {i + 1} has index {row.get('index')!r}: keep entries in order")
+                    keys = {k for k, _, _, _ in t["fields"]}
+                    bad = set(row) - keys - {"index"}
+                    if bad:
+                        raise PlanError(f"{name} {i + 1}: unknown field(s) {sorted(bad)}")
+                    o = t["base"] + i * t["stride"]
+                    for key, off, size, enum in t["fields"]:
+                        if key not in row:
+                            continue
+                        v = row[key]
+                        if enum:
+                            raw = v if isinstance(v, int) and not isinstance(v, bool) and v in enum else _rev(enum).get(v)
+                            if raw is None:
+                                raise PlanError(f"{name} {i + 1}: '{key}' must be one of {list(enum.values())}, got {v!r}")
+                        else:
+                            if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v < 256 ** size:
+                                raise PlanError(f"{name} {i + 1}: '{key}' must be a whole number from 0 to {256 ** size - 1}")
+                            raw = v
+                        new = raw.to_bytes(size, "little")
+                        if bytes(p[o + off:o + off + size]) != new:           # touch only what changed
+                            p[o + off:o + off + size] = new
+        except Exception:
+            p[:] = saved                                       # a refused edit changes nothing, not even part of it
             raise
 
     def apply_channels(self, chans, names):
@@ -909,6 +984,7 @@ class Codeplug:
                       "image_sha256": self.img.sha256()},
             "settings": self.decode_settings(),
             "vfo": self.decode_vfo(),
+            "one_key": self.decode_one_key(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -918,7 +994,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -932,6 +1008,8 @@ class Codeplug:
             self.apply_settings(doc["settings"])
         if "vfo" in doc:
             self.apply_vfo(doc["vfo"])
+        if "one_key" in doc:
+            self.apply_one_key(doc["one_key"])
         if "talk_groups" in doc:
             self.apply_talk_groups(doc["talk_groups"])
         if "rx_groups" in doc:

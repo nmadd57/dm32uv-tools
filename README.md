@@ -109,7 +109,7 @@ git-ignored `.private-terms` file, to run before publishing anything.
 ## Not done yet
 
 See `docs/site/cps-features.md` for the full map of what the vendor software edits and what we cover.
-Missing: roaming zones and channels, key functions, APRS and the fixed position, DTMF and the other
+Missing: roaming zones and channels, the Analog Call key table, APRS and the fixed position, DTMF and the other
 analog signalling tables, emergency systems, encryption keys, CSV for scan lists and talk groups, and the
 contact list's flag byte and its "packed" variant. Firmware flashing is shelved. The apps' USB layer and camera scanning could not be tested without
 hardware: treat the first real write from a phone as unverified, and keep a backup.

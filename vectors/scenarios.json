@@ -711,6 +711,114 @@
      }
     }
    ]
+  },
+  {
+   "name": "one_touch_call_edit",
+   "steps": [
+    {
+     "update": [
+      "one_key",
+      "one_touch_call",
+      0
+     ],
+     "values": {
+      "call_object": 9100,
+      "digital_call_type": "call_alert"
+     }
+    },
+    {
+     "update": [
+      "one_key",
+      "one_touch_call",
+      3
+     ],
+     "values": {
+      "call_type": "analog",
+      "call_object": 12
+     }
+    }
+   ]
+  },
+  {
+   "name": "fun_plus_edit",
+   "steps": [
+    {
+     "update": [
+      "one_key",
+      "fun_plus",
+      0
+     ],
+     "values": {
+      "operate_mode": "menu",
+      "menu_select": "outbox"
+     }
+    },
+    {
+     "update": [
+      "one_key",
+      "fun_plus",
+      4
+     ],
+     "values": {
+      "operate_mode": "call",
+      "call_way": "digital",
+      "call_object": 200,
+      "digital_call_type": "message",
+      "sms": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "block_transmit_one",
+   "steps": [
+    {
+     "op": "block_transmit",
+     "args": {
+      "numbers": [
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "block_transmit_many",
+   "steps": [
+    {
+     "op": "block_transmit",
+     "args": {
+      "numbers": [
+       1,
+       2,
+       30,
+       30
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "block_transmit_twice",
+   "steps": [
+    {
+     "op": "block_transmit",
+     "args": {
+      "numbers": [
+       4
+      ]
+     }
+    },
+    {
+     "op": "block_transmit",
+     "args": {
+      "numbers": [
+       4,
+       5
+      ]
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -1421,6 +1529,136 @@
      ],
      "value": {
       "rx": 146.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "one_key_bad_enum",
+   "steps": [
+    {
+     "update": [
+      "one_key",
+      "one_touch_call",
+      0
+     ],
+     "values": {
+      "call_type": "fax"
+     }
+    }
+   ]
+  },
+  {
+   "name": "one_key_big_object_fun",
+   "steps": [
+    {
+     "update": [
+      "one_key",
+      "fun_plus",
+      0
+     ],
+     "values": {
+      "call_object": 256
+     }
+    }
+   ]
+  },
+  {
+   "name": "one_key_big_object_otc",
+   "steps": [
+    {
+     "update": [
+      "one_key",
+      "one_touch_call",
+      0
+     ],
+     "values": {
+      "call_object": 65536
+     }
+    }
+   ]
+  },
+  {
+   "name": "one_key_negative",
+   "steps": [
+    {
+     "update": [
+      "one_key",
+      "one_touch_call",
+      1
+     ],
+     "values": {
+      "sms": -1
+     }
+    }
+   ]
+  },
+  {
+   "name": "one_key_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "one_key",
+      "fun_plus",
+      2
+     ],
+     "values": {
+      "padding": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "one_key_missing_entries",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "fun_plus"
+     ],
+     "value": [
+      {
+       "index": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one_key_unknown_table",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call"
+     ],
+     "value": []
+    }
+   ]
+  },
+  {
+   "name": "block_transmit_unknown_channel",
+   "steps": [
+    {
+     "op": "block_transmit",
+     "args": {
+      "numbers": [
+       1,
+       9999
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "block_transmit_bad_number",
+   "steps": [
+    {
+     "op": "block_transmit",
+     "args": {
+      "numbers": [
+       "one"
+      ]
      }
     }
    ]

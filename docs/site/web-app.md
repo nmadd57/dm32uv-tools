@@ -33,6 +33,14 @@ Below the talk group list, a collapsible **Quick text messages** group holds the
 
 **Save encrypted backup…** on the Radio tab asks for a new password twice (at least 8 characters) and downloads a file only that password opens. Opening a protected file, or choosing one to restore, asks for the password and asks again after a wrong one. Encryption happens in your browser with its built-in cryptography, which needs a secure page (https or localhost); the password and the data never leave the page. See [backups](#/docs/backups) for the format and what it does and doesn't protect.
 
+### Transmit block
+
+Every channel dialog has a **Block transmit** button, and every zone group has one for the whole zone. It makes the channel receive-only: its TX frequency is cleared and its forbid-transmit flag is set, so either one stops the radio keying up. It asks first, and the top-bar Undo reverts it until you write to the radio. Note that the old TX frequency is not kept on the radio: undo it in the app if you want it back.
+
+### One-key operation
+
+The **One-key operation** group at the bottom of the Settings tab lists the five One Touch Call entries and the ten Fun+ entries. Tap one to edit it: the call type and who to call for a One Touch Call; the operate mode, menu and call options for Fun+. Padding bytes and anything not listed are never written. The Analog Call table is not editable because the notes disagree about its layout.
+
 ### VFO A / VFO B
 
 The collapsible **VFO A / VFO B** group at the top of the Channels tab lists the radio's two free-tuning channels. Tap one to change its mode (analog or digital), RX and TX frequency, tones, power and bandwidth. A VFO has no name, and the talk group of a digital VFO is set on the radio, not here. A blank TX frequency means no transmit. Switching a VFO to digital resets its color code to 1 and its time slot to TS1. VFO edits go through Review & write like any other edit, and the top-bar Undo reverts them.

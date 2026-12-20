@@ -1,10 +1,10 @@
 {
- "image_sha256": "481fa009e07bcc30d18102797afb0b7fbaa3bdd2263db8ed78811cfd45874b7b",
+ "image_sha256": "aaa86171d2f8fbb73de36a696b3848b9582b7d2ac5afdca5d36124f373b2bb5e",
  "export_doc": {
   "radio": {
    "model": "DP570UV",
    "firmware": "DM32.NRF.01.049",
-   "image_sha256": "481fa009e07bcc30d18102797afb0b7fbaa3bdd2263db8ed78811cfd45874b7b"
+   "image_sha256": "aaa86171d2f8fbb73de36a696b3848b9582b7d2ac5afdca5d36124f373b2bb5e"
   },
   "settings": {
    "power_on_line1": "WELCOME",
@@ -111,6 +111,137 @@
     "rx_group": 0,
     "encryption_key": 0
    }
+  },
+  "one_key": {
+   "one_touch_call": [
+    {
+     "index": 1,
+     "call_type": "digital",
+     "call_object": 91,
+     "digital_call_type": "group",
+     "sms": 0
+    },
+    {
+     "index": 2,
+     "call_type": "digital",
+     "call_object": 4001,
+     "digital_call_type": "private",
+     "sms": 2
+    },
+    {
+     "index": 3,
+     "call_type": "analog",
+     "call_object": 7,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 4,
+     "call_type": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 5,
+     "call_type": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    }
+   ],
+   "fun_plus": [
+    {
+     "index": 1,
+     "operate_mode": "call",
+     "menu_select": "off",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 2,
+     "operate_mode": "menu",
+     "menu_select": "sms",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 3,
+     "operate_mode": "menu",
+     "menu_select": "inbox",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 4,
+     "operate_mode": "menu",
+     "menu_select": "contact_list",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 5,
+     "operate_mode": "menu",
+     "menu_select": "manual_dial",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 6,
+     "operate_mode": "menu",
+     "menu_select": "call_log",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 7,
+     "operate_mode": "menu",
+     "menu_select": "zone",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 8,
+     "operate_mode": "menu",
+     "menu_select": "radio_setting",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 9,
+     "operate_mode": "menu",
+     "menu_select": "shortcut_text",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    },
+    {
+     "index": 10,
+     "operate_mode": "menu",
+     "menu_select": "missed_call",
+     "call_way": "off",
+     "call_object": 0,
+     "digital_call_type": "off",
+     "sms": 0
+    }
+   ]
   },
   "radio_ids": [
    {
@@ -2292,33 +2423,33 @@
    "changed_pages": [
     18
    ],
-   "result_sha256": "e2c39ee89de0cb36a5426b1fb0c99863af88d4a140907913ffe6bf23cf02ad98"
+   "result_sha256": "a5c227876db6b34a6cd8d15257a42b1e8de652478d8f026366900692518293f5"
   },
   "channel_fields": {
    "changed_pages": [
     18
    ],
-   "result_sha256": "4fb1629baf9cbf6e0cb926b1015f30b0be7d91029b5aaf28cc8dafd1ca40d0b4"
+   "result_sha256": "014a86feae66c8257866a04393fc5e1220d33da634f58e031a0825ee1bac81a7"
   },
   "digital_fields": {
    "changed_pages": [
     18
    ],
-   "result_sha256": "b54505bfc0307e05d264080fbec7f9d2f25134ed853edda707b7eaf8d93be7b9"
+   "result_sha256": "a0bdc9a96e10220437b42774e42ec0bbef6e0eb395e8c535377e81f54fe9e2b2"
   },
   "mode_analog_to_digital": {
    "changed_pages": [
     18,
     66
    ],
-   "result_sha256": "14adda82e8e6a6a006420df77d3d0fa7984e6b7542e0eda371f9fb64cc6df55b"
+   "result_sha256": "7af7fa3ed022108084ced5796e6f7ada3c04bc08162a010e1b1adccfc0dc6a76"
   },
   "add_analog": {
    "changed_pages": [
     18,
     66
    ],
-   "result_sha256": "cc133b0a2c4c28992196c4cfebfc372a6dbe7e0b9e6fe5c059a8e8fca3004e32"
+   "result_sha256": "3b9bdb79e604703b10854cc1a593b9ac3dc46ec1cec8bc9510789f0ca7cb0a0d"
   },
   "add_dmr_new_tg": {
    "changed_pages": [
@@ -2326,7 +2457,7 @@
     66,
     68
    ],
-   "result_sha256": "861a5ba878b718c8ade7f8e81ac3ec1f247e6dd41ba6ed11e25b8e721613db73"
+   "result_sha256": "4dbb6152b039b3bb56a94076326bec52650af57a5d99790c448cc053d8d0a6c2"
   },
   "add_dmr_existing_tg_twice": {
    "changed_pages": [
@@ -2334,7 +2465,7 @@
     66,
     68
    ],
-   "result_sha256": "dc4226a2cee465e9117a5617486e3c918c135b5bcb71a9912e498d68ccf7cdfa"
+   "result_sha256": "388e6822b7f2f02d499efc87ae81d4f96f0d7f83a57bf1481049c3176605f8b5"
   },
   "add_dmr_rx_group": {
    "changed_pages": [
@@ -2342,7 +2473,7 @@
     18,
     66
    ],
-   "result_sha256": "0d8cb54eb73bf7544e884824701d99cfce112f9174ce4ac15772be484bfd6e82"
+   "result_sha256": "5f79ef099d3deeab0ded3d71ed070b740b190c889f0de87b140423841248d333"
   },
   "remove_channels": {
    "changed_pages": [
@@ -2351,7 +2482,7 @@
     66,
     92
    ],
-   "result_sha256": "8fedd2742093d4839cc0c6489ec772f11443a8dd35bdde7596095c9a7ee02889"
+   "result_sha256": "d0fd7781fb981251096057000771db16ec5af51b6bc421aa1aa4d49a9c76132f"
   },
   "remove_many": {
    "changed_pages": [
@@ -2360,62 +2491,62 @@
     66,
     92
    ],
-   "result_sha256": "9328a36533ce78f65d8df956478ddc5a175a013f762d8504c5f25307ce2b7706"
+   "result_sha256": "d77a55c0d9ecfe92a3b8415fe9b23bb63915dbdc2065b6acffff0e8cea075e57"
   },
   "add_talk_group": {
    "changed_pages": [
     68
    ],
-   "result_sha256": "ce4a9dcad780474eb4516817ead31b1e62c245d91892a0a9862a7bfe15bcb6a5"
+   "result_sha256": "511b7718add72e16a5cea877b3b73c4712beabffa882cb7334dabd3510bb47af"
   },
   "remove_talk_group_reassign": {
    "changed_pages": [
     66,
     68
    ],
-   "result_sha256": "16ecc09086435d15f49cddcf5e8d766714c2ab8f9dcb1e1e17e6ae756e0e3ac9"
+   "result_sha256": "72cb28d4c6be092571e62f36d8b403836d3de750d8d7ad7d88627d6242cc4372"
   },
   "add_zone": {
    "changed_pages": [
     92
    ],
-   "result_sha256": "c7253b9bbe3075a8b526055704485a6adee760384bf109570d5d3df687d118bb"
+   "result_sha256": "e1ef6677a59eb409009d210b921193961516ab360c3a5246e42f81d670f07a78"
   },
   "remove_zone": {
    "changed_pages": [
     92
    ],
-   "result_sha256": "307e299f3524a814ff2ef9c42a19a03c1d0cc0c09da548da83f6d1b8a3defb07"
+   "result_sha256": "3a7a1fa48b9e989bbd490e683cbc92a950ebd1962fd3b920efe5ac9cd32c0073"
   },
   "settings": {
    "changed_pages": [
     4
    ],
-   "result_sha256": "d5c504bdc5781e955093376a138fce82faf54da00f9bd2658b027c2d98784b24"
+   "result_sha256": "02dfe9e5d5e356dc58413f13597163a97c921ba81973b2fb7d6430b420b3a7a7"
   },
   "scan_list_edit": {
    "changed_pages": [
     17
    ],
-   "result_sha256": "ae99fe850502f3ac724254e7b814416e3febb91514e42354ee57adc286cf89f2"
+   "result_sha256": "dcfe20f11820a16143db41668c9b3fa2fc11a7761814d9116efde17bb3a16ed7"
   },
   "scan_list_new": {
    "changed_pages": [
     17
    ],
-   "result_sha256": "ecfb2198980ace81f048995ee76ca97798e618fd0e58ebbbbae4efd7e7ddfe20"
+   "result_sha256": "df898e31d75fa3b9ccc8cd1166f03483e7ac4ce48415390a665af9d89b3175b8"
   },
   "rx_group_ids": {
    "changed_pages": [
     15
    ],
-   "result_sha256": "edf74663fbbbe15d86ba16037be93311f1b5e43f5eded630890a1d9eed413882"
+   "result_sha256": "abcbd945acf840a0335233f1c882cda667d47d5936a0532147ee3a83e11f682b"
   },
   "radio_id_rename": {
    "changed_pages": [
     103
    ],
-   "result_sha256": "a896a5b6cf1b64ab5f4abee1e6e90c6386440db0ac0e6861ee3039a4ae0916fd"
+   "result_sha256": "657c89250fbc9c0c8f1307fff7cfdd8a77913780a7563efda1452c7719a5dc47"
   },
   "full_width_names": {
    "changed_pages": [
@@ -2423,67 +2554,67 @@
     68,
     92
    ],
-   "result_sha256": "7c807c2e46fd0fec7a01ae8e05f30200aa058a6f732192d4ca5bc1308ec7e430"
+   "result_sha256": "3c2cdbe8daaa42c3e3e9174789ae5e7a751e878f7b8d50a5213c7d5cea3f7d5f"
   },
   "noop": {
    "changed_pages": [],
-   "result_sha256": "481fa009e07bcc30d18102797afb0b7fbaa3bdd2263db8ed78811cfd45874b7b"
+   "result_sha256": "aaa86171d2f8fbb73de36a696b3848b9582b7d2ac5afdca5d36124f373b2bb5e"
   },
   "quick_message_add": {
    "changed_pages": [
     10
    ],
-   "result_sha256": "ad873422a1549e47966d8fbeff465ea4193942e43de443dbd1979f17f0c6093f"
+   "result_sha256": "5b8a7c97771a7951e50c5cef89076cf7d5cf65ba58b7a2464a66c853b2c5da5f"
   },
   "quick_message_edit": {
    "changed_pages": [
     10
    ],
-   "result_sha256": "2217317a6919c29e118cad3e5f428e9e92e541c659467f83ab2ee44b5a7d5fff"
+   "result_sha256": "08cc0f583f648bf538812f1abe610f14e3b86b475a31ef641abdf65780371ad6"
   },
   "quick_message_remove_first": {
    "changed_pages": [
     10
    ],
-   "result_sha256": "8458b6c09a2693e4349bc5c5410594e1165ef27c22ee0b38c336e4f1afd244b3"
+   "result_sha256": "2ba9b0bd6cc88c19e7fdc935757fa5357ba0c3c6eaa30705449e10538a5ea3d3"
   },
   "quick_message_fill_all_twenty": {
    "changed_pages": [
     10
    ],
-   "result_sha256": "a4c9d2034d70f52323502233e9b3c49e4a2ac0ea29e38f0624fde69f04544eda"
+   "result_sha256": "149da41e5f403e21d2538d3695ce951396e3c4db458f625f31c1d45ef85b3b64"
   },
   "quick_message_longest": {
    "changed_pages": [
     10
    ],
-   "result_sha256": "3e46f30b6dc4d174c64f9147bcd62c6f65e0cc4f51f74eca8789707539f2af31"
+   "result_sha256": "cc54d41d5656e8e99f11522b1f8b37b148d8b773f5ffe403a3e0203a067d45eb"
   },
   "quick_message_clear": {
    "changed_pages": [
     10
    ],
-   "result_sha256": "5526c670e85bca7f0173149cab0f50531cd623b65fb8000b7e6b43b53ee778ef"
+   "result_sha256": "8e0dd61cd4c81bb5f639757b33106471ce543371562ee1cc42c19d135141364f"
   },
   "csv_channels_update": {
    "changed_pages": [
     18
    ],
-   "result_sha256": "83ee9ac88893190278169fbb32f1491e53c1023ee1b9872006515cc2f1ff762b"
+   "result_sha256": "21d6e140f1594248b48e8cb93f6b7f8bfec611cec68b5beb4b75098157643139"
   },
   "csv_channels_add_analog": {
    "changed_pages": [
     18,
     66
    ],
-   "result_sha256": "9c77aecf85069b99b62c4ea763da6c9f4f65512c7ccda57953d0df51457095f9"
+   "result_sha256": "7806bfe8a9996a670c797cabd40551c5a8b114a9e3b228e01c6d0e03576d3a51"
   },
   "csv_channels_add_digital": {
    "changed_pages": [
     18,
     66
    ],
-   "result_sha256": "9226ca998519ba670af8dea01ad595cf9484d090cc0b8398f54524bbe68f305a"
+   "result_sha256": "ab452f0f9ac6de0353186d678487c3f0ab5a1c8589bb902b568b90e110568b6d"
   },
   "csv_channels_replace": {
    "changed_pages": [
@@ -2492,54 +2623,84 @@
     66,
     92
    ],
-   "result_sha256": "c1a3f2438c000b1e02246af6aba0f450f445694feb531f449fa6e30cde32ad3f"
+   "result_sha256": "ccf379612d444cc84e0d59ebf5dbe06448d92d2431db793d114cc0da7060886f"
   },
   "csv_channels_loose_headers": {
    "changed_pages": [
     18
    ],
-   "result_sha256": "28eafb9403922b3da664ee185502d8343a33b1c0b5ca4d99337fbbf0a590ce2e"
+   "result_sha256": "173e0eaed80ab24a46304302bc19d407d3a8b18f3b8c61957ac9831cb2f23b70"
   },
   "csv_channels_formula_name": {
    "changed_pages": [
     18,
     66
    ],
-   "result_sha256": "d4aa11da91ab79ddd02dff4bbf713a18472b5408d5e757acdd9c389028c09b1a"
+   "result_sha256": "0556a58d8c04f7693e0953a0986c548c3b98720f2b4ee11656b5851614b58946"
   },
   "csv_zones_add_and_update": {
    "changed_pages": [
     92
    ],
-   "result_sha256": "618e115d51b3bd3f5d20be60395771e6fa9e4facb0d3d51f92c50010b89dc1bd"
+   "result_sha256": "04050533f5e74dd5871869aead89cff7ece268cb207b08c878f52b6585196baf"
   },
   "csv_zones_replace": {
    "changed_pages": [
     92
    ],
-   "result_sha256": "a320c29a54e57c0707a7f29d54b5014a79682e5bb1887407a0316e7b142c9efb"
+   "result_sha256": "a1987288de39a38b7cfca910f9415f29c12f5142c21e078f011aab5f7d7a0e3b"
   },
   "vfo_frequencies": {
    "changed_pages": [
     65
    ],
-   "result_sha256": "4a9c7ab1bef1bc651b2d23739374ffbedb2449d6b4a250bc18c242dff4f35a81"
+   "result_sha256": "9f48d25c484b5bce39a7b091b33fbc7c000a4f9a85849fdc893f3ebe096d1a19"
   },
   "vfo_power_bandwidth_tones": {
    "changed_pages": [
     65
    ],
-   "result_sha256": "a8892f98c6b619b49b3230e468fb0a189d112651820db1068ecd319a8187929d"
+   "result_sha256": "2b85c9278dd6c787ea411206bb77eab66de72553173efe629ccd1355d4f10c81"
   },
   "vfo_mode_switch": {
    "changed_pages": [
     65
    ],
-   "result_sha256": "a2afcfe7871c6dcb758231a9628debbf7c5e57eb86b7c11c56810cfb96cdffa6"
+   "result_sha256": "4e0e3e12e9bfc78e192f6c6298e733717ac2c88358316913cf818dda281a65a0"
   },
   "vfo_tone_cleared": {
    "changed_pages": [],
-   "result_sha256": "481fa009e07bcc30d18102797afb0b7fbaa3bdd2263db8ed78811cfd45874b7b"
+   "result_sha256": "aaa86171d2f8fbb73de36a696b3848b9582b7d2ac5afdca5d36124f373b2bb5e"
+  },
+  "one_touch_call_edit": {
+   "changed_pages": [
+    4
+   ],
+   "result_sha256": "2939a51c38ca98c65c1733fd4f462d042551da1dccf81b50d29a5e0eb361b360"
+  },
+  "fun_plus_edit": {
+   "changed_pages": [
+    4
+   ],
+   "result_sha256": "c9a7168fb5091ff296b9c9e3d5cf815804915adca08fe841d0fefebb62ce4ac6"
+  },
+  "block_transmit_one": {
+   "changed_pages": [
+    18
+   ],
+   "result_sha256": "6db62d347dbb3419742ce05e7258984963dc8689cf4bf94457eddb6cab7fcd16"
+  },
+  "block_transmit_many": {
+   "changed_pages": [
+    18
+   ],
+   "result_sha256": "a71f11683ce30a6d8cb1bca034937b6326f5ed22f1817118bf1a97232c898049"
+  },
+  "block_transmit_twice": {
+   "changed_pages": [
+    18
+   ],
+   "result_sha256": "99c37ca017e50e7845c8a3c543a24f138f3e1cdcdfa82238a3584856bfe9258e"
   }
  },
  "errors": [
@@ -2590,6 +2751,15 @@
   "vfo_bad_mode",
   "vfo_freq_out_of_range",
   "vfo_unknown_field",
-  "vfo_unknown_vfo"
+  "vfo_unknown_vfo",
+  "one_key_bad_enum",
+  "one_key_big_object_fun",
+  "one_key_big_object_otc",
+  "one_key_negative",
+  "one_key_unknown_field",
+  "one_key_missing_entries",
+  "one_key_unknown_table",
+  "block_transmit_unknown_channel",
+  "block_transmit_bad_number"
  ]
 }

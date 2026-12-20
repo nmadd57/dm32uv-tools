@@ -414,6 +414,46 @@ def cmd_ch_rm(a):
     err(f"removed: {', '.join(names)}")
 
 
+def cmd_ch_block_tx(a):
+    """Make channels receive-only: no TX frequency and the forbid-transmit flag set (a dry run without -o)."""
+    if bool(a.numbers) == bool(a.zone):
+        sys.exit("error: give channel numbers (e.g. 3,5-7) or --zone, not both and not neither")
+
+    def go(d):
+        nums = parse_numbers(a.numbers) if a.numbers else ops.zone_by(d, a.zone)["channels"]
+        return ops.block_transmit(d, nums)
+    n = edit(a, go)
+    err(f"{n} channel(s) now receive-only")
+
+
+def _onekey_name(a):
+    return {"otc": "one_touch_call", "fun": "fun_plus"}[a.table]
+
+
+def cmd_onekey_show(a):
+    for name, rows in Codeplug(load(a.image)).decode_one_key().items():
+        print(f"{name}:")
+        for r in rows:
+            print("  " + "  ".join(f"{k}={v}" for k, v in r.items()))
+
+
+def cmd_onekey_set(a):
+    """Change fields of one One Touch Call or Fun+ entry, e.g. `onekey set IMG otc 2 call_type=digital call_object=91`."""
+    changes = {}
+    for kv in a.fields:
+        if "=" not in kv:
+            sys.exit(f"error: '{kv}' is not KEY=VALUE")
+        k, v = kv.split("=", 1)
+        changes[k] = int(v) if v.lstrip("-").isdigit() else v
+
+    def go(d):
+        rows = d.get("one_key", {}).get(_onekey_name(a))
+        if not rows or not 1 <= a.number <= len(rows):
+            raise PlanError(f"no {_onekey_name(a)} entry {a.number}")
+        rows[a.number - 1].update(changes)
+    edit(a, go)
+
+
 def cmd_dmr_add(a):
     def go(d):
         n = ops.add_dmr_channel(d, a.name, freq(a.rx), None if a.tx is None else freq(a.tx), color_code=a.cc,
@@ -865,6 +905,8 @@ def main(argv=None):
     s = chp.add_parser("export", help="write the channels as a CSV (vendor column names)"); s.add_argument("image"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_export)
     s = chp.add_parser("import", help="merge a channel CSV, matching on channel name (dry run without -o)"); s.add_argument("image"); s.add_argument("file")
     s.add_argument("--replace", action="store_true", help="remove the existing channels first"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_import)
+    s = chp.add_parser("block-tx", help="make channels receive-only (clears the TX frequency and sets forbid-transmit)"); s.add_argument("image")
+    s.add_argument("numbers", nargs="?", help="e.g. 3,5-7"); s.add_argument("--zone", help="all channels of this zone (name or number)"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_block_tx)
     s = chp.add_parser("rm"); s.add_argument("image"); s.add_argument("numbers", help="e.g. 3,5-7")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_rm)
     dmr = sub.add_parser("dmr", help="DMR channel operations").add_subparsers(dest="dcmd", required=True)
@@ -896,6 +938,10 @@ def main(argv=None):
     s.add_argument("--rx", type=float, metavar="MHZ"); s.add_argument("--tx", type=float, metavar="MHZ")
     s.add_argument("--mode", choices=["analog", "digital"]); s.add_argument("--power", choices=["low", "mid", "high"]); s.add_argument("--bandwidth", choices=["12.5k", "25k"])
     s.add_argument("--rx-tone", metavar="TONE|none"); s.add_argument("--tx-tone", metavar="TONE|none"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_vfo_set)
+    ok = sub.add_parser("onekey", help="One Touch Call and Fun+ (the one-key operation tables)").add_subparsers(dest="okcmd", required=True)
+    s = ok.add_parser("show", help="print both tables"); s.add_argument("image"); s.set_defaults(f=cmd_onekey_show)
+    s = ok.add_parser("set", help="change fields of one entry"); s.add_argument("image"); s.add_argument("table", choices=["otc", "fun"])
+    s.add_argument("number", type=int); s.add_argument("fields", nargs="+", metavar="KEY=VALUE"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_onekey_set)
     zn = sub.add_parser("zone", help="zone operations").add_subparsers(dest="zcmd", required=True)
     s = zn.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out"); s.add_argument("--name", required=True)
     s.add_argument("--channels"); s.set_defaults(f=cmd_zone)

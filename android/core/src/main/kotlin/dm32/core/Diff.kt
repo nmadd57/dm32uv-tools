@@ -123,6 +123,12 @@ object Diff {
             (doc["vfo"] as? Map<*, *>)?.forEach { (k, v) -> if (v is Map<*, *>) m[k as String] = v.obj() } }
         sections.add(compare("VFOs", "vfo", vfos(left), vfos(right), { k, _ -> "VFO ${k.uppercase()}" }) { a, b -> fields(a, b, chResolve(left), chResolve(right)) })
 
+        // One Touch Call and Fun+ entries, matched by table and position
+        fun oneKey(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["one_key"] as? Map<*, *>)?.forEach { (t, rows) -> (rows as? List<*>)?.forEachIndexed { i, r -> if (r is Map<*, *>) m["$t:${i + 1}"] = r.obj() } } }
+        fun okLabel(k: String): String = k.substringBefore(':').let { if (it == "one_touch_call") "One touch call" else "Fun+" } + " " + k.substringAfter(':')
+        sections.add(compare("One-key operation", "one_key", oneKey(left), oneKey(right), { k, _ -> okLabel(k) }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })
+
         // talk groups, matched by ID and type
         sections.add(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups")) { "${it["id"]}/${it["type"]}" }, keyed(items(right, "talk_groups")) { "${it["id"]}/${it["type"]}" },
             { _, t -> "${t["name"]}  (${t["id"]})" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })

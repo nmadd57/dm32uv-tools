@@ -233,3 +233,23 @@ def import_channels_csv(doc, text, replace=False):
 def import_zones_csv(doc, text, replace=False):
     from . import csvlists
     return csvlists.zones_from_csv(doc, text, replace)
+
+
+# ------------------------------------------------------------------ transmit block
+def block_transmit(doc, numbers):
+    """Make channels receive-only: clear the TX frequency (the radio's "no transmit" value) and set the channel's
+    "forbid transmit" flag, so either mechanism stops the radio keying up on it. Undo restores both. Unknown channel
+    numbers are refused before anything changes. Returns how many channels were changed."""
+    chans = {c["number"]: c for c in doc.get("channels", [])}
+    nums = list(dict.fromkeys(numbers))
+    bad = [n for n in nums if isinstance(n, bool) or not isinstance(n, int) or n not in chans]
+    if bad:
+        raise PlanError(f"no such channel(s): {bad}")
+    changed = 0
+    for n in nums:
+        c = chans[n]
+        if c.get("tx") is not None or c.get("forbid_tx") is not True:
+            c["tx"] = None
+            c["forbid_tx"] = True
+            changed += 1
+    return changed

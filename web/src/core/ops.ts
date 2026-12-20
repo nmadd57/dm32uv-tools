@@ -161,6 +161,25 @@ export function removeQuickMessage(doc: Doc, slot: number) {
   doc.quick_messages = keep.map((m, i) => ({ index: i + 1, text: m.text }));
 }
 
+// ------------------------------------------------------------------ transmit block
+/**
+ * Make channels receive-only: clear the TX frequency (the radio's "no transmit" value) and set the channel's
+ * "forbid transmit" flag, so either mechanism stops the radio keying up on it. Undo restores both. Unknown channel
+ * numbers are refused before anything changes. Returns how many channels were changed.
+ */
+export function blockTransmit(doc: Doc, numbers: unknown[]): number {
+  const chans = new Map<number, Doc>((Array.isArray(doc.channels) ? (doc.channels as Doc[]) : []).map((c) => [c.number as number, c]));
+  const nums = [...new Set(numbers)];
+  const bad = nums.filter((n) => !isInt(n) || !chans.has(n as number));
+  if (bad.length) throw new PlanError(`no such channel(s): ${JSON.stringify(bad)}`);
+  let changed = 0;
+  for (const n of nums) {
+    const c = chans.get(n as number)!;
+    if (c.tx !== null || c.forbid_tx !== true) { c.tx = null; c.forbid_tx = true; changed++; }
+  }
+  return changed;
+}
+
 // ------------------------------------------------------------------ zones
 export function addZone(doc: Doc, name: string, chans: number[] = []): number {
   const zones = section(doc, "zones");

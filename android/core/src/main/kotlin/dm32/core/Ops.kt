@@ -170,6 +170,25 @@ object Ops {
         doc["quick_messages"] = ArrayList<Any?>(keep.mapIndexed { i, m -> linkedMapOf<String, Any?>("index" to i + 1, "text" to m.obj()["text"]) })
     }
 
+    // ------------------------------------------------------------------ transmit block
+    /**
+     * Make channels receive-only: clear the TX frequency (the radio's "no transmit" value) and set the channel's
+     * "forbid transmit" flag, so either mechanism stops the radio keying up on it. Undo restores both. Unknown channel
+     * numbers are refused before anything changes. Returns how many channels were changed.
+     */
+    fun blockTransmit(doc: Doc, numbers: List<Any?>): Int {
+        val chans = section(doc, "channels").associateBy { asInt(it.obj()["number"]) }
+        val nums = numbers.distinct()
+        val bad = nums.filter { !isInt(it) || chans[asInt(it)] == null }
+        if (bad.isNotEmpty()) throw PlanError("no such channel(s): ${Json.write(bad)}")
+        var changed = 0
+        for (n in nums) {
+            val c = chans.getValue(asInt(n)).obj()
+            if (c["tx"] != null || c["forbid_tx"] != true) { c["tx"] = null; c["forbid_tx"] = true; changed++ }
+        }
+        return changed
+    }
+
     // ------------------------------------------------------------------ zones
     fun addZone(doc: Doc, name: String, chans: List<Int> = emptyList()): Int {
         val zones = section(doc, "zones")

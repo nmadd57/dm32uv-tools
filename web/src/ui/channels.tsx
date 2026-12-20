@@ -77,7 +77,10 @@ export function Channels() {
         if (q && !members.length) return null;
         return (
           <Group key={zi} title={z.name} sub={`${(z.channels as number[]).length} channels`} open={!!q}>
-            <div class="row" style="margin-bottom:.5rem"><button class="btn sm alt" onClick={() => setZoneDlg(zi)}>Edit zone</button></div>
+            <div class="row" style="margin-bottom:.5rem"><button class="btn sm alt" onClick={() => setZoneDlg(zi)}>Edit zone</button>
+              <ConfirmButton label="Block transmit" title={`Block transmit on all of “${z.name}”?`} ok="Block transmit" cls="btn sm alt"
+                body={`All ${(z.channels as number[]).length} channels in this zone become receive-only: their TX frequency is cleared and their “forbid transmit” flag is set. Each can be undone until you write to the radio.`}
+                onYes={() => { edit((d) => { Ops.blockTransmit(d, z.channels as number[]); }, `Transmit blocked on ${(z.channels as number[]).length} channels in “${z.name}”.`); }} /></div>
             <ul class="list">{members.map(row)}</ul>
           </Group>
         );
@@ -156,6 +159,9 @@ function ChannelDialog({ number, onClose }: { number: number; onClose: () => voi
   const known = new Set([...common, "color_code", "timeslot", "rx_group", "scan_list", "radio_id_index", "encryption", "encryption_key"]);
   return (
     <Dialog title={`Channel ${number}`} onClose={onClose} actions={<>
+      <ConfirmButton label="Block transmit" title="Block transmit on this channel?" ok="Block transmit" cls="btn sm alt" disabled={cur.tx === null && cur.forbid_tx === true}
+        body={`“${cur.name}” will become receive-only: its TX frequency is cleared and its “forbid transmit” flag is set. You can undo it until you write to the radio.`}
+        onYes={() => { if (edit((d) => { Ops.blockTransmit(d, [number]); }, `Transmit blocked on “${cur.name}”.`)) onClose(); }} />
       <ConfirmButton label="Delete" title="Delete this channel?" body={`“${cur.name}” will be removed from the channel list and from every zone and scan list. You can undo it until you write to the radio.`} onYes={remove} />
       <button class="btn sm alt" onClick={() => setShare(true)}>Share via QR</button>
       <span class="grow" /><button class="btn plain" onClick={onClose}>Cancel</button><button class="btn" disabled={bad} onClick={save}>Save</button></>}>

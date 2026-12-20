@@ -67,6 +67,15 @@ def _document():
                      "call_hold_time_s": 3, "active_retries": 3},
         "vfo": {"a": {"mode": "analog", "rx": 146.52, "tx": 146.52, "power": "mid", "bandwidth": "25k"},
                 "b": {"mode": "digital", "rx": 446.0, "tx": 446.0, "power": "high", "bandwidth": "12.5k"}},
+        "one_key": {
+            "one_touch_call": [{"index": 1, "call_type": "digital", "call_object": 91, "digital_call_type": "group", "sms": 0},
+                               {"index": 2, "call_type": "digital", "call_object": 4001, "digital_call_type": "private", "sms": 2},
+                               {"index": 3, "call_type": "analog", "call_object": 7, "digital_call_type": "off", "sms": 0},
+                               {"index": 4, "call_type": "off", "call_object": 0, "digital_call_type": "off", "sms": 0},
+                               {"index": 5, "call_type": "off", "call_object": 0, "digital_call_type": "off", "sms": 0}],
+            "fun_plus": [{"index": i, "operate_mode": "menu" if i > 1 else "call", "menu_select": ms, "call_way": "off",
+                          "call_object": 0, "digital_call_type": "off", "sms": 0}
+                         for i, ms in enumerate(["off", "sms", "inbox", "contact_list", "manual_dial", "call_log", "zone", "radio_setting", "shortcut_text", "missed_call"], 1)]},
         "radio_ids": [{"index": 1, "id": RADIO_ID, "name": "TESTER"}],
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],
         "talk_groups": [{"index": 1, "name": TG_LOCAL, "id": 4001, "type": "group"},

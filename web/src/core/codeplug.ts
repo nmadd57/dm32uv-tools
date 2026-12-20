@@ -32,6 +32,22 @@ const PTTID = en(["off", "bot", "eot", "both"]);
 const SLOT = en(["TS1", "TS2"]);
 const CALLTYPE = new Map<number, string>([[3, "private"], [4, "group"], [5, "all"]]);
 const CALLTYPE_REV = new Map([...CALLTYPE].map(([k, v]) => [v, k]));
+// One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out: the
+// spec says its field order is unresolved. Padding bytes and anything not listed are never written.
+const CALL_WAY = en(["off", "analog", "digital"]);
+const DIGITAL_CALL = en(["off", "private", "group", "message", "call_alert", "radio_check", "remote_monitor", "active", "kill"]);
+const OPERATE_MODE = en(["call", "menu"]);
+const MENU_SELECT = en(["off", "sms", "new_sms", "shortcut_text", "inbox", "outbox", "contact_list", "manual_dial", "call_log", "sent_call", "answered_call", "missed_call", "zone", "radio_setting"]);
+/** (key, offset in the entry, size in bytes, enum | null for a plain integer) */
+type OkField = [string, number, number, EnumKind | null];
+const ONE_KEY_TABLES: Record<string, { base: number; stride: number; count: number; fields: OkField[] }> = {
+  one_touch_call: { base: 0x200, stride: 5, count: 5, fields: [["call_type", 0, 1, CALL_WAY], ["call_object", 1, 2, null], ["digital_call_type", 3, 1, DIGITAL_CALL], ["sms", 4, 1, null]] },
+  fun_plus: { base: 0x230, stride: 7, count: 10, fields: [["operate_mode", 0, 1, OPERATE_MODE], ["menu_select", 1, 1, MENU_SELECT], ["call_way", 3, 1, CALL_WAY], ["call_object", 4, 1, null], ["digital_call_type", 5, 1, DIGITAL_CALL], ["sms", 6, 1, null]] },
+};
+/** What the one-key editors need per table: each field's key and either its choices or its largest value. */
+export function oneKeyFieldInfo(table: string): { key: string; choices?: string[]; max?: number }[] {
+  return ONE_KEY_TABLES[table].fields.map(([key, , size, e]) => (e ? { key, choices: [...e.map.values()] } : { key, max: 256 ** size - 1 }));
+}
 const COLOURS = en(["white", "black", "orange", "red", "yellow", "green", "cyan", "blue"]);
 const POWER_ON = en(["picture", "message", "battery"]);
 const APO = en(["off", "30min", "60min", "120min", "240min", "480min"]);
@@ -88,7 +104,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -265,6 +281,73 @@ export class Codeplug {
       }
     } catch (e) {
       for (const [w, b] of saved) this.vfoRec(w).put(0, b);           // a refused edit changes nothing, not even part of it
+      throw e;
+    }
+  }
+
+  // ================================================================ one-key operation (One Touch Call, Fun+)
+  /** {one_touch_call: [5 entries], fun_plus: [10 entries]}; empty when the image has no settings block. */
+  decodeOneKey(): Doc {
+    const out: Doc = {};
+    if (!this.img.has(SET_BLOCK)) return out;
+    const p = this.img.page(SET_BLOCK);
+    for (const [name, t] of Object.entries(ONE_KEY_TABLES)) {
+      const rows: Doc[] = [];
+      for (let i = 0; i < t.count; i++) {
+        const o = t.base + i * t.stride;
+        const d: Doc = { index: i + 1 };
+        for (const [key, off, size, en_] of t.fields) {
+          let raw = 0;
+          for (let b = size - 1; b >= 0; b--) raw = raw * 256 + p.get(o + off + b);
+          d[key] = en_ ? (en_.map.get(raw) ?? raw) : raw;
+        }
+        rows.push(d);
+      }
+      out[name] = rows;
+    }
+    return out;
+  }
+
+  applyOneKey(doc: Doc) {
+    const extra = Object.keys(doc).filter((k) => !(k in ONE_KEY_TABLES));
+    if (extra.length) throw new PlanError(`unknown one-key table(s): ${JSON.stringify(extra.sort())}`);
+    if (!Object.keys(doc).length) return;
+    if (!this.img.has(SET_BLOCK)) throw new PlanError(`this image has no settings block (0x${SET_BLOCK.toString(16).toUpperCase().padStart(2, "0")})`);
+    const p = this.img.page(SET_BLOCK);
+    const saved = p.bytes();
+    try {
+      for (const [name, rowsAny] of Object.entries(doc)) {
+        const t = ONE_KEY_TABLES[name];
+        if (!Array.isArray(rowsAny) || rowsAny.length !== t.count) throw new PlanError(`${name} needs exactly ${t.count} entries`);
+        rowsAny.forEach((rowAny, i) => {
+          const row = obj(rowAny);
+          if (has(row, "index") && asInt(row.index) !== i + 1) throw new PlanError(`${name}: entry ${i + 1} has index ${JSON.stringify(row.index)}: keep entries in order`);
+          const keys = new Set(t.fields.map((f) => f[0]));
+          const bad = Object.keys(row).filter((k) => k !== "index" && !keys.has(k));
+          if (bad.length) throw new PlanError(`${name} ${i + 1}: unknown field(s) ${JSON.stringify(bad.sort())}`);
+          const o = t.base + i * t.stride;
+          for (const [key, off, size, en_] of t.fields) {
+            if (!has(row, key)) continue;
+            const v = row[key];
+            let raw: number;
+            if (en_) {
+              const r = isInt(v) && en_.map.has(v as number) ? (v as number) : typeof v === "string" ? en_.rev.get(v) : undefined;
+              if (r === undefined) throw new PlanError(`${name} ${i + 1}: '${key}' must be one of ${JSON.stringify([...en_.map.values()])}, got ${JSON.stringify(v)}`);
+              raw = r;
+            } else {
+              const max = 256 ** size - 1;
+              if (!isInt(v) || (v as number) < 0 || (v as number) > max) throw new PlanError(`${name} ${i + 1}: '${key}' must be a whole number from 0 to ${max}`);
+              raw = v as number;
+            }
+            for (let b = 0; b < size; b++) {                                   // touch only what changed, little-endian
+              const byte = Math.floor(raw / 256 ** b) % 256;
+              if (p.get(o + off + b) !== byte) p.set(o + off + b, byte);
+            }
+          }
+        });
+      }
+    } catch (e) {
+      p.put(0, saved);                                    // a refused edit changes nothing, not even part of it
       throw e;
     }
   }
@@ -815,6 +898,7 @@ export class Codeplug {
       radio: { model: this.img.meta.model ?? null, firmware: this.img.meta.firmware ?? null, image_sha256: this.img.sha256() },
       settings: this.decodeSettings(),
       vfo: this.decodeVfo(),
+      one_key: this.decodeOneKey(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -833,6 +917,7 @@ export class Codeplug {
     if (has(doc, "scan_lists")) this.applyScanLists(arr(doc.scan_lists));
     if (has(doc, "settings")) this.applySettings(obj(doc.settings));
     if (has(doc, "vfo")) this.applyVfo(obj(doc.vfo));
+    if (has(doc, "one_key")) this.applyOneKey(obj(doc.one_key));
     if (has(doc, "talk_groups")) this.applyTalkGroups(arr(doc.talk_groups));
     if (has(doc, "rx_groups")) this.applyRxGroups(arr(doc.rx_groups));
     if (has(doc, "radio_ids")) this.applyRadioIds(arr(doc.radio_ids));

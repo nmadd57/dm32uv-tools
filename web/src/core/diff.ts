@@ -106,6 +106,14 @@ export function docs(left: Doc, right: Doc): DiffResult {
   // the two VFOs, matched by A / B; references compared by name like channels
   const vfos = (doc: Doc) => new Map(Object.entries((doc.vfo ?? {}) as Record<string, Rec>));
   sections.push(compare("VFOs", "vfo", vfos(left), vfos(right), (k) => `VFO ${k.toUpperCase()}`, (a, b) => fields(a, b, chResolve(left), chResolve(right))));
+  // One Touch Call and Fun+ entries, matched by table and position
+  const oneKey = (doc: Doc) => {
+    const m = new Map<string, Rec>();
+    for (const [t, rows] of Object.entries((doc.one_key ?? {}) as Record<string, Rec[]>)) if (Array.isArray(rows)) rows.forEach((r, i) => m.set(`${t}:${i + 1}`, r));
+    return m;
+  };
+  const okLabel = (k: string) => `${k.startsWith("one_touch_call") ? "One touch call" : "Fun+"} ${k.slice(k.indexOf(":") + 1)}`;
+  sections.push(compare("One-key operation", "one_key", oneKey(left), oneKey(right), (k) => okLabel(k), (a, b) => fields(a, b, id, id, ["index"])));
   const tgKey = (r: Rec) => `${r.id}/${r.type}`;
   sections.push(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups"), tgKey), keyed(items(right, "talk_groups"), tgKey), (_, t) => `${t.name}  (${t.id})`,
     (a, b) => fields(a, b, id, id, ["index"])));

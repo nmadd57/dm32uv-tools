@@ -51,6 +51,23 @@ class Codeplug(val img: Image) {
         const val QT_MAX = 20
         const val QT_MAXLEN = 127
         const val SET_BLOCK = 0x04
+
+        // One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
+        // the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
+        private val CALL_WAY = mapOf(0 to "off", 1 to "analog", 2 to "digital")
+        private val DIGITAL_CALL = mapOf(0 to "off", 1 to "private", 2 to "group", 3 to "message", 4 to "call_alert", 5 to "radio_check", 6 to "remote_monitor", 7 to "active", 8 to "kill")
+        private val OPERATE_MODE = mapOf(0 to "call", 1 to "menu")
+        private val MENU_SELECT = mapOf(0 to "off", 1 to "sms", 2 to "new_sms", 3 to "shortcut_text", 4 to "inbox", 5 to "outbox", 6 to "contact_list", 7 to "manual_dial",
+            8 to "call_log", 9 to "sent_call", 10 to "answered_call", 11 to "missed_call", 12 to "zone", 13 to "radio_setting")
+
+        /** One field of a one-key table entry: its offset in the entry, size in bytes, and the enum (null = plain number). */
+        class OkField(val key: String, val off: Int, val size: Int, val enum: Map<Int, String>?)
+        class OkTable(val base: Int, val stride: Int, val count: Int, val fields: List<OkField>)
+        val ONE_KEY_TABLES: Map<String, OkTable> = linkedMapOf(
+            "one_touch_call" to OkTable(0x200, 5, 5, listOf(OkField("call_type", 0, 1, CALL_WAY), OkField("call_object", 1, 2, null),
+                OkField("digital_call_type", 3, 1, DIGITAL_CALL), OkField("sms", 4, 1, null))),
+            "fun_plus" to OkTable(0x230, 7, 10, listOf(OkField("operate_mode", 0, 1, OPERATE_MODE), OkField("menu_select", 1, 1, MENU_SELECT),
+                OkField("call_way", 3, 1, CALL_WAY), OkField("call_object", 4, 1, null), OkField("digital_call_type", 5, 1, DIGITAL_CALL), OkField("sms", 6, 1, null))))
         const val SCAN_MAX = 32
         const val SCAN_SLOTS = 15
 
@@ -162,7 +179,13 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+
+        /** What a one-key editor needs per field: its key and either its choices or its largest value. */
+        class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
+        fun oneKeyFieldInfo(table: String): List<OneKeyFieldInfo> = ONE_KEY_TABLES.getValue(table).fields.map { f ->
+            if (f.enum != null) OneKeyFieldInfo(f.key, f.enum.values.toList(), null) else OneKeyFieldInfo(f.key, null, if (f.size == 1) 255 else 65535)
+        }
 
         /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
         fun channelChoices(key: String): List<String>? =
@@ -319,6 +342,73 @@ class Codeplug(val img: Image) {
             }
         } catch (e: Exception) {
             for ((w, b) in saved) vfoRec(w).put(0, b)           // a refused edit changes nothing, not even part of it
+            throw e
+        }
+    }
+
+    // ================================================================ one-key operation (One Touch Call, Fun+)
+    /** {"one_touch_call": [5 entries], "fun_plus": [10 entries]}; empty when the image has no settings block. */
+    fun decodeOneKey(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(SET_BLOCK)) return out
+        val p = img.page(SET_BLOCK)
+        for ((name, t) in ONE_KEY_TABLES) {
+            val rows = ArrayList<Any?>()
+            for (i in 0 until t.count) {
+                val o = t.base + i * t.stride
+                val d = LinkedHashMap<String, Any?>()
+                d["index"] = i + 1
+                for (f in t.fields) {
+                    var raw = 0
+                    for (b in f.size - 1 downTo 0) raw = (raw shl 8) or p[o + f.off + b]
+                    d[f.key] = f.enum?.get(raw) ?: raw
+                }
+                rows.add(d)
+            }
+            out[name] = rows
+        }
+        return out
+    }
+
+    fun applyOneKey(doc: Map<String, Any?>) {
+        val extra = doc.keys - ONE_KEY_TABLES.keys
+        if (extra.isNotEmpty()) throw PlanError("unknown one-key table(s): ${extra.sorted()}")
+        if (doc.isEmpty()) return
+        if (!img.has(SET_BLOCK)) throw PlanError("this image has no settings block (0x${"%02X".format(SET_BLOCK)})")
+        val p = img.page(SET_BLOCK)
+        val saved = p.bytes()
+        try {
+            for ((name, rowsAny) in doc) {
+                val t = ONE_KEY_TABLES.getValue(name)
+                val rows = rowsAny as? List<*>
+                if (rows == null || rows.size != t.count) throw PlanError("$name needs exactly ${t.count} entries")
+                for ((i, rowAny) in rows.withIndex()) {
+                    val row = rowAny.obj()
+                    if (row.containsKey("index") && asInt(row["index"]) != i + 1) throw PlanError("$name: entry ${i + 1} has index ${Json.write(row["index"])}: keep entries in order")
+                    val bad = row.keys - t.fields.map { it.key }.toSet() - "index"
+                    if (bad.isNotEmpty()) throw PlanError("$name ${i + 1}: unknown field(s) ${bad.sorted()}")
+                    val o = t.base + i * t.stride
+                    for (f in t.fields) {
+                        if (!row.containsKey(f.key)) continue
+                        val v = row[f.key]
+                        val raw: Int = if (f.enum != null) {
+                            (if (isInt(v) && asInt(v) in f.enum) asInt(v) else f.enum.entries.firstOrNull { it.value == v }?.key)
+                                ?: throw PlanError("$name ${i + 1}: '${f.key}' must be one of ${f.enum.values.toList()}, got ${Json.write(v)}")
+                        } else {
+                            val n = asInt(v)
+                            val max = if (f.size == 1) 255 else 65535
+                            if (n == null || n < 0 || n > max) throw PlanError("$name ${i + 1}: '${f.key}' must be a whole number from 0 to $max")
+                            n
+                        }
+                        for (b in 0 until f.size) {                               // touch only what changed, little-endian
+                            val byte = (raw shr (8 * b)) and 0xFF
+                            if (p[o + f.off + b] != byte) p[o + f.off + b] = byte
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            p.put(0, saved)                                     // a refused edit changes nothing, not even part of it
             throw e
         }
     }
@@ -912,6 +1002,7 @@ class Codeplug(val img: Image) {
             "image_sha256" to img.sha256())
         doc["settings"] = decodeSettings()
         doc["vfo"] = decodeVfo()
+        doc["one_key"] = decodeOneKey()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -930,6 +1021,7 @@ class Codeplug(val img: Image) {
         if ("scan_lists" in doc) applyScanLists(doc["scan_lists"].arr())
         if ("settings" in doc) applySettings(doc["settings"].obj())
         if ("vfo" in doc) applyVfo(doc["vfo"].obj())
+        if ("one_key" in doc) applyOneKey(doc["one_key"].obj())
         if ("talk_groups" in doc) applyTalkGroups(doc["talk_groups"].arr())
         if ("rx_groups" in doc) applyRxGroups(doc["rx_groups"].arr())
         if ("radio_ids" in doc) applyRadioIds(doc["radio_ids"].arr())
