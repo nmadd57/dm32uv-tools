@@ -44,6 +44,22 @@ python -m dm32 share export IMG -c 1,6 --png share   # QR code(s); `share import
 python -m dm32 restore radio.dm32bak [--contacts] [--yes]   # dry run unless --yes; never restores calibration
 ```
 
+DMR contact database (offline on a file, then written as the 4 KB blocks that changed, data blocks first and
+block 0 with the count last, each verified; the radio must still match the file you started from):
+
+```
+python -m dm32 contacts read -o contacts.bin             # or use the contacts.bin inside a .dm32bak
+python -m dm32 contacts ls contacts.bin [--search TEXT] [--csv]
+python -m dm32 contacts add contacts.bin -o new.bin --name "W1AW Hiram" --id 3118000 --callsign W1AW --city Newington
+python -m dm32 contacts rm contacts.bin 3118000 "Some Name" -o new.bin      # by DMR ID or exact name
+python -m dm32 contacts import contacts.bin --csv users.csv -o new.bin [--replace] [--skip-invalid]
+python -m dm32 contacts write new.bin --base contacts.bin [--yes]            # dry run unless --yes
+```
+
+CSV columns are matched by header name (Radio ID, Callsign, Name, City, State, Country, Remarks), rows are
+merged on the DMR ID, and invalid rows are listed rather than half applied. Names are at most 15 characters,
+callsigns 7, plain ASCII; IDs are 1 to 16777215 and unique.
+
 Safety model: edits *patch* the bytes the radio already holds (unknown fields survive untouched, and an
 unedited export→apply cycle is byte-identical); writes are limited to an allow-list of blocks; the radio
 is compared with the base image before anything is written; calibration (block `0x02`) is never written.
@@ -52,7 +68,8 @@ If the radio stops answering the handshake, power-cycle it.
 ## Android app
 
 `android/app` offers: read/write the radio over a USB-OTG adapter and the CH340 programming cable, edit
-channels, DMR channels and talk groups, zones and radio settings, share channels as QR codes (scan to
+channels, DMR channels and talk groups, zones, the DMR contact list (add, edit, delete, CSV import and
+export) and radio settings, share channels as QR codes (scan to
 import), back up and restore (`.dm32bak`, interchangeable with the Python tool), and a **demo radio** built
 from the fictional codeplug so you can try everything without hardware. Design notes:
 [`docs/android-app.md`](docs/android-app.md); share format: [`docs/share-format.md`](docs/share-format.md).
@@ -77,7 +94,7 @@ git-ignored `.private-terms` file, to run before publishing anything.
 
 ## Not done yet
 
-Contact database decode/edit and CSV import (backup and restore treat it as opaque blocks), APRS/menus/
+The contact list's flag byte (kept as it is) and its "packed" variant noted in the spec, APRS/menus/
 Fun+ settings, DTMF, emergency systems, encryption keys, boot image, firmware flashing. The app's USB layer
 and camera scanning could not be tested without hardware: treat the first real write from a phone as
 unverified, and keep a backup.
