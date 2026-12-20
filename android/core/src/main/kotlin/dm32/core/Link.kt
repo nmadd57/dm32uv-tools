@@ -70,7 +70,7 @@ class Radio(private val port: SerialPort, settle: Boolean = true, private val lo
         sleep(50)
         tx(ascii("SYSINFO"))
         if (rd(1)[0].toInt() != 6) throw LinkError("SYSINFO not ACKed")
-        for (fid in listOf(1, 3, 4, 5, 0xA, 0xB)) vframes[fid] = vframe(fid)
+        for (fid in listOf(1, 3, 4, 5, 0xA, 0xB, 0xE, 0xF)) vframes[fid] = vframe(fid)
         return model
     }
 

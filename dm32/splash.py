@@ -78,7 +78,7 @@ def png(rgb, w=W, h=H):
 
 
 def check_region(r):
-    d = r.vframe(0x0E)
+    d = r.vframes.get(0x0E, b"")          # asked during the handshake: after PROGRAM the radio answers V-frames with nothing
     if len(d) != 8 or int.from_bytes(d[:4], "little") != REGION_START or int.from_bytes(d[4:], "little") != REGION_END:
         raise LinkError("this radio doesn't report the start-up picture region where expected; not touching it")
 

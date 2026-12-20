@@ -73,7 +73,8 @@ class SimSerial(raw: ByteArray, val firmware: String = "DM32.NRF.01.049", privat
             0xE -> Codec.unhex("00001500ff5f1700")
             else -> ByteArray(0)
         }
-        return byteArrayOf(0x56, fid.toByte(), d.size.toByte()) + d
+        val sent = if (programming) ByteArray(0) else d      // like the real radio: V-frames are only answered before PROGRAM
+        return byteArrayOf(0x56, fid.toByte(), sent.size.toByte()) + sent
     }
 
     override fun write(data: ByteArray) {
@@ -82,7 +83,7 @@ class SimSerial(raw: ByteArray, val firmware: String = "DM32.NRF.01.049", privat
             val b = inp
             fun drop(n: Int) { inp = inp.copyOfRange(n, inp.size) }
             when {
-                starts(b, "PSEARCH") -> { drop(7); emit(0x06); emit("DP570UV".toByteArray()) }
+                starts(b, "PSEARCH") -> { drop(7); programming = false; emit(0x06); emit("DP570UV".toByteArray()) }
                 starts(b, "PASSSTA") -> { drop(7); emit(0x50, 0, 0) }
                 starts(b, "SYSINFO") -> { drop(7); emit(0x06) }
                 (b[0].toInt() and 0xFF) == 0x56 && b.size >= 5 -> { val f = b[4].toInt() and 0xFF; drop(5); emit(vframe(f)) }

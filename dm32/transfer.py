@@ -27,7 +27,7 @@ def write_pages(r, changes, log=lambda *a: None):
 
 # ---------------------------------------------------------------- contacts region
 def contacts_range(r):
-    d = r.vframe(0x0F)
+    d = r.vframes.get(0x0F, b"")      # asked during the handshake: the radio doesn't answer V-frames after PROGRAM
     if len(d) != 8:
         raise LinkError("radio did not report a contacts region")
     start, end = int.from_bytes(d[:4], "little"), int.from_bytes(d[4:], "little")

@@ -81,8 +81,7 @@ def test_wrong_size_and_wrong_region_are_refused():
         splash.write(r, b"\x00" * 100)
     s2 = SimSerial(open(os.path.join(os.path.dirname(__file__), "..", "vectors", "synthetic.img"), "rb").read())
     r2 = Radio(serial_obj=s2, settle=False); r2.connect(); r2.program()
-    real = r2.vframe
-    r2.vframe = lambda fid: bytes.fromhex("00001600ff5f1700") if fid == 0xE else real(fid)
+    r2.vframes[0xE] = bytes.fromhex("00001600ff5f1700")
     with pytest.raises(LinkError, match="not touching"):
         splash.read(r2)
 
@@ -90,3 +89,9 @@ def test_wrong_size_and_wrong_region_are_refused():
 def test_png_is_valid():
     p = splash.png(splash.unpack(_picture(("bgr", "le"))))
     assert p[:8] == b"\x89PNG\r\n\x1a\n" and b"IEND" in p[-12:]
+
+
+def test_region_is_asked_during_the_handshake_and_not_after_program():
+    r, s = _radio()
+    assert r.vframes[0xE] == bytes.fromhex("00001500ff5f1700")
+    assert r.vframe(0xE) == b""          # after PROGRAM the radio answers V-frames with nothing, as the real one does

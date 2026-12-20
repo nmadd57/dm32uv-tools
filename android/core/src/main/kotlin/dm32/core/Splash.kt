@@ -76,7 +76,7 @@ object Splash {
     }
 
     fun checkRegion(r: Radio) {
-        val d = r.vframe(0x0E)
+        val d = r.vframes[0x0E] ?: ByteArray(0)   // asked during the handshake: after PROGRAM the radio answers V-frames with nothing
         val start = if (d.size == 8) (d[0].toInt() and 0xFF) or ((d[1].toInt() and 0xFF) shl 8) or ((d[2].toInt() and 0xFF) shl 16) else -1
         val end = if (d.size == 8) (d[4].toInt() and 0xFF) or ((d[5].toInt() and 0xFF) shl 8) or ((d[6].toInt() and 0xFF) shl 16) else -1
         if (start != REGION_START || end != REGION_END) throw LinkError("this radio doesn't report the start-up picture region where expected; not touching it")

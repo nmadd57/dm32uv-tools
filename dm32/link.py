@@ -63,7 +63,7 @@ class Radio:
         self._tx(b"SYSINFO")
         if self._rd(1) != b"\x06":
             raise LinkError("SYSINFO not ACKed")
-        for fid in (1, 3, 4, 5, 0xA, 0xB):
+        for fid in (1, 3, 4, 5, 0xA, 0xB, 0xE, 0xF):   # 0xE = start-up picture region, 0xF = contacts region; the radio answers V-frames only before PROGRAM
             self.vframes[fid] = self.vframe(fid)
         return self.model
 

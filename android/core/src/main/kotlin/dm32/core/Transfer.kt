@@ -34,7 +34,7 @@ object Transfer {
 
     // ---------------------------------------------------------------- contacts region
     fun contactsRange(r: Radio): Pair<Int, Int> {
-        val d = r.vframe(0x0F)
+        val d = r.vframes[0x0F] ?: ByteArray(0)   // asked during the handshake: the radio doesn't answer V-frames after PROGRAM
         if (d.size != 8) throw LinkError("radio did not report a contacts region")
         fun le(o: Int) = (d[o].toInt() and 0xFF) or ((d[o + 1].toInt() and 0xFF) shl 8) or ((d[o + 2].toInt() and 0xFF) shl 16) or ((d[o + 3].toLong() and 0xFF) shl 24).toInt()
         return le(0) to le(4)

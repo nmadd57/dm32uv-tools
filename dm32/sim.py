@@ -54,13 +54,14 @@ class SimSerial:
         d = {1: self.fw, 3: b"2022-06-27", 4: b"D1.01.01.004", 5: b"R1.00.01.001",
              0xB: b"C1.00.01.001", 0xA: bytes.fromhex("00100000ff8f0c00"),
              0xF: bytes.fromhex("00802700ffbf6d00"), 0xE: bytes.fromhex("00001500ff5f1700")}.get(fid, b"")
+        if self.programming: d = b""      # like the real radio: V-frames are only answered before PROGRAM
         return bytes([0x56, fid, len(d)]) + d
 
     def write(self, data):
         self.inp += data
         while self.inp:
             b = bytes(self.inp)
-            if b.startswith(b"PSEARCH"):    del self.inp[:7]; self.out += b"\x06DP570UV"
+            if b.startswith(b"PSEARCH"):    del self.inp[:7]; self.programming = False; self.out += b"\x06DP570UV"
             elif b.startswith(b"PASSSTA"):  del self.inp[:7]; self.out += b"\x50\x00\x00"
             elif b.startswith(b"SYSINFO"):  del self.inp[:7]; self.out += b"\x06"
             elif b[0] == 0x56 and len(b) >= 5:
