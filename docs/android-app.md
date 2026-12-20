@@ -102,3 +102,11 @@ menus, one-key/Fun+), DTMF, emergency systems, encryption keys, boot image.
 - Every read keeps a copy inside the app (`filesDir/splash-backups`), and an upload first reads the radio again and saves that
   as a backup, writes, then reads the picture back and compares it. Restoring is uploading a backup.
 - CLI: `splash read -o file.bin [--png file.png]`, `splash show file.bin out.png`, `splash write FILE [--fit] [--yes]`.
+
+## Channels and settings layout
+
+- There is no Zones tab. **Channels** lists the zones as collapsible groups (all collapsed at first; searching opens the groups that
+  contain a match), then "No zone" for channels in no zone, and "Deleted channels" (with Undo) when some were removed. A zone
+  group's actions are Edit channels, Share and Delete zone; deleted zones stay in the list crossed out with Undo.
+- **Settings** is a set of collapsible sections (start-up and power, display, GPS, DMR calls, keypad lock, programmable keys),
+  each setting with its title and a small ⓘ right beside it.

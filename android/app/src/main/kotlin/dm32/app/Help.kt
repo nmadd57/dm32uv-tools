@@ -60,6 +60,34 @@ object Help {
 
     fun setting(key: String): String? = settings[key]
 
+    private val titles: Map<String, String> = mapOf(
+        "power_on_line1" to "Message line 1", "power_on_line2" to "Message line 2", "power_on_interface" to "Start-up screen",
+        "allow_reset" to "Allow factory reset", "auto_power_off" to "Auto power-off", "backlight_brightness" to "Brightness",
+        "backlight_duration_raw" to "Backlight time (raw value)", "callsign_colour" to "Caller name colour", "standby_text_colour" to "Idle text colour",
+        "menu_exit_time" to "Menu timeout (s)", "channel_a_colour" to "Channel A colour", "channel_b_colour" to "Channel B colour",
+        "zone_a_colour" to "Zone A colour", "zone_b_colour" to "Zone B colour", "gps_enabled" to "GPS on", "gps_distance_imperial" to "Distances in miles",
+        "gps_mode" to "Satellite system", "gps_speed_unit" to "Speed unit", "gps_display_dms" to "Coordinates as degrees/minutes/seconds",
+        "utc_offset" to "Time zone (hours from UTC)", "gps_report_interval_s" to "Position report interval (s)", "private_call_match" to "Private calls: match contacts only",
+        "group_call_match" to "Group calls: match receive groups only", "call_hold_time_s" to "Call hold time (s)", "active_retries" to "Call retries",
+        "auto_key_lock" to "Lock keypad automatically", "knob_lock" to "Also lock the knobs", "side_key_lock" to "Also lock the side keys",
+        "auto_lock_delay_s" to "Lock delay (s)", "sk1_short" to "Side key 1: short press", "sk1_long" to "Side key 1: long press",
+        "sk2_short" to "Side key 2: short press", "sk2_long" to "Side key 2: long press", "p1_short" to "P1: short press", "p1_long" to "P1: long press",
+        "p2_short" to "P2: short press", "p2_long" to "P2: long press", "long_press_time" to "Long-press time (s)",
+    )
+
+    fun settingTitle(key: String): String = titles[key] ?: key.replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+    /** The settings screen's sections, in order; anything not listed here lands in "Other". */
+    val SETTING_SECTIONS: List<Triple<String, String, List<String>>> = listOf(
+        Triple("Start-up and power", "start-up screen, message, auto power-off, reset", listOf("power_on_interface", "power_on_line1", "power_on_line2", "auto_power_off", "allow_reset")),
+        Triple("Display", "brightness, backlight, colours, menu timeout", listOf("backlight_brightness", "backlight_duration_raw", "menu_exit_time", "callsign_colour", "standby_text_colour",
+            "channel_a_colour", "channel_b_colour", "zone_a_colour", "zone_b_colour")),
+        Triple("GPS", "receiver, units, time zone, reporting", listOf("gps_enabled", "gps_mode", "gps_speed_unit", "gps_distance_imperial", "gps_display_dms", "utc_offset", "gps_report_interval_s")),
+        Triple("DMR calls", "call matching, hold time, retries", listOf("private_call_match", "group_call_match", "call_hold_time_s", "active_retries")),
+        Triple("Keypad lock", "automatic locking and what it covers", listOf("auto_key_lock", "auto_lock_delay_s", "knob_lock", "side_key_lock")),
+        Triple("Programmable keys", "side keys, P1 and P2", listOf("sk1_short", "sk1_long", "sk2_short", "sk2_long", "p1_short", "p1_long", "p2_short", "p2_long", "long_press_time")),
+    )
+
     private val labels: Map<String, String> = mapOf(
         "DMR ID" to "The number that identifies a DMR radio or talk group on the network (up to 8 digits). For a contact it is that person's radio ID; for a talk group it is the group's ID, for example 91 for Worldwide.",
         "Callsign (max 7)" to "The contact's amateur callsign, up to 7 characters. Shown on the screen with their name during a call.",

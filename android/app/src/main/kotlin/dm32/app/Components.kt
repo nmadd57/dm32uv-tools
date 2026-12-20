@@ -86,7 +86,7 @@ fun Panel(title: String, info: String? = null, content: @Composable ColumnScope.
     CardSurface {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 if (info != null) InfoButton(title, info)
             }
             content()
@@ -121,8 +121,8 @@ fun Group(title: String, hint: String? = null, initiallyOpen: Boolean = false, c
 @Composable
 fun InfoButton(title: String, text: String) {
     var open by remember { mutableStateOf(false) }
-    IconButton({ open = true }, Modifier.size(40.dp)) {
-        Icon(Icons.Outlined.Info, "About $title", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    IconButton({ open = true }, Modifier.size(32.dp)) {
+        Icon(Icons.Outlined.Info, "About $title", Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },

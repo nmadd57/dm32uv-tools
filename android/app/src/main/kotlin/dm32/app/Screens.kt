@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,18 +94,17 @@ import kotlinx.coroutines.delay
 val LocalLive = compositionLocalOf { false }
 
 private val TABS = listOf("Radio" to Icons.Default.Home, "Channels" to Icons.Default.List, "Talk groups" to Icons.Default.Call,
-    "Zones" to Icons.Default.Place, "Settings" to Icons.Default.Settings)
+    "Settings" to Icons.Default.Settings)
 
 private fun tabOf(s: Screen) = when (s) {
     Screen.Home, Screen.ShareScan, Screen.Backup, Screen.Write, Screen.Presets, is Screen.PresetDetail, Screen.Compare, Screen.Splash -> 0
-    Screen.Channels, is Screen.ChannelEdit -> 1
+    Screen.Channels, is Screen.ChannelEdit, is Screen.ZoneEdit -> 1
     is Screen.ShareShow -> -1                       // the tab it was opened from (see App)
     Screen.TalkGroups, Screen.Contacts -> 2
-    Screen.Zones, is Screen.ZoneEdit -> 3
-    Screen.Settings -> 4
+    Screen.Settings -> 3
 }
 
-private val TAB_SCREENS = listOf(Screen.Home, Screen.Channels, Screen.TalkGroups, Screen.Zones, Screen.Settings)
+private val TAB_SCREENS = listOf(Screen.Home, Screen.Channels, Screen.TalkGroups, Screen.Settings)
 
 @Composable
 fun App(m: AppModel) {
@@ -133,7 +133,6 @@ private fun Screens(m: AppModel) {
         Screen.Channels -> ChannelsScreen(m)
         is Screen.ChannelEdit -> ChannelEditScreen(m, s.number)
         Screen.TalkGroups -> TalkGroupsScreen(m)
-        Screen.Zones -> ZonesScreen(m)
         is Screen.ZoneEdit -> ZoneEditScreen(m, s.number)
         Screen.Settings -> SettingsScreen(m)
         is Screen.ShareShow -> ShareShowScreen(m, s.sel)
@@ -729,18 +728,18 @@ fun SplashScreen(m: AppModel) {
                 AppOutlinedButton(onClick = { pick.launch(arrayOf("image/*", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text("Choose a picture…") }
                 if (m.splashSource != null) Choice("Fit", when (m.splashFit) { "cover" -> "Fill (crop)"; "contain" -> "Fit (bars)"; else -> "Stretch" }, listOf("Fill (crop)", "Fit (bars)", "Stretch"),
                     info = "Fill: the picture covers the whole screen and the overflow is cropped. Fit: the whole picture is shown, with black bars where it doesn't match. Stretch: the picture is squashed to the screen shape.") {
-                    m.setSplashFit(when (it) { "Fill (crop)" -> "cover"; "Fit (bars)" -> "contain"; else -> "stretch" })
+                    m.changeSplashFit(when (it) { "Fill (crop)" -> "cover"; "Fit (bars)" -> "contain"; else -> "stretch" })
                 }
                 PictureBox(m.splashNewBitmap, "No replacement chosen")
                 Group("If the preview colours look wrong", "swap red/blue or byte order") {
                     Text("The preview of the picture on the radio should look right. If the colours are off, change these until it does; the replacement is written the same way.", style = MaterialTheme.typography.bodySmall)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Swap red and blue", Modifier.weight(1f))
-                        Switch(checked = !layout.bgr, onCheckedChange = { m.setSplashLayout(!it, layout.littleEndian) })
+                        Switch(checked = !layout.bgr, onCheckedChange = { m.changeSplashLayout(!it, layout.littleEndian) })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Swap byte order", Modifier.weight(1f))
-                        Switch(checked = !layout.littleEndian, onCheckedChange = { m.setSplashLayout(layout.bgr, !it) })
+                        Switch(checked = !layout.littleEndian, onCheckedChange = { m.changeSplashLayout(layout.bgr, !it) })
                     }
                 }
                 AppButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth(), enabled = m.splashNew != null && m.splashCurrent != null) { Text("Upload to the radio") }
@@ -766,51 +765,132 @@ fun SplashScreen(m: AppModel) {
 }
 
 // ============================================================================ channels
+private const val NO_ZONE = "~nozone"
+private const val DELETED_CHANNELS = "~deleted"
+
+@Composable
+private fun GroupHeader(title: String, count: String, open: Boolean, expandable: Boolean = true, ghost: Boolean = false, mark: Mark = Mark.NONE,
+                        alert: Boolean = false, onToggle: () -> Unit = {}, onUndo: (() -> Unit)? = null) {
+    val line = if (ghost) TextDecoration.LineThrough else null
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).clickable(enabled = expandable, onClick = onToggle)
+        .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (!expandable) "" else if (open) "▾" else "▸", Modifier.width(24.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, textDecoration = line,
+                color = if (alert) MaterialTheme.colorScheme.error else if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
+            Text(count, style = MaterialTheme.typography.bodySmall, textDecoration = line, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            MarkLabel(mark)
+        }
+        if (onUndo != null) TextButton(onClick = onUndo) { Text("Undo") }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun ChannelRowView(m: AppModel, r: PRow, selected: Set<Int>, setSelected: (Set<Int>) -> Unit) {
+    val c = r.item
+    val n = asInt(c["number"])!!
+    val ghost = r.mark == Mark.DELETED
+    val line = if (ghost) TextDecoration.LineThrough else null
+    val tint = if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
+    Column(Modifier.fillMaxWidth().clickable(enabled = !ghost) {
+        if (selected.isNotEmpty()) setSelected(if (n in selected) selected - n else selected + n) else m.screen = Screen.ChannelEdit(n)
+    }.padding(start = 12.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (ghost) Spacer(Modifier.width(48.dp))
+            else Checkbox(checked = n in selected, onCheckedChange = { setSelected(if (it) selected + n else selected - n) })
+            Column(Modifier.weight(1f)) {
+                Text("${if (ghost) "" else "$n  "}${c["name"]}", style = MaterialTheme.typography.titleSmall, textDecoration = line, color = tint)
+                Text("${fmtFreq(c["rx"])} MHz · ${c["mode"]}" + (c["rx_tone"]?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, textDecoration = line, color = tint)
+                MarkLabel(r.mark)
+            }
+            if (r.mark != Mark.NONE) TextButton(onClick = { m.undoPending("channels", r.key) }) { Text("Undo") }
+        }
+    }
+    HorizontalDivider()
+}
+
+/** Channels grouped by zone. Every group starts collapsed; searching opens the groups that contain a match. */
 @Composable
 fun ChannelsScreen(m: AppModel) {
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(setOf<Int>()) }
-    var adding by remember { mutableStateOf(false) }
-    val all = chans(m)
-    val rows = pendingRows(m, "channels")
-    val shown = rows.filter { query.isBlank() || (it.item["name"] as String).contains(query, ignoreCase = true) }
-    Page("Channels (${all.size})", actions = {
+    var addingChannel by remember { mutableStateOf(false) }
+    var addingZone by remember { mutableStateOf(false) }
+    val channelRows = pendingRows(m, "channels")
+    val zoneRows = pendingRows(m, "zones")
+    val live = channelRows.filter { it.mark != Mark.DELETED }
+    val byNumber = live.associateBy { asInt(it.item["number"]) }
+    val deleted = channelRows.filter { it.mark == Mark.DELETED }
+    val q = query.trim()
+    fun matches(r: PRow) = q.isEmpty() || (r.item["name"] as String).contains(q, ignoreCase = true)
+    val inAnyZone = zoneRows.filter { it.mark != Mark.DELETED }.flatMap { z -> z.item["channels"].arr().mapNotNull { asInt(it) } }.toSet()
+    val unzoned = live.filter { asInt(it.item["number"]) !in inAnyZone }
+    val expanded = m.expandedGroups
+    fun isOpen(k: String) = q.isNotEmpty() || k in expanded
+    fun toggle(k: String) { if (k in expanded) expanded.remove(k) else expanded.add(k) }
+    val zoneCount = zoneRows.count { it.mark != Mark.DELETED }
+    Page("Channels (${live.size}) · $zoneCount zones", actions = {
         if (selected.isNotEmpty()) {
             TextButton(onClick = { m.openShare(ShareSelection(channels = selected.sorted()), Screen.Channels) }) { Text("Share") }
             TextButton(onClick = { if (m.edit { Ops.removeChannels(it, selected) }) selected = emptySet() }) { Text("Delete") }
-        } else TextButton(onClick = { adding = true }) { Text("+ Add") }
+        } else {
+            TextButton(onClick = { addingZone = true }) { Text("+ Zone") }
+            TextButton(onClick = { addingChannel = true }) { Text("+ Channel") }
+        }
     }) { pad ->
         Column(Modifier.padding(pad)) {
             ScanShareButton(m, Screen.Channels, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-            OutlinedTextField(query, { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+            OutlinedTextField(query, { query = it }, label = { Text("Search channels") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             if (selected.isNotEmpty()) Text("${selected.size} selected — tap to toggle", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxSize()) {
-                items(shown, key = { "${it.mark}:${it.key}" }) { r ->
-                    val c = r.item
-                    val n = asInt(c["number"])!!
-                    val ghost = r.mark == Mark.DELETED
-                    val line = if (ghost) TextDecoration.LineThrough else null
-                    val tint = if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
-                    Column(Modifier.fillMaxWidth().clickable(enabled = !ghost) {
-                        if (selected.isNotEmpty()) selected = if (n in selected) selected - n else selected + n else m.screen = Screen.ChannelEdit(n)
-                    }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (ghost) Spacer(Modifier.width(48.dp))
-                            else Checkbox(checked = n in selected, onCheckedChange = { selected = if (it) selected + n else selected - n })
-                            Column(Modifier.weight(1f)) {
-                                Text("${if (ghost) "" else "$n  "}${c["name"]}", style = MaterialTheme.typography.titleSmall, textDecoration = line, color = tint)
-                                Text("${fmtFreq(c["rx"])} MHz · ${c["mode"]}" + (c["rx_tone"]?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, textDecoration = line, color = tint)
-                                MarkLabel(r.mark)
-                            }
-                            if (r.mark != Mark.NONE) TextButton(onClick = { m.undoPending("channels", r.key) }) { Text("Undo") }
-                        }
+                zoneRows.forEach { zr ->
+                    val z = zr.item
+                    val ghost = zr.mark == Mark.DELETED
+                    val zk = "z:${zr.key}"
+                    val members = if (ghost) emptyList() else z["channels"].arr().mapNotNull { byNumber[asInt(it)] }
+                    val shownMembers = members.filter(::matches)
+                    if (q.isNotEmpty() && shownMembers.isEmpty()) return@forEach
+                    val n = asInt(z["number"])!!
+                    item(key = "h:${zr.mark}:$zk") {
+                        GroupHeader(z["name"].toString(), if (ghost) "deleted zone" else "${members.size} channel${if (members.size == 1) "" else "s"}", isOpen(zk),
+                            expandable = !ghost, ghost = ghost, mark = zr.mark, onToggle = { toggle(zk) },
+                            onUndo = if (zr.mark != Mark.NONE) ({ m.undoPending("zones", zr.key) }) else null)
                     }
-                    HorizontalDivider()
+                    if (!ghost && isOpen(zk)) {
+                        item(key = "a:$zk") {
+                            Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 8.dp)) {
+                                TextButton(onClick = { m.screen = Screen.ZoneEdit(n) }) { Text("Edit channels") }
+                                TextButton(onClick = { m.openShare(ShareSelection(zones = listOf(n)), Screen.Channels) }) { Text("Share") }
+                                TextButton(onClick = { m.edit { Ops.removeZone(it, n) } }) { Text("Delete zone") }
+                            }
+                            if (members.isEmpty()) Text("No channels in this zone yet.", Modifier.padding(start = 40.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall)
+                            HorizontalDivider()
+                        }
+                        items(shownMembers, key = { "$zk:${it.mark}:${it.key}" }) { r -> ChannelRowView(m, r, selected) { selected = it } }
+                    }
                 }
+                val shownUnzoned = unzoned.filter(::matches)
+                if (shownUnzoned.isNotEmpty() || (q.isEmpty() && unzoned.isNotEmpty())) {
+                    item(key = "h:$NO_ZONE") { GroupHeader("No zone", "${unzoned.size} channel${if (unzoned.size == 1) "" else "s"} not in any zone", isOpen(NO_ZONE), onToggle = { toggle(NO_ZONE) }) }
+                    if (isOpen(NO_ZONE)) items(shownUnzoned, key = { "$NO_ZONE:${it.mark}:${it.key}" }) { r -> ChannelRowView(m, r, selected) { selected = it } }
+                }
+                val shownDeleted = deleted.filter(::matches)
+                if (shownDeleted.isNotEmpty()) {
+                    item(key = "h:$DELETED_CHANNELS") { GroupHeader("Deleted channels", "${deleted.size} — undo to bring one back", isOpen(DELETED_CHANNELS), alert = true, onToggle = { toggle(DELETED_CHANNELS) }) }
+                    if (isOpen(DELETED_CHANNELS)) items(shownDeleted, key = { "$DELETED_CHANNELS:${it.mark}:${it.key}" }) { r -> ChannelRowView(m, r, selected) { selected = it } }
+                }
+                if (live.isEmpty() && zoneRows.isEmpty()) item { Text("No channels yet. Tap + Channel.", Modifier.padding(16.dp)) }
             }
         }
     }
-    if (adding) AddChannelDialog(m) { adding = false }
+    if (addingChannel) AddChannelDialog(m) { addingChannel = false }
+    if (addingZone) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { addingZone = false }, title = { Text("New zone") }, text = { Field("Name (max 11)", name, { name = it }, info = Help.ZONE_NAME) },
+            confirmButton = { TextButton(onClick = { if (name.isNotBlank() && m.edit { Ops.addZone(it, name) }) addingZone = false }) { Text("Create") } },
+            dismissButton = { TextButton(onClick = { addingZone = false }) { Text("Cancel") } })
+    }
 }
 
 @Composable
@@ -970,46 +1050,7 @@ fun TalkGroupsScreen(m: AppModel) {
     }
 }
 
-// ============================================================================ zones
-@Composable
-fun ZonesScreen(m: AppModel) {
-    var adding by remember { mutableStateOf(false) }
-    val zones = (m.doc!!["zones"] as? List<*>)?.map { it.obj() } ?: emptyList()
-    val rows = pendingRows(m, "zones")
-    Page("Zones (${zones.size})", actions = { TextButton(onClick = { adding = true }) { Text("+ Add") } }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize()) {
-            item { Column(Modifier.padding(16.dp)) { ScanShareButton(m, Screen.Zones) }; HorizontalDivider() }
-            items(rows, key = { "${it.mark}:${it.key}" }) { r ->
-                val z = r.item
-                val n = asInt(z["number"])!!
-                val ghost = r.mark == Mark.DELETED
-                val line = if (ghost) TextDecoration.LineThrough else null
-                val tint = if (ghost) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
-                Row(Modifier.fillMaxWidth().clickable(enabled = !ghost) { m.screen = Screen.ZoneEdit(n) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${if (ghost) "" else "$n  "}${z["name"]}", style = MaterialTheme.typography.titleSmall, textDecoration = line, color = tint)
-                        Text("${z["channels"].arr().size} channels", style = MaterialTheme.typography.bodySmall, textDecoration = line, color = tint)
-                        MarkLabel(r.mark)
-                    }
-                    if (ghost) TextButton(onClick = { m.undoPending("zones", r.key) }) { Text("Undo") }
-                    else {
-                        TextButton(onClick = { m.openShare(ShareSelection(zones = listOf(n)), Screen.Zones) }) { Text("Share") }
-                        if (r.mark != Mark.NONE) TextButton(onClick = { m.undoPending("zones", r.key) }) { Text("Undo") }
-                        TextButton(onClick = { m.edit { Ops.removeZone(it, n) } }) { Text("Delete") }
-                    }
-                }
-                HorizontalDivider()
-            }
-        }
-    }
-    if (adding) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { adding = false }, title = { Text("New zone") }, text = { Field("Name (max 11)", name, { name = it }, info = Help.ZONE_NAME) },
-            confirmButton = { TextButton(onClick = { if (name.isNotBlank() && m.edit { Ops.addZone(it, name) }) adding = false }) { Text("Create") } },
-            dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } })
-    }
-}
-
+// ============================================================================ zone members
 @Composable
 fun ZoneEditScreen(m: AppModel, n: Int) {
     val zone = (m.doc!!["zones"] as? List<*>)?.getOrNull(n - 1)?.obj() ?: run { m.back(); return }
@@ -1034,46 +1075,65 @@ fun ZoneEditScreen(m: AppModel, n: Int) {
 }
 
 // ============================================================================ settings
+/** A setting's title with its ⓘ right beside it, so the two read as one label. */
+@Composable
+private fun SettingLabel(key: String, modifier: Modifier = Modifier, suffix: String = "") {
+    val title = Help.settingTitle(key)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(title + suffix, style = MaterialTheme.typography.bodyMedium)
+        InfoButton(title, Help.setting(key) ?: "This setting is stored in the radio, but this app doesn't have a description for it yet.")
+    }
+}
+
+@Composable
+private fun SettingRow(m: AppModel, key: String, v: Any?) {
+    when (Codeplug.settingKind(key)) {
+        "bool" -> Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingLabel(key, Modifier.weight(1f))
+            Switch(checked = v as Boolean, onCheckedChange = { b -> m.edit { it["settings"].obj()[key] = b } })
+        }
+        "enum" -> Column {
+            SettingLabel(key)
+            var open by remember { mutableStateOf(false) }
+            Box(Modifier.fillMaxWidth()) {
+                AppOutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(v.toString().replace('_', ' ')) }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    Codeplug.settingChoices(key).orEmpty().forEach { o -> DropdownMenuItem(text = { Text(o.replace('_', ' ')) }, onClick = { open = false; m.edit { it["settings"].obj()[key] = o } }) }
+                }
+            }
+        }
+        "int" -> Column {
+            val r = Codeplug.settingRange(key)
+            SettingLabel(key, suffix = r?.let { "  (${it.first}–${it.last})" } ?: "")
+            var text by remember(v) { mutableStateOf(v.toString()) }
+            OutlinedTextField(text, { text = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                trailingIcon = { TextButton(onClick = {
+                    val n = text.toIntOrNull()
+                    if (n == null) m.notice = "${Help.settingTitle(key)} must be a whole number" else m.edit { it["settings"].obj()[key] = n }
+                }, enabled = text != v.toString()) { Text("Set") } })
+        }
+        else -> Column {
+            SettingLabel(key)
+            var text by remember(v) { mutableStateOf(v?.toString() ?: "") }
+            OutlinedTextField(text, { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                trailingIcon = { TextButton(onClick = { m.edit { it["settings"].obj()[key] = text } }, enabled = text != (v?.toString() ?: "")) { Text("Set") } })
+        }
+    }
+}
+
 @Composable
 fun SettingsScreen(m: AppModel) {
     val settings = m.doc!!["settings"].obj()
+    val listed = Help.SETTING_SECTIONS.flatMap { it.third }.toSet()
+    val other = settings.keys.filter { it !in listed }
     Page("Radio settings") { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("Tap ⓘ beside a setting to see what it does.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(settings.keys.toList(), key = { it }) { key ->
-                val v = settings[key]
-                val label = key.replace('_', ' ')
-                val help = Help.setting(key) ?: "This setting is stored in the radio, but this app doesn't have a description for it yet."
-                when (Codeplug.settingKind(key)) {
-                    "bool" -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, Modifier.weight(1f))
-                        InfoButton(label, help)
-                        Switch(checked = v as Boolean, onCheckedChange = { b -> m.edit { it["settings"].obj()[key] = b } })
-                    }
-                    "enum" -> Choice(label, v.toString(), Codeplug.settingChoices(key).orEmpty(), info = help) { pick -> m.edit { it["settings"].obj()[key] = pick } }
-                    "int" -> {
-                        var text by remember(v) { mutableStateOf(v.toString()) }
-                        val r = Codeplug.settingRange(key)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(text, { text = it }, label = { Text(label + (r?.let { " (${it.first}..${it.last})" } ?: "")) }, singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
-                                trailingIcon = { TextButton(onClick = {
-                                    val n = text.toIntOrNull()
-                                    if (n == null) m.notice = "$label must be a whole number" else m.edit { it["settings"].obj()[key] = n }
-                                }) { Text("Set") } })
-                            InfoButton(label, help)
-                        }
-                    }
-                    else -> {
-                        var text by remember(v) { mutableStateOf(v?.toString() ?: "") }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.weight(1f),
-                                trailingIcon = { TextButton(onClick = { m.edit { it["settings"].obj()[key] = text } }) { Text("Set") } })
-                            InfoButton(label, help)
-                        }
-                    }
-                }
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Tap a section to open it. ⓘ explains a setting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Help.SETTING_SECTIONS.forEach { (title, hint, keys) ->
+                val present = keys.filter { it in settings }
+                if (present.isNotEmpty()) Group(title, hint) { present.forEach { SettingRow(m, it, settings[it]) } }
             }
+            if (other.isNotEmpty()) Group("Other", "settings without a group") { other.forEach { SettingRow(m, it, settings[it]) } }
         }
     }
 }

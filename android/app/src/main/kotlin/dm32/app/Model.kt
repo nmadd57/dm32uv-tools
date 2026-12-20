@@ -62,7 +62,6 @@ sealed interface Screen {
     object Channels : Screen
     data class ChannelEdit(val number: Int) : Screen
     object TalkGroups : Screen
-    object Zones : Screen
     data class ZoneEdit(val number: Int) : Screen
     object Settings : Screen
     data class ShareShow(val sel: ShareSelection) : Screen
@@ -117,6 +116,8 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     // share import state
     val scanned = mutableStateListOf<String>()
+    /** Channel-list groups (zones) the user has opened; everything starts collapsed. */
+    val expandedGroups = mutableStateListOf<String>()
     var scanStatus by mutableStateOf("")
     var scanPayload by mutableStateOf<Map<String, Any?>?>(null)
 
@@ -131,7 +132,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             Screen.ShareScan -> scanReturn
             is Screen.PresetDetail -> Screen.Presets
             Screen.Compare -> compareReturn
-            is Screen.ZoneEdit -> Screen.Zones
+            is Screen.ZoneEdit -> Screen.Channels
             Screen.Contacts -> Screen.TalkGroups
             else -> Screen.Home
         }
@@ -194,7 +195,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         endLive()
         screen = Screen.Home                           // leave the data screens before their data disappears
         base = null; doc = null; changedBlocks = emptyList(); source = Source.NONE
-        contacts = null; contactsBase = null; csvPreview = null; editingPresetId = null; refreshContacts()
+        contacts = null; contactsBase = null; csvPreview = null; editingPresetId = null; expandedGroups.clear(); refreshContacts()
     }
 
     // ------------------------------------------------------------------ DMR contacts
@@ -667,7 +668,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         splashNewIsRaw = false
     }
 
-    private fun setSplashCurrent(raw: ByteArray) {
+    private fun applySplashCurrent(raw: ByteArray) {
         splashCurrent = raw
         val (le, sure) = Splash.detectEndian(raw)
         splashLayout = Splash.Layout(splashLayout.bgr, le); splashLayoutSure = sure
@@ -675,13 +676,13 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         if (splashNewIsRaw) splashNewBitmap = splashNew?.let { toBitmap(it, splashLayout) } else rebuildSplashNew()
     }
 
-    fun setSplashLayout(bgr: Boolean, littleEndian: Boolean) {
+    fun changeSplashLayout(bgr: Boolean, littleEndian: Boolean) {
         splashLayout = Splash.Layout(bgr, littleEndian)
         splashCurrent?.let { splashCurrentBitmap = toBitmap(it, splashLayout) }
         if (splashNewIsRaw) splashNewBitmap = splashNew?.let { toBitmap(it, splashLayout) } else rebuildSplashNew()
     }
 
-    fun setSplashFit(mode: String) { splashFit = mode; rebuildSplashNew() }
+    fun changeSplashFit(mode: String) { splashFit = mode; rebuildSplashNew() }
 
     private fun saveSplashBackup(raw: ByteArray): File {
         splashDir.mkdirs()
@@ -698,7 +699,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             val r = openRadio()
             val raw = try { r.connect(); r.program(); Splash.read(r) { d, t -> progress = d / t.toFloat() } } finally { r.close() }
             val f = saveSplashBackup(raw)
-            setSplashCurrent(raw)
+            applySplashCurrent(raw)
             notice = "Read the start-up picture. A copy is kept in the app (${f.name})."
         }
     }
@@ -750,7 +751,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
                 val old = Splash.read(r)                                   // always back up what is there right now
                 val f = saveSplashBackup(old)
                 Splash.write(r, new) { d, t -> progress = d / t.toFloat() }
-                setSplashCurrent(new)
+                applySplashCurrent(new)
                 notice = "Wrote and verified the new start-up picture. Power-cycle the radio to see it. The old one is saved as ${f.name} in the app's backups."
             } finally { r.close() }
         }
