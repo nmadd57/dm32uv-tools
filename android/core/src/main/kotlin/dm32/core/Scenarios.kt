@@ -56,6 +56,10 @@ object Scenarios {
             "add_zone" -> Ops.addZone(doc, a["name"] as String, ints(a["channels"] ?: emptyList<Any?>()))
             "zone_add_channels" -> Ops.zoneAddChannels(doc, a["ref"], ints(a["channels"]))
             "remove_zone" -> Ops.removeZone(doc, a["ref"])
+            "add_roaming_channel" -> Ops.addRoamingChannel(doc, a["name"] as String, a["rx"], a["tx"], a["color_code"] ?: 0, a["slot"] ?: 1)
+            "remove_roaming_channels" -> Ops.removeRoamingChannels(doc, a["numbers"].arr())
+            "add_roaming_zone" -> Ops.addRoamingZone(doc, a["name"] as String, (a["channels"] as? List<*>) ?: emptyList<Any?>())
+            "remove_roaming_zones" -> Ops.removeRoamingZones(doc, a["numbers"].arr())
             "add_scan_list" -> Ops.addScanList(doc, a["name"] as String, ints(a["channels"] ?: emptyList<Any?>()))
             else -> throw IllegalArgumentException("unknown op $op")
         }

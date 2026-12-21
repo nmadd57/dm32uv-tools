@@ -6,7 +6,7 @@ package dm32.core
  * `key` of a [ItemChange] is all that is needed. Works on the document only; nothing touches a radio.
  */
 object Revert {
-    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key")
+    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones")
     fun supported(section: String) = section in SECTIONS || section == "contacts"
 
     private fun copy(v: Any?): Any? = when (v) {
@@ -77,6 +77,51 @@ object Revert {
         return out
     }
 
+    // --- roaming: channels and zones are matched by name, like the compare screen does
+    private fun roamMap(doc: Doc): MutableMap<String, Any?> = doc.getOrPut("roaming") {
+        linkedMapOf<String, Any?>("auto_roaming" to false, "timer" to 1, "zone" to 1, "channels" to ArrayList<Any?>(), "zones" to ArrayList<Any?>())
+    }.obj()
+
+    private fun roamList(doc: Doc, key: String): List<MutableMap<String, Any?>> = (roamMap(doc)[key] as? List<*>)?.map { it.obj() } ?: emptyList()
+
+    private fun mapRoamMembers(ref: Doc, target: Doc, nums: Any?): ArrayList<Any?> {
+        val refNames = roamList(ref, "channels").map { it["name"] }
+        val tgtNames = roamList(target, "channels").map { it["name"] }
+        val out = ArrayList<Any?>()
+        for (n in (nums as? List<*>) ?: emptyList<Any?>()) {
+            val name = refNames.getOrNull((asInt(n) ?: 0) - 1) ?: continue
+            val at = tgtNames.indexOf(name)
+            if (at >= 0 && out.none { asInt(it) == at + 1 }) out.add(at + 1)
+        }
+        return out
+    }
+
+    /** Auto roaming, the timer and the selected zone (found again by name) go back to what the reference has. */
+    private fun revertRoamingSetup(target: Doc, ref: Doc) {
+        val rr = ref["roaming"] as? Map<*, *> ?: return
+        val t = roamMap(target)
+        t["auto_roaming"] = rr["auto_roaming"]; t["timer"] = rr["timer"]
+        val name = roamList(ref, "zones").firstOrNull { asInt(it["index"]) == asInt(rr["zone"]) }?.get("name")
+        val at = roamList(target, "zones").firstOrNull { it["name"] == name }?.get("index")
+        if (at != null) t["zone"] = at
+    }
+
+    private fun revertRoamingItem(target: Doc, ref: Doc, channels: Boolean, key: String) {
+        val kind = if (channels) "channels" else "zones"
+        val t = Diff.roamingSection(target, kind)[key]
+        val r = Diff.roamingSection(ref, kind)[key]
+        if (t == null && r == null) return
+        if (channels) when {
+            r == null -> Ops.removeRoamingChannels(target, listOf(asInt(t!!["index"])))
+            t == null -> Ops.addRoamingChannel(target, r["name"] as String, r["rx"], r["tx"], r["color_code"], r["slot"])
+            else -> for (k in listOf("name", "rx", "tx", "color_code", "slot")) (t as MutableMap<String, Any?>)[k] = r[k]
+        } else when {
+            r == null -> Ops.removeRoamingZones(target, listOf(asInt(t!!["index"])))
+            t == null -> Ops.addRoamingZone(target, r["name"] as String, mapRoamMembers(ref, target, r["channels"]))
+            else -> (t as MutableMap<String, Any?>)["channels"] = mapRoamMembers(ref, target, r["channels"])
+        }
+    }
+
     fun item(target: Doc, ref: Doc, section: String, key: String) {
         if (section == "settings") { target["settings"] = copy(ref["settings"]); return }
         if (section == "vfo") {                                   // a VFO is put back as a whole, references and all
@@ -95,6 +140,8 @@ object Revert {
             tr.clear(); tr.putAll(copy(rr) as Map<String, Any?>)
             return
         }
+        if (section == "roaming") { revertRoamingSetup(target, ref); return }
+        if (section == "roaming_channels" || section == "roaming_zones") { revertRoamingItem(target, ref, section == "roaming_channels", key); return }
         if (section !in SECTIONS) throw PlanError("this kind of change can't be undone one item at a time")
         val t = Diff.keyedSection(target, section)[key]
         val r = Diff.keyedSection(ref, section)[key]

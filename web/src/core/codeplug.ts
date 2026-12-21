@@ -20,6 +20,11 @@ const VFO_MAX_CHANNELS = 4000;      // the channel list can never reach the VFO 
 export const TXC_A = 0x42, TXC_B = 0x43, TG_BLOCK = 0x44, RXG_BLOCK = 0x0f, SCAN_BLOCK = 0x11;
 export const ZONE_FIRST = 0x5c, ZONE_LAST = 0x64, ZONE_SIZE = 145, ZONES_PER_BLOCK = 28, MAX_ZONES = 250;
 export const RID_BLOCK = 0x67, QT_BLOCK = 0x0a, QT_MAX = 20, QT_MAXLEN = 127, SET_BLOCK = 0x04, SCAN_MAX = 32, SCAN_SLOTS = 15;
+// Roaming: block 0x65 = 16-byte header [zone count, auto roaming, timer minutes, selected zone (1-based)] then 33-byte zone
+// entries (name16, member count, 16 member bytes = 1-based roaming channel numbers). Block 0x66 = 26-byte channel entries
+// (name16, rx BCD4, tx BCD4, colour code, slot 0/1) from offset 0 and the channel count at 0xFF0.
+export const RZ_BLOCK = 0x65, RC_BLOCK = 0x66, RZ_HDR = 0x10, RZ_STRIDE = 33, RZ_MAX = 64, RZ_MEMBERS = 16;
+export const RC_STRIDE = 26, RC_MAX = 150, RC_COUNT_AT = 0xff0, ROAM_TIMER_MIN = 1, ROAM_TIMER_MAX = 255;
 
 const MODES = en(["analog", "digital", "fixed_analog", "fixed_digital"]);
 const POWER = en(["low", "mid", "high"]);
@@ -104,7 +109,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -652,6 +657,134 @@ export class Codeplug {
     if (p.get(0) !== top && (top !== 0 || (p.get(0) !== 0 && p.get(0) !== 0xff))) p.set(0, top);
   }
 
+  // ================================================================ roaming zones and channels
+  private roamFreq(b: Uint8Array): number | string | null {
+    try { return decodeFreq(b); } catch (e) { if (e instanceof CodecError) return "raw:" + hex(b); throw e; }
+  }
+
+  /** {auto_roaming, timer, zone, channels, zones}; missing blocks decode as an empty setup. */
+  decodeRoaming(): Doc {
+    const z = this.img.has(RZ_BLOCK) ? this.img.page(RZ_BLOCK) : null;
+    const c = this.img.has(RC_BLOCK) ? this.img.page(RC_BLOCK) : null;
+    const channels: Doc[] = [], zones: Doc[] = [];
+    if (c) {
+      const n = c.get(RC_COUNT_AT) !== 0xff ? c.get(RC_COUNT_AT) : 0;
+      for (let i = 0; i < Math.min(n, RC_MAX); i++) {
+        const o = i * RC_STRIDE;
+        channels.push({ index: i + 1, name: decodeStr(c.bytes(o, 16)), rx: this.roamFreq(c.bytes(o + 16, 4)), tx: this.roamFreq(c.bytes(o + 20, 4)),
+          color_code: c.get(o + 24), slot: c.get(o + 25) + 1 });
+      }
+    }
+    if (z) {
+      const n = z.get(0) !== 0xff ? z.get(0) : 0;
+      for (let i = 0; i < Math.min(n, RZ_MAX); i++) {
+        const o = RZ_HDR + i * RZ_STRIDE;
+        const cnt = Math.min(z.get(o + 16), RZ_MEMBERS);
+        zones.push({ index: i + 1, name: decodeStr(z.bytes(o, 16)), channels: Array.from({ length: cnt }, (_, k) => z.get(o + 17 + k)) });
+      }
+    }
+    return { auto_roaming: z && z.get(1) !== 0xff ? (z.get(1) & 1) !== 0 : false, timer: z ? z.get(2) : ROAM_TIMER_MIN, zone: z ? z.get(3) : 1, channels, zones };
+  }
+
+  /** Make the roaming configuration equal `roam`; only changed fields are written. All checks run on private copies. */
+  applyRoaming(roam: Doc) {
+    if (Object.keys(roam).some((k) => !["auto_roaming", "timer", "zone", "channels", "zones"].includes(k))) throw new PlanError("roaming: unknown field(s)");
+    const cur = this.decodeRoaming();
+    const curCh = cur.channels as Doc[], curZn = cur.zones as Doc[];
+    const chans = has(roam, "channels") ? arr(roam.channels) : curCh;
+    const zones = has(roam, "zones") ? arr(roam.zones) : curZn;
+    const auto = has(roam, "auto_roaming") ? roam.auto_roaming : cur.auto_roaming;
+    const timer = has(roam, "timer") ? roam.timer : cur.timer;
+    const sel = has(roam, "zone") ? roam.zone : cur.zone;
+    if (chans.length > RC_MAX) throw new PlanError(`too many roaming channels (${chans.length} > ${RC_MAX})`);
+    if (zones.length > RZ_MAX) throw new PlanError(`too many roaming zones (${zones.length} > ${RZ_MAX})`);
+    if (typeof auto !== "boolean") throw new PlanError("roaming: auto_roaming must be true or false");
+    if ((!isInt(timer) || timer < ROAM_TIMER_MIN || timer > ROAM_TIMER_MAX) && !same(timer, cur.timer))
+      throw new PlanError(`roaming: timer must be ${ROAM_TIMER_MIN}..${ROAM_TIMER_MAX} minutes`);
+    if (!isInt(sel)) throw new PlanError("roaming: zone must be a number");
+    if (zones.length > 0 && (sel !== cur.zone || zones.length !== curZn.length) && (sel < 1 || sel > zones.length))
+      throw new PlanError(`roaming: the selected zone must be 1..${zones.length}`);
+    if (chans.length === 0 && zones.length === 0 && !this.img.has(RZ_BLOCK) && !this.img.has(RC_BLOCK)) return;
+    const zp = new Page(new Uint8Array(PAGE), 0, PAGE), cp = new Page(new Uint8Array(PAGE), 0, PAGE);
+    for (const [pid, buf] of [[RZ_BLOCK, zp], [RC_BLOCK, cp]] as [number, Page][]) {
+      if (this.img.has(pid)) buf.put(0, this.img.page(pid).bytes()); else buf.set(0xfff, pid);
+    }
+    // channels
+    chans.forEach((x, k) => {
+      const i = k + 1;
+      if (x === null || typeof x !== "object" || Array.isArray(x)) throw new PlanError(`roaming channel ${i}: unknown field(s)`);
+      const ch = x as Doc;
+      if (Object.keys(ch).some((q) => !["index", "name", "rx", "tx", "color_code", "slot"].includes(q))) throw new PlanError(`roaming channel ${i}: unknown field(s)`);
+      if (has(ch, "index") && asInt(ch.index) !== i) throw new PlanError(`roaming channel list position ${i} has index ${ch.index}; keep indexes equal to list position`);
+      const old = i <= curCh.length ? curCh[i - 1] : null;
+      if (old === null && (!has(ch, "name") || !has(ch, "rx"))) throw new PlanError(`new roaming channel ${i} needs at least 'name' and 'rx'`);
+      const wName = has(ch, "name") ? ch.name : old?.name;
+      const wRx = has(ch, "rx") ? ch.rx : old?.rx;
+      const wTx = has(ch, "tx") ? ch.tx : old ? old.tx : ch.rx;
+      const wCc = has(ch, "color_code") ? ch.color_code : old ? old.color_code : 0;
+      const wSlot = has(ch, "slot") ? ch.slot : old ? old.slot : 1;
+      const o = k * RC_STRIDE;
+      if (old === null) cp.fill(o, RC_STRIDE, 0);
+      if (old === null || wName !== old.name) {
+        if (typeof wName !== "string" || wName === "") throw new PlanError(`roaming channel ${i} needs a name`);
+        try { cp.put(o, encodeStr(wName, 16, 0x00, false)); } catch (e) { if (e instanceof CodecError) throw new PlanError(`roaming channel ${i}: ${e.message}`); throw e; }
+      }
+      for (const [key, v, off] of [["rx", wRx, 16], ["tx", wTx, 20]] as [string, unknown, number][]) {
+        if (old === null || !numEq(v, old[key])) {
+          if (typeof v !== "number") throw new PlanError(`roaming channel ${i}: ${key} must be a frequency in MHz`);
+          try { cp.put(o + off, encodeFreq(v)); } catch (e) { if (e instanceof CodecError) throw new PlanError(`roaming channel ${i}: ${e.message}`); throw e; }
+        }
+      }
+      if (old === null || !same(wCc, old.color_code)) {
+        if (!isInt(wCc) || wCc < 0 || wCc > 15) throw new PlanError(`roaming channel ${i}: colour code must be 0..15`);
+        cp.set(o + 24, wCc);
+      }
+      if (old === null || !same(wSlot, old.slot)) {
+        if (!isInt(wSlot) || wSlot < 1 || wSlot > 2) throw new PlanError(`roaming channel ${i}: slot must be 1 or 2`);
+        cp.set(o + 25, wSlot - 1);
+      }
+    });
+    for (let i = chans.length; i < curCh.length; i++) cp.fill(i * RC_STRIDE, RC_STRIDE, 0);
+    if (chans.length !== curCh.length) cp.set(RC_COUNT_AT, chans.length);
+    // zones
+    zones.forEach((x, k) => {
+      const i = k + 1;
+      if (x === null || typeof x !== "object" || Array.isArray(x)) throw new PlanError(`roaming zone ${i}: unknown field(s)`);
+      const zn = x as Doc;
+      if (Object.keys(zn).some((q) => !["index", "name", "channels"].includes(q))) throw new PlanError(`roaming zone ${i}: unknown field(s)`);
+      if (has(zn, "index") && asInt(zn.index) !== i) throw new PlanError(`roaming zone list position ${i} has index ${zn.index}; keep indexes equal to list position`);
+      const old = i <= curZn.length ? curZn[i - 1] : null;
+      const name = has(zn, "name") ? zn.name : old?.name;
+      const mem: unknown = has(zn, "channels") ? zn.channels : old ? old.channels : [];
+      const o = RZ_HDR + k * RZ_STRIDE;
+      if (old === null) zp.fill(o, RZ_STRIDE, 0);
+      if (old === null || name !== old.name) {
+        if (typeof name !== "string" || name === "") throw new PlanError(`roaming zone ${i} needs a name`);
+        try { zp.put(o, encodeStr(name, 16, 0x00, false)); } catch (e) { if (e instanceof CodecError) throw new PlanError(`roaming zone ${i}: ${e.message}`); throw e; }
+      }
+      const changed = old === null || !same(mem, old.channels);
+      if (changed || chans.length !== curCh.length) {
+        if (!Array.isArray(mem) || mem.length > RZ_MEMBERS) throw new PlanError(`roaming zone ${i}: at most ${RZ_MEMBERS} channels`);
+        if (mem.some((m) => !isInt(m) || m < 1 || m > chans.length)) throw new PlanError(`roaming zone ${i}: members must be roaming channel numbers 1..${chans.length}`);
+        if (new Set(mem).size !== mem.length) throw new PlanError(`roaming zone ${i}: a channel can only be listed once`);
+        if (changed) {
+          zp.set(o + 16, mem.length);
+          zp.fill(o + 17, RZ_MEMBERS, 0xff);
+          zp.put(o + 17, Uint8Array.from(mem as number[]));
+        }
+      }
+    });
+    for (let i = zones.length; i < curZn.length; i++) zp.fill(RZ_HDR + i * RZ_STRIDE, RZ_STRIDE, 0);
+    if (zones.length !== curZn.length) zp.set(0, zones.length);
+    if (auto !== cur.auto_roaming) zp.set(1, (zp.get(1) !== 0xff ? zp.get(1) & 0xfe : 0) | (auto ? 1 : 0));
+    if (!same(timer, cur.timer)) zp.set(2, timer as number);
+    if (sel !== cur.zone) zp.set(3, sel);
+    for (const [pid, buf] of [[RZ_BLOCK, zp], [RC_BLOCK, cp]] as [number, Page][]) {
+      if (this.img.has(pid) && same(Array.from(this.img.page(pid).bytes()), Array.from(buf.bytes()))) continue;
+      this.img.page(pid, true).put(0, buf.bytes());
+    }
+  }
+
   // ================================================================ rx groups
   decodeRxGroups(): Doc[] {
     if (!this.img.has(RXG_BLOCK)) return [];
@@ -899,6 +1032,7 @@ export class Codeplug {
       settings: this.decodeSettings(),
       vfo: this.decodeVfo(),
       one_key: this.decodeOneKey(),
+      roaming: this.decodeRoaming(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -918,6 +1052,7 @@ export class Codeplug {
     if (has(doc, "settings")) this.applySettings(obj(doc.settings));
     if (has(doc, "vfo")) this.applyVfo(obj(doc.vfo));
     if (has(doc, "one_key")) this.applyOneKey(obj(doc.one_key));
+    if (has(doc, "roaming")) this.applyRoaming(obj(doc.roaming));
     if (has(doc, "talk_groups")) this.applyTalkGroups(arr(doc.talk_groups));
     if (has(doc, "rx_groups")) this.applyRxGroups(arr(doc.rx_groups));
     if (has(doc, "radio_ids")) this.applyRadioIds(arr(doc.radio_ids));
@@ -938,6 +1073,12 @@ export class Codeplug {
     const rids = new Set(this.decodeRadioIds().map((t) => t.index as number));
     for (const z of this.decodeZones()) for (const c of z.channels as number[])
       if (c > nch) probs.push(`zone ${z.number} '${z.name}': channel ${c} does not exist (only ${nch} channels)`);
+    const roam = this.decodeRoaming();
+    const rch = (roam.channels as Doc[]).length, rzn = roam.zones as Doc[];
+    for (const z of rzn) for (const m of z.channels as number[])
+      if (m < 1 || m > rch) probs.push(`roaming zone ${z.index} '${z.name}': channel ${m} does not exist (only ${rch} roaming channels)`);
+    if (rzn.length > 0 && ((roam.zone as number) < 1 || (roam.zone as number) > rzn.length))
+      probs.push(`roaming: the selected zone ${roam.zone} does not exist (only ${rzn.length} roaming zones)`);
     for (const sl of this.decodeScanLists()) for (const c of sl.channels as number[])
       if (c > nch) probs.push(`scan list ${sl.index} '${sl.name}': channel ${c} does not exist (only ${nch} channels)`);
     for (const d of this.decodeChannels()) {

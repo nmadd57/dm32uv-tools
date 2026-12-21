@@ -11,7 +11,7 @@ RADIO_ID = 3100001
 TG_LOCAL, TG_WORLD = "TG LOCAL", "TG WORLD"
 FIRMWARE = "DM32.NRF.01.049"
 
-BLOCKS = ([0x02, 0x04, 0x0A, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67])
+BLOCKS = ([0x02, 0x04, 0x0A, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67, 0x65, 0x66])
 
 
 def _blank(raw):
@@ -77,6 +77,12 @@ def _document():
                           "call_object": 0, "digital_call_type": "off", "sms": 0}
                          for i, ms in enumerate(["off", "sms", "inbox", "contact_list", "manual_dial", "call_log", "zone", "radio_setting", "shortcut_text", "missed_call"], 1)]},
         "radio_ids": [{"index": 1, "id": RADIO_ID, "name": "TESTER"}],
+        "roaming": {"auto_roaming": True, "timer": 5, "zone": 2,
+                    "channels": [{"index": 1, "name": "Site North", "rx": 439.5, "tx": 434.5, "color_code": 1, "slot": 1},
+                                 {"index": 2, "name": "Site South", "rx": 439.7625, "tx": 434.7625, "color_code": 2, "slot": 2},
+                                 {"index": 3, "name": "Site East", "rx": 438.2, "tx": 433.2, "color_code": 7, "slot": 1}],
+                    "zones": [{"index": 1, "name": "Region A", "channels": [1, 2]},
+                              {"index": 2, "name": "Region B", "channels": [3, 2, 1]}]},
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],
         "talk_groups": [{"index": 1, "name": TG_LOCAL, "id": 4001, "type": "group"},
                         {"index": 2, "name": TG_WORLD, "id": 91, "type": "group"},

@@ -6,7 +6,7 @@ and RX-group references are resolved by name or number) and never touch bytes th
 the result is a document that `Codeplug.apply` validates and patches into an image.
 """
 import copy
-from .codeplug import MAX_CHANNELS, MAX_ZONES, PlanError
+from .codeplug import MAX_CHANNELS, MAX_ZONES, PlanError, RC_MAX as ROAM_CH_MAX, RZ_MAX as ROAM_ZONE_MAX
 
 DEFAULT_ANALOG = dict(mode="analog", forbid_tx=False, power="high", lone_worker=False, bandwidth="25k",
                       scan_add=False, scan_list=0, forbid_talkaround=False, aprs_rx=False,
@@ -68,6 +68,72 @@ def remove_quick_message(doc, slot):
     if len(keep) == len(msgs):
         raise PlanError(f"no quick message in slot {slot}")
     doc["quick_messages"] = [{"index": i, "text": m["text"]} for i, m in enumerate(keep, 1)]
+
+
+# ------------------------------------------------------------------ roaming zones and channels
+def _roam(doc):
+    return doc.setdefault("roaming", {"auto_roaming": False, "timer": 1, "zone": 1, "channels": [], "zones": []})
+
+
+def add_roaming_channel(doc, name, rx, tx=None, color_code=0, slot=1):
+    """Append a roaming channel. Returns its number."""
+    r = _roam(doc)
+    if len(r["channels"]) >= ROAM_CH_MAX:
+        raise PlanError(f"all {ROAM_CH_MAX} roaming channel slots are used")
+    n = len(r["channels"]) + 1
+    r["channels"].append({"index": n, "name": name, "rx": rx, "tx": rx if tx is None else tx, "color_code": color_code, "slot": slot})
+    return n
+
+
+def remove_roaming_channels(doc, numbers):
+    """Remove roaming channels and renumber; zones drop them and follow the renumbering."""
+    r = _roam(doc)
+    n = len(r["channels"])
+    numbers = sorted(set(numbers))
+    bad = [x for x in numbers if not isinstance(x, int) or isinstance(x, bool) or not 1 <= x <= n]
+    if bad:
+        raise PlanError(f"no such roaming channel(s): {bad}")
+    gone = set(numbers)
+    newnum, k = {}, 0
+    for old in range(1, n + 1):
+        if old not in gone:
+            k += 1
+            newnum[old] = k
+    removed = [c["name"] for c in r["channels"] if c["index"] in gone]
+    r["channels"] = [{**c, "index": newnum[c["index"]]} for c in r["channels"] if c["index"] not in gone]
+    for z in r["zones"]:
+        z["channels"] = [newnum[c] for c in z["channels"] if c in newnum]
+    return removed
+
+
+def add_roaming_zone(doc, name, channels=None):
+    """Append a roaming zone with the given member channel numbers. Returns its number."""
+    r = _roam(doc)
+    if len(r["zones"]) >= ROAM_ZONE_MAX:
+        raise PlanError(f"all {ROAM_ZONE_MAX} roaming zone slots are used")
+    n = len(r["zones"]) + 1
+    r["zones"].append({"index": n, "name": name, "channels": list(channels or [])})
+    return n
+
+
+def remove_roaming_zones(doc, numbers):
+    """Remove roaming zones and renumber. The selected zone follows its zone; if it was removed, zone 1 is selected."""
+    r = _roam(doc)
+    n = len(r["zones"])
+    numbers = sorted(set(numbers))
+    bad = [x for x in numbers if not isinstance(x, int) or isinstance(x, bool) or not 1 <= x <= n]
+    if bad:
+        raise PlanError(f"no such roaming zone(s): {bad}")
+    gone = set(numbers)
+    newnum, k = {}, 0
+    for old in range(1, n + 1):
+        if old not in gone:
+            k += 1
+            newnum[old] = k
+    removed = [z["name"] for z in r["zones"] if z["index"] in gone]
+    r["zones"] = [{**z, "index": newnum[z["index"]]} for z in r["zones"] if z["index"] not in gone]
+    r["zone"] = newnum.get(r["zone"], 1)
+    return removed
 
 
 # ------------------------------------------------------------------ channels

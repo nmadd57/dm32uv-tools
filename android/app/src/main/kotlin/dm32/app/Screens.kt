@@ -918,7 +918,7 @@ private const val NO_ZONE = "~nozone"
 private const val DELETED_CHANNELS = "~deleted"
 
 @Composable
-private fun GroupHeader(title: String, count: String, open: Boolean, expandable: Boolean = true, ghost: Boolean = false, mark: Mark = Mark.NONE,
+internal fun GroupHeader(title: String, count: String, open: Boolean, expandable: Boolean = true, ghost: Boolean = false, mark: Mark = Mark.NONE,
                         alert: Boolean = false, onToggle: () -> Unit = {}, onUndo: (() -> Unit)? = null) {
     val line = if (ghost) TextDecoration.LineThrough else null
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).clickable(enabled = expandable, onClick = onToggle)
@@ -1045,6 +1045,7 @@ fun ChannelsScreen(m: AppModel) {
     var addingChannel by remember { mutableStateOf(false) }
     var addingZone by remember { mutableStateOf(false) }
     var vfoDlg by remember { mutableStateOf<String?>(null) }
+    val roam = remember { RoamUi() }
     var txDlg by remember { mutableStateOf<Triple<String, List<Int>?, Boolean>?>(null) }      // what, numbers (null = all), clear selection after
     val channelRows = pendingRows(m, "channels")
     val zoneRows = pendingRows(m, "zones")
@@ -1061,6 +1062,7 @@ fun ChannelsScreen(m: AppModel) {
     val zoneCount = zoneRows.count { it.mark != Mark.DELETED }
     ListsCsvDialogs(m)
     vfoDlg?.let { VfoDialog(m, it) { vfoDlg = null } }
+    RoamingDialogs(m, roam)
     txDlg?.let { (what, nums, clear) -> TxFlagDialog(m, what, nums, { txDlg = null }) { if (clear) selected = emptySet() } }
     if (m.bandPickerOpen) AlertDialog(onDismissRequest = { m.bandPickerOpen = false }, title = { Text("Band check") },
         text = {
@@ -1112,6 +1114,7 @@ fun ChannelsScreen(m: AppModel) {
                     item(key = "h:vfo") { GroupHeader("VFO A / VFO B", "the radio's two free-tuning channels", isOpen("vfo"), onToggle = { toggle("vfo") }) }
                     if (isOpen("vfo")) items(vfos.keys.toList(), key = { "vfo:$it" }) { w -> VfoRowView(m, w, vfos.getValue(w), vfoBase?.get(w)?.obj()) { vfoDlg = w } }
                 }
+                if (q.isEmpty()) roamingItems(m, roam, isOpen("roam")) { toggle("roam") }
                 zoneRows.forEach { zr ->
                     val z = zr.item
                     val ghost = zr.mark == Mark.DELETED

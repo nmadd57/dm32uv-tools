@@ -152,6 +152,69 @@ object Ops {
         return channels(doc).size
     }
 
+    // ------------------------------------------------------------------ roaming zones and channels
+    private fun roam(doc: Doc): MutableMap<String, Any?> =
+        doc.getOrPut("roaming") {
+            linkedMapOf<String, Any?>("auto_roaming" to false, "timer" to 1, "zone" to 1, "channels" to ArrayList<Any?>(), "zones" to ArrayList<Any?>())
+        }.obj()
+
+    /** Append a roaming channel; returns its number. */
+    fun addRoamingChannel(doc: Doc, name: String, rx: Any?, tx: Any? = null, colorCode: Any? = 0, slot: Any? = 1): Int {
+        val chans = roam(doc)["channels"].arr()
+        if (chans.size >= Codeplug.RC_MAX) throw PlanError("all ${Codeplug.RC_MAX} roaming channel slots are used")
+        val n = chans.size + 1
+        chans.add(linkedMapOf<String, Any?>("index" to n, "name" to name, "rx" to rx, "tx" to (tx ?: rx), "color_code" to colorCode, "slot" to slot))
+        return n
+    }
+
+    private fun renumberPlan(items: List<Any?>, numbers: List<Any?>, what: String): Pair<Set<Int>, Map<Int, Int>> {
+        val n = items.size
+        val nums = numbers.filter { isInt(it) }.map { asInt(it)!! }.toSortedSet().toList()
+        val bad = numbers.filter { !isInt(it) || asInt(it) !in 1..n }
+        if (bad.isNotEmpty()) throw PlanError("no such roaming $what(s): $bad")
+        val gone = nums.toSet()
+        val newnum = HashMap<Int, Int>()
+        var k = 0
+        for (old in 1..n) if (old !in gone) { k++; newnum[old] = k }
+        return gone to newnum
+    }
+
+    /** Remove roaming channels and renumber; zones drop them and follow the renumbering. */
+    fun removeRoamingChannels(doc: Doc, numbers: List<Any?>): List<String> {
+        val r = roam(doc)
+        val chans = r["channels"].arr()
+        val (gone, newnum) = renumberPlan(chans, numbers, "channel")
+        val removed = chans.filter { asInt(it.obj()["index"]) in gone }.map { it.obj()["name"] as String }
+        r["channels"] = ArrayList<Any?>(chans.filter { asInt(it.obj()["index"]) !in gone }.map {
+            LinkedHashMap(it.obj()).also { m -> m["index"] = newnum[asInt(it.obj()["index"])] } })
+        for (z in r["zones"].arr()) {
+            val m = z.obj()
+            m["channels"] = ArrayList<Any?>(m["channels"].arr().mapNotNull { c -> newnum[asInt(c)] })
+        }
+        return removed
+    }
+
+    /** Append a roaming zone with the given member channel numbers; returns its number. */
+    fun addRoamingZone(doc: Doc, name: String, channels: List<*> = emptyList<Any?>()): Int {
+        val zones = roam(doc)["zones"].arr()
+        if (zones.size >= Codeplug.RZ_MAX) throw PlanError("all ${Codeplug.RZ_MAX} roaming zone slots are used")
+        val n = zones.size + 1
+        zones.add(linkedMapOf<String, Any?>("index" to n, "name" to name, "channels" to ArrayList<Any?>(channels)))
+        return n
+    }
+
+    /** Remove roaming zones and renumber. The selected zone follows its zone; if it was removed, zone 1 is selected. */
+    fun removeRoamingZones(doc: Doc, numbers: List<Any?>): List<String> {
+        val r = roam(doc)
+        val zones = r["zones"].arr()
+        val (gone, newnum) = renumberPlan(zones, numbers, "zone")
+        val removed = zones.filter { asInt(it.obj()["index"]) in gone }.map { it.obj()["name"] as String }
+        r["zones"] = ArrayList<Any?>(zones.filter { asInt(it.obj()["index"]) !in gone }.map {
+            LinkedHashMap(it.obj()).also { m -> m["index"] = newnum[asInt(it.obj()["index"])] } })
+        r["zone"] = newnum[asInt(r["zone"])] ?: 1
+        return removed
+    }
+
     // ------------------------------------------------------------------ quick text messages
     const val MAX_QUICK = 20
 

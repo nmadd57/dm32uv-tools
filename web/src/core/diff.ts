@@ -114,6 +114,25 @@ export function docs(left: Doc, right: Doc): DiffResult {
   };
   const okLabel = (k: string) => `${k.startsWith("one_touch_call") ? "One touch call" : "Fun+"} ${k.slice(k.indexOf(":") + 1)}`;
   sections.push(compare("One-key operation", "one_key", oneKey(left), oneKey(right), (k) => okLabel(k), (a, b) => fields(a, b, id, id, ["index"])));
+  // roaming: the global setup as one item (the selected zone shown by name), then channels and zones matched by name
+  const roamItems = (doc: Doc, key: string): Rec[] => (Array.isArray(doc.roaming?.[key]) ? (doc.roaming[key] as Rec[]) : []);
+  const roamName = (doc: Doc, n: unknown) => String(roamItems(doc, "channels")[(asInt(n) ?? 0) - 1]?.name ?? `#${n}`);
+  const roamSetup = (doc: Doc) => {
+    const m = new Map<string, Rec>();
+    const r = doc.roaming as Rec | undefined;
+    if (r) m.set("roaming", { auto_roaming: r.auto_roaming, timer: r.timer, zone: roamItems(doc, "zones").find((z) => asInt(z.index) === asInt(r.zone))?.name ?? r.zone });
+    return m;
+  };
+  sections.push(compare("Roaming setup", "roaming", roamSetup(left), roamSetup(right), () => "Roaming setup", (a, b) => fields(a, b, id, id)));
+  const roamKeyed = (doc: Doc, key: string) => keyed(roamItems(doc, key), (r) => String(r.name));
+  sections.push(compare("Roaming channels", "roaming_channels", roamKeyed(left, "channels"), roamKeyed(right, "channels"), (_, c) => `${c.index}  ${c.name}`,
+    (a, b) => fields(a, b, id, id, ["index"])));
+  sections.push(compare("Roaming zones", "roaming_zones", roamKeyed(left, "zones"), roamKeyed(right, "zones"), (_, z) => String(z.name), (a, b) => {
+    const out = fields(a, b, id, id, ["channels", "index"]);
+    const [gone, nw] = listDiff((Array.isArray(a.channels) ? a.channels : []).map((c: unknown) => roamName(left, c)), (Array.isArray(b.channels) ? b.channels : []).map((c: unknown) => roamName(right, c)));
+    if (gone.length || nw.length) out.push({ field: "channels (members)", from: gone.join(", "), to: nw.join(", ") });
+    return out;
+  }));
   const tgKey = (r: Rec) => `${r.id}/${r.type}`;
   sections.push(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups"), tgKey), keyed(items(right, "talk_groups"), tgKey), (_, t) => `${t.name}  (${t.id})`,
     (a, b) => fields(a, b, id, id, ["index"])));

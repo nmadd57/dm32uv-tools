@@ -1,4 +1,4 @@
-import { MAX_CHANNELS, MAX_ZONES } from "./codeplug";
+import { MAX_CHANNELS, MAX_ZONES, RC_MAX, RZ_MAX } from "./codeplug";
 import { Doc, PlanError, arr, asInt, isInt, obj, same } from "./util";
 
 /**
@@ -141,6 +141,63 @@ export function addDmrChannel(doc: Doc, name: string, rx: unknown, tx: unknown =
   channels(doc).push(ch);
   renumber(doc);
   return channels(doc).length;
+}
+
+// ------------------------------------------------------------------ roaming zones and channels
+function roam(doc: Doc): Doc {
+  if (!doc.roaming) doc.roaming = { auto_roaming: false, timer: 1, zone: 1, channels: [], zones: [] };
+  return doc.roaming;
+}
+
+/** Append a roaming channel; returns its number. */
+export function addRoamingChannel(doc: Doc, name: string, rx: unknown, tx: unknown = null, colorCode: unknown = 0, slot: unknown = 1): number {
+  const chans = roam(doc).channels as Doc[];
+  if (chans.length >= RC_MAX) throw new PlanError(`all ${RC_MAX} roaming channel slots are used`);
+  const n = chans.length + 1;
+  chans.push({ index: n, name, rx, tx: tx ?? rx, color_code: colorCode, slot });
+  return n;
+}
+
+function renumberPlan(items: Doc[], numbers: unknown[], what: string): [Set<number>, Map<number, number>] {
+  const n = items.length;
+  const bad = numbers.filter((x) => !isInt(x) || x < 1 || x > n);
+  if (bad.length) throw new PlanError(`no such roaming ${what}(s): ${JSON.stringify(bad)}`);
+  const gone = new Set(numbers as number[]);
+  const newnum = new Map<number, number>();
+  let k = 0;
+  for (let old = 1; old <= n; old++) if (!gone.has(old)) newnum.set(old, ++k);
+  return [gone, newnum];
+}
+
+/** Remove roaming channels and renumber; zones drop them and follow the renumbering. */
+export function removeRoamingChannels(doc: Doc, numbers: unknown[]): string[] {
+  const r = roam(doc);
+  const chans = r.channels as Doc[];
+  const [gone, newnum] = renumberPlan(chans, numbers, "channel");
+  const removed = chans.filter((c) => gone.has(c.index)).map((c) => c.name as string);
+  r.channels = chans.filter((c) => !gone.has(c.index)).map((c) => ({ ...c, index: newnum.get(c.index) }));
+  for (const z of r.zones as Doc[]) z.channels = (z.channels as number[]).filter((c) => newnum.has(c)).map((c) => newnum.get(c));
+  return removed;
+}
+
+/** Append a roaming zone with the given member channel numbers; returns its number. */
+export function addRoamingZone(doc: Doc, name: string, channels: unknown[] = []): number {
+  const zones = roam(doc).zones as Doc[];
+  if (zones.length >= RZ_MAX) throw new PlanError(`all ${RZ_MAX} roaming zone slots are used`);
+  const n = zones.length + 1;
+  zones.push({ index: n, name, channels: [...channels] });
+  return n;
+}
+
+/** Remove roaming zones and renumber. The selected zone follows its zone; if it was removed, zone 1 is selected. */
+export function removeRoamingZones(doc: Doc, numbers: unknown[]): string[] {
+  const r = roam(doc);
+  const zones = r.zones as Doc[];
+  const [gone, newnum] = renumberPlan(zones, numbers, "zone");
+  const removed = zones.filter((z) => gone.has(z.index)).map((z) => z.name as string);
+  r.zones = zones.filter((z) => !gone.has(z.index)).map((z) => ({ ...z, index: newnum.get(z.index) }));
+  r.zone = newnum.get(r.zone) ?? 1;
+  return removed;
 }
 
 // ------------------------------------------------------------------ quick text messages

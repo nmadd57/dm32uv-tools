@@ -21,7 +21,7 @@ How to read the status column:
 | VFO A / VFO B | The two free-tuning channels | Yes, on all three: frequencies, mode, power, bandwidth and tones (`dm32 vfo`, a VFO group on the web and Android Channels screens, and the compare and undo views). The VFO talk group and name are not editable. |
 | Zone | Named groups of channels | Done |
 | Scan | Scan lists | Done |
-| Roaming zone, roaming channel | Repeater roaming lists | Not yet (record sizes confirmed, fields derived) |
+| Roaming zone, roaming channel | Repeater roaming lists | Yes, on all three: auto roaming, timer, the zone in use, roaming channels (name, RX, TX, colour code, time slot) and zones (up to 16 channels in order). `dm32 roam`, a Roaming group on the web and Android Channels screens, and the compare and per-item undo views. The layout was mapped offline from the vendor software's saved files and matches a real radio's data; writing it to hardware is still untested |
 | Radio information | Radio name and similar text | Partly, through settings |
 | Option features | Display, power-on, GPS, audio and many other settings | Done for 38 settings; more exist |
 | Key function, one-key operation | What each programmable key does | Mostly. The side keys and P1/P2 (short and long press) are settings. One Touch Call (5 entries) and Fun+ (10 entries) are editable on all three platforms. Analog Call is not: the notes disagree about its field order. |
@@ -62,7 +62,7 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **Roaming and the APRS position.** Layouts exist in the notes, but several are only derived, so each needs a read-only check against a real radio before any write.
+1. **The APRS position.** The layout exists in the notes but is only derived, so it needs a read-only check against a real radio before any write.
 2. **DTMF and the other analog signalling tables.**
 3. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 

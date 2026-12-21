@@ -51,6 +51,10 @@ function dispatch(doc: Doc, op: string, a: Doc) {
     case "add_zone": Ops.addZone(doc, a.name, ints(a.channels ?? [])); break;
     case "zone_add_channels": Ops.zoneAddChannels(doc, a.ref, ints(a.channels)); break;
     case "remove_zone": Ops.removeZone(doc, a.ref); break;
+    case "add_roaming_channel": Ops.addRoamingChannel(doc, a.name, a.rx, a.tx ?? null, a.color_code ?? 0, a.slot ?? 1); break;
+    case "remove_roaming_channels": Ops.removeRoamingChannels(doc, arr(a.numbers)); break;
+    case "add_roaming_zone": Ops.addRoamingZone(doc, a.name, arr(a.channels ?? [])); break;
+    case "remove_roaming_zones": Ops.removeRoamingZones(doc, arr(a.numbers)); break;
     case "add_scan_list": Ops.addScanList(doc, a.name, ints(a.channels ?? [])); break;
     default: throw new Error(`unknown op ${op}`);
   }

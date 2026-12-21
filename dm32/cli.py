@@ -24,7 +24,7 @@ from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
 # not understood are never written.
-WRITABLE = (set(range(0x12, 0x45)) | {0x04, 0x0A, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x67})
+WRITABLE = (set(range(0x12, 0x45)) | {0x04, 0x0A, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x65, 0x66, 0x67})
 PROTECTED = {0x02}
 
 
@@ -220,6 +220,84 @@ def _vfo_fmt(w, d):
 def cmd_vfo_show(a):
     for w, d in Codeplug(load(a.image)).decode_vfo().items():
         print(_vfo_fmt(w, d))
+
+
+def _roam_show(r):
+    print(f"auto roaming: {'on' if r['auto_roaming'] else 'off'}   timer: {r['timer']} min   selected zone: {r['zone']}")
+    print(f"{len(r['zones'])} roaming zone(s):")
+    for z in r["zones"]:
+        print(f"  {z['index']:>2}  {z['name']:<16}  channels: {','.join(map(str, z['channels'])) or '-'}")
+    print(f"{len(r['channels'])} roaming channel(s):")
+    for c in r["channels"]:
+        print(f"  {c['index']:>3}  {c['name']:<16}  rx {c['rx']}  tx {c['tx']}  cc {c['color_code']}  slot {c['slot']}")
+
+
+def cmd_roam_show(a):
+    _roam_show(Codeplug(load(a.image)).decode_roaming())
+
+
+def _roam_edit(a, fn):
+    def go(d):
+        r = ops._roam(d)
+        fn(r)
+        return r
+    _roam_show(edit(a, go))
+
+
+def cmd_roam_set(a):
+    """Auto roaming, timer and the selected zone."""
+    def go(r):
+        if a.auto is not None:
+            r["auto_roaming"] = a.auto == "on"
+        if a.timer is not None:
+            r["timer"] = a.timer
+        if a.zone is not None:
+            r["zone"] = a.zone
+        if a.auto is None and a.timer is None and a.zone is None:
+            sys.exit("error: nothing to change (use --auto, --timer or --zone)")
+    _roam_edit(a, go)
+
+
+def _roam_item(r, key, n, what):
+    for it in r[key]:
+        if it["index"] == n:
+            return it
+    sys.exit(f"error: no {what} {n}")
+
+
+def cmd_roam_ch_add(a):
+    _roam_edit(a, lambda r: ops.add_roaming_channel({"roaming": r}, a.name, a.rx, a.tx, a.cc, a.slot))
+
+
+def cmd_roam_ch_set(a):
+    def go(r):
+        c = _roam_item(r, "channels", a.number, "roaming channel")
+        for key, val in (("name", a.name), ("rx", a.rx), ("tx", a.tx), ("color_code", a.cc), ("slot", a.slot)):
+            if val is not None:
+                c[key] = val
+    _roam_edit(a, go)
+
+
+def cmd_roam_ch_rm(a):
+    _roam_edit(a, lambda r: ops.remove_roaming_channels({"roaming": r}, parse_numbers(a.numbers)))
+
+
+def cmd_roam_zone_add(a):
+    _roam_edit(a, lambda r: ops.add_roaming_zone({"roaming": r}, a.name, parse_numbers(a.channels) if a.channels else []))
+
+
+def cmd_roam_zone_set(a):
+    def go(r):
+        z = _roam_item(r, "zones", a.number, "roaming zone")
+        if a.name is not None:
+            z["name"] = a.name
+        if a.channels is not None:
+            z["channels"] = parse_numbers(a.channels) if a.channels else []
+    _roam_edit(a, go)
+
+
+def cmd_roam_zone_rm(a):
+    _roam_edit(a, lambda r: ops.remove_roaming_zones({"roaming": r}, parse_numbers(a.numbers)))
 
 
 def cmd_vfo_set(a):
@@ -953,6 +1031,22 @@ def main(argv=None):
     s.add_argument("--rx", type=float, metavar="MHZ"); s.add_argument("--tx", type=float, metavar="MHZ")
     s.add_argument("--mode", choices=["analog", "digital"]); s.add_argument("--power", choices=["low", "mid", "high"]); s.add_argument("--bandwidth", choices=["12.5k", "25k"])
     s.add_argument("--rx-tone", metavar="TONE|none"); s.add_argument("--tx-tone", metavar="TONE|none"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_vfo_set)
+    rm = sub.add_parser("roam", help="roaming zones and channels").add_subparsers(dest="rcmd", required=True)
+    s = rm.add_parser("show", help="print the roaming setup"); s.add_argument("image"); s.set_defaults(f=cmd_roam_show)
+    s = rm.add_parser("set", help="auto roaming, timer and selected zone"); s.add_argument("image"); s.add_argument("--auto", choices=["on", "off"])
+    s.add_argument("--timer", type=int, metavar="MIN"); s.add_argument("--zone", type=int, metavar="N"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_set)
+    rc = rm.add_parser("ch", help="roaming channels").add_subparsers(dest="rccmd", required=True)
+    s = rc.add_parser("add"); s.add_argument("image"); s.add_argument("name"); s.add_argument("rx", type=float, metavar="RX_MHZ"); s.add_argument("--tx", type=float, metavar="MHZ")
+    s.add_argument("--cc", type=int, default=0, metavar="0-15"); s.add_argument("--slot", type=int, default=1, choices=[1, 2]); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_ch_add)
+    s = rc.add_parser("set"); s.add_argument("image"); s.add_argument("number", type=int); s.add_argument("--name"); s.add_argument("--rx", type=float); s.add_argument("--tx", type=float)
+    s.add_argument("--cc", type=int); s.add_argument("--slot", type=int, choices=[1, 2]); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_ch_set)
+    s = rc.add_parser("rm", help="remove channels (later ones move up, zones follow)"); s.add_argument("image"); s.add_argument("numbers", help="e.g. 2,4-5")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_ch_rm)
+    rz = rm.add_parser("zone", help="roaming zones").add_subparsers(dest="rzcmd", required=True)
+    s = rz.add_parser("add"); s.add_argument("image"); s.add_argument("name"); s.add_argument("--channels", help="roaming channel numbers, in order, e.g. 1,3"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_zone_add)
+    s = rz.add_parser("set"); s.add_argument("image"); s.add_argument("number", type=int); s.add_argument("--name"); s.add_argument("--channels", help="replace the member list (empty string clears it)")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_zone_set)
+    s = rz.add_parser("rm", help="remove zones (later ones move up)"); s.add_argument("image"); s.add_argument("numbers"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_zone_rm)
     ok = sub.add_parser("onekey", help="One Touch Call and Fun+ (the one-key operation tables)").add_subparsers(dest="okcmd", required=True)
     s = ok.add_parser("show", help="print both tables"); s.add_argument("image"); s.set_defaults(f=cmd_onekey_show)
     s = ok.add_parser("set", help="change fields of one entry"); s.add_argument("image"); s.add_argument("table", choices=["otc", "fun"])

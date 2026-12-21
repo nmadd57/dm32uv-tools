@@ -865,6 +865,2122 @@
      "args": {}
     }
    ]
+  },
+  {
+   "name": "roaming_globals",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "auto_roaming": false,
+      "timer": 30,
+      "zone": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_timer_limits",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "timer": 255
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_timer_min",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "timer": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_edit",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "name": "North Hill",
+      "rx": 439.55,
+      "tx": 434.55,
+      "color_code": 12,
+      "slot": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_name_16",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      1
+     ],
+     "values": {
+      "name": "ABCDEFGHIJKLMNOP"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_colour_limits",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "color_code": 15
+     }
+    },
+    {
+     "update": [
+      "roaming",
+      "channels",
+      1
+     ],
+     "values": {
+      "color_code": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_add_channel",
+   "steps": [
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Site West",
+      "rx": 440.1,
+      "tx": 435.1,
+      "color_code": 3,
+      "slot": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_add_channel_defaults",
+   "steps": [
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Simplex",
+      "rx": 145.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_channel_renumbers",
+   "steps": [
+    {
+     "op": "remove_roaming_channels",
+     "args": {
+      "numbers": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_first_channel",
+   "steps": [
+    {
+     "op": "remove_roaming_channels",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_all_channels",
+   "steps": [
+    {
+     "op": "remove_roaming_channels",
+     "args": {
+      "numbers": [
+       1,
+       2,
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_add_zone",
+   "steps": [
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "Region C",
+      "channels": [
+       1,
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_add_empty_zone",
+   "steps": [
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "Spare"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_reorder_members",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": [
+      2,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_rename",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "zones",
+      1
+     ],
+     "values": {
+      "name": "Region Bee"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_empty_members",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": []
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_selected_zone",
+   "steps": [
+    {
+     "op": "remove_roaming_zones",
+     "args": {
+      "numbers": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_first_zone",
+   "steps": [
+    {
+     "op": "remove_roaming_zones",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_all_zones",
+   "steps": [
+    {
+     "op": "remove_roaming_zones",
+     "args": {
+      "numbers": [
+       1,
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_select_other_zone",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "zone": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_clear",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones"
+     ],
+     "value": []
+    },
+    {
+     "set": [
+      "roaming",
+      "channels"
+     ],
+     "value": []
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_16_members",
+   "steps": [
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X0",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X1",
+      "rx": 401.1
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X2",
+      "rx": 401.2
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X3",
+      "rx": 401.3
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X4",
+      "rx": 401.4
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X5",
+      "rx": 401.5
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X6",
+      "rx": 401.6
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X7",
+      "rx": 401.7
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X8",
+      "rx": 401.8
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X9",
+      "rx": 401.9
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X10",
+      "rx": 402.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X11",
+      "rx": 402.1
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X12",
+      "rx": 402.2
+     }
+    },
+    {
+     "set": [
+      "roaming",
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_150_channels",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "channels"
+     ],
+     "value": [
+      {
+       "index": 1,
+       "name": "RC 1",
+       "rx": 400.01,
+       "tx": 410.01,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 2,
+       "name": "RC 2",
+       "rx": 400.02,
+       "tx": 410.02,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 3,
+       "name": "RC 3",
+       "rx": 400.03,
+       "tx": 410.03,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 4,
+       "name": "RC 4",
+       "rx": 400.04,
+       "tx": 410.04,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 5,
+       "name": "RC 5",
+       "rx": 400.05,
+       "tx": 410.05,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 6,
+       "name": "RC 6",
+       "rx": 400.06,
+       "tx": 410.06,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 7,
+       "name": "RC 7",
+       "rx": 400.07,
+       "tx": 410.07,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 8,
+       "name": "RC 8",
+       "rx": 400.08,
+       "tx": 410.08,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 9,
+       "name": "RC 9",
+       "rx": 400.09,
+       "tx": 410.09,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 10,
+       "name": "RC 10",
+       "rx": 400.1,
+       "tx": 410.1,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 11,
+       "name": "RC 11",
+       "rx": 400.11,
+       "tx": 410.11,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 12,
+       "name": "RC 12",
+       "rx": 400.12,
+       "tx": 410.12,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 13,
+       "name": "RC 13",
+       "rx": 400.13,
+       "tx": 410.13,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 14,
+       "name": "RC 14",
+       "rx": 400.14,
+       "tx": 410.14,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 15,
+       "name": "RC 15",
+       "rx": 400.15,
+       "tx": 410.15,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 16,
+       "name": "RC 16",
+       "rx": 400.16,
+       "tx": 410.16,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 17,
+       "name": "RC 17",
+       "rx": 400.17,
+       "tx": 410.17,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 18,
+       "name": "RC 18",
+       "rx": 400.18,
+       "tx": 410.18,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 19,
+       "name": "RC 19",
+       "rx": 400.19,
+       "tx": 410.19,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 20,
+       "name": "RC 20",
+       "rx": 400.2,
+       "tx": 410.2,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 21,
+       "name": "RC 21",
+       "rx": 400.21,
+       "tx": 410.21,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 22,
+       "name": "RC 22",
+       "rx": 400.22,
+       "tx": 410.22,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 23,
+       "name": "RC 23",
+       "rx": 400.23,
+       "tx": 410.23,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 24,
+       "name": "RC 24",
+       "rx": 400.24,
+       "tx": 410.24,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 25,
+       "name": "RC 25",
+       "rx": 400.25,
+       "tx": 410.25,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 26,
+       "name": "RC 26",
+       "rx": 400.26,
+       "tx": 410.26,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 27,
+       "name": "RC 27",
+       "rx": 400.27,
+       "tx": 410.27,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 28,
+       "name": "RC 28",
+       "rx": 400.28,
+       "tx": 410.28,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 29,
+       "name": "RC 29",
+       "rx": 400.29,
+       "tx": 410.29,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 30,
+       "name": "RC 30",
+       "rx": 400.3,
+       "tx": 410.3,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 31,
+       "name": "RC 31",
+       "rx": 400.31,
+       "tx": 410.31,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 32,
+       "name": "RC 32",
+       "rx": 400.32,
+       "tx": 410.32,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 33,
+       "name": "RC 33",
+       "rx": 400.33,
+       "tx": 410.33,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 34,
+       "name": "RC 34",
+       "rx": 400.34,
+       "tx": 410.34,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 35,
+       "name": "RC 35",
+       "rx": 400.35,
+       "tx": 410.35,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 36,
+       "name": "RC 36",
+       "rx": 400.36,
+       "tx": 410.36,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 37,
+       "name": "RC 37",
+       "rx": 400.37,
+       "tx": 410.37,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 38,
+       "name": "RC 38",
+       "rx": 400.38,
+       "tx": 410.38,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 39,
+       "name": "RC 39",
+       "rx": 400.39,
+       "tx": 410.39,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 40,
+       "name": "RC 40",
+       "rx": 400.4,
+       "tx": 410.4,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 41,
+       "name": "RC 41",
+       "rx": 400.41,
+       "tx": 410.41,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 42,
+       "name": "RC 42",
+       "rx": 400.42,
+       "tx": 410.42,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 43,
+       "name": "RC 43",
+       "rx": 400.43,
+       "tx": 410.43,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 44,
+       "name": "RC 44",
+       "rx": 400.44,
+       "tx": 410.44,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 45,
+       "name": "RC 45",
+       "rx": 400.45,
+       "tx": 410.45,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 46,
+       "name": "RC 46",
+       "rx": 400.46,
+       "tx": 410.46,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 47,
+       "name": "RC 47",
+       "rx": 400.47,
+       "tx": 410.47,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 48,
+       "name": "RC 48",
+       "rx": 400.48,
+       "tx": 410.48,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 49,
+       "name": "RC 49",
+       "rx": 400.49,
+       "tx": 410.49,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 50,
+       "name": "RC 50",
+       "rx": 400.5,
+       "tx": 410.5,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 51,
+       "name": "RC 51",
+       "rx": 400.51,
+       "tx": 410.51,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 52,
+       "name": "RC 52",
+       "rx": 400.52,
+       "tx": 410.52,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 53,
+       "name": "RC 53",
+       "rx": 400.53,
+       "tx": 410.53,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 54,
+       "name": "RC 54",
+       "rx": 400.54,
+       "tx": 410.54,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 55,
+       "name": "RC 55",
+       "rx": 400.55,
+       "tx": 410.55,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 56,
+       "name": "RC 56",
+       "rx": 400.56,
+       "tx": 410.56,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 57,
+       "name": "RC 57",
+       "rx": 400.57,
+       "tx": 410.57,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 58,
+       "name": "RC 58",
+       "rx": 400.58,
+       "tx": 410.58,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 59,
+       "name": "RC 59",
+       "rx": 400.59,
+       "tx": 410.59,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 60,
+       "name": "RC 60",
+       "rx": 400.6,
+       "tx": 410.6,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 61,
+       "name": "RC 61",
+       "rx": 400.61,
+       "tx": 410.61,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 62,
+       "name": "RC 62",
+       "rx": 400.62,
+       "tx": 410.62,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 63,
+       "name": "RC 63",
+       "rx": 400.63,
+       "tx": 410.63,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 64,
+       "name": "RC 64",
+       "rx": 400.64,
+       "tx": 410.64,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 65,
+       "name": "RC 65",
+       "rx": 400.65,
+       "tx": 410.65,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 66,
+       "name": "RC 66",
+       "rx": 400.66,
+       "tx": 410.66,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 67,
+       "name": "RC 67",
+       "rx": 400.67,
+       "tx": 410.67,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 68,
+       "name": "RC 68",
+       "rx": 400.68,
+       "tx": 410.68,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 69,
+       "name": "RC 69",
+       "rx": 400.69,
+       "tx": 410.69,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 70,
+       "name": "RC 70",
+       "rx": 400.7,
+       "tx": 410.7,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 71,
+       "name": "RC 71",
+       "rx": 400.71,
+       "tx": 410.71,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 72,
+       "name": "RC 72",
+       "rx": 400.72,
+       "tx": 410.72,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 73,
+       "name": "RC 73",
+       "rx": 400.73,
+       "tx": 410.73,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 74,
+       "name": "RC 74",
+       "rx": 400.74,
+       "tx": 410.74,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 75,
+       "name": "RC 75",
+       "rx": 400.75,
+       "tx": 410.75,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 76,
+       "name": "RC 76",
+       "rx": 400.76,
+       "tx": 410.76,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 77,
+       "name": "RC 77",
+       "rx": 400.77,
+       "tx": 410.77,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 78,
+       "name": "RC 78",
+       "rx": 400.78,
+       "tx": 410.78,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 79,
+       "name": "RC 79",
+       "rx": 400.79,
+       "tx": 410.79,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 80,
+       "name": "RC 80",
+       "rx": 400.8,
+       "tx": 410.8,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 81,
+       "name": "RC 81",
+       "rx": 400.81,
+       "tx": 410.81,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 82,
+       "name": "RC 82",
+       "rx": 400.82,
+       "tx": 410.82,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 83,
+       "name": "RC 83",
+       "rx": 400.83,
+       "tx": 410.83,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 84,
+       "name": "RC 84",
+       "rx": 400.84,
+       "tx": 410.84,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 85,
+       "name": "RC 85",
+       "rx": 400.85,
+       "tx": 410.85,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 86,
+       "name": "RC 86",
+       "rx": 400.86,
+       "tx": 410.86,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 87,
+       "name": "RC 87",
+       "rx": 400.87,
+       "tx": 410.87,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 88,
+       "name": "RC 88",
+       "rx": 400.88,
+       "tx": 410.88,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 89,
+       "name": "RC 89",
+       "rx": 400.89,
+       "tx": 410.89,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 90,
+       "name": "RC 90",
+       "rx": 400.9,
+       "tx": 410.9,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 91,
+       "name": "RC 91",
+       "rx": 400.91,
+       "tx": 410.91,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 92,
+       "name": "RC 92",
+       "rx": 400.92,
+       "tx": 410.92,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 93,
+       "name": "RC 93",
+       "rx": 400.93,
+       "tx": 410.93,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 94,
+       "name": "RC 94",
+       "rx": 400.94,
+       "tx": 410.94,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 95,
+       "name": "RC 95",
+       "rx": 400.95,
+       "tx": 410.95,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 96,
+       "name": "RC 96",
+       "rx": 400.96,
+       "tx": 410.96,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 97,
+       "name": "RC 97",
+       "rx": 400.97,
+       "tx": 410.97,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 98,
+       "name": "RC 98",
+       "rx": 400.98,
+       "tx": 410.98,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 99,
+       "name": "RC 99",
+       "rx": 400.99,
+       "tx": 410.99,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 100,
+       "name": "RC 100",
+       "rx": 401.0,
+       "tx": 411.0,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 101,
+       "name": "RC 101",
+       "rx": 401.01,
+       "tx": 411.01,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 102,
+       "name": "RC 102",
+       "rx": 401.02,
+       "tx": 411.02,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 103,
+       "name": "RC 103",
+       "rx": 401.03,
+       "tx": 411.03,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 104,
+       "name": "RC 104",
+       "rx": 401.04,
+       "tx": 411.04,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 105,
+       "name": "RC 105",
+       "rx": 401.05,
+       "tx": 411.05,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 106,
+       "name": "RC 106",
+       "rx": 401.06,
+       "tx": 411.06,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 107,
+       "name": "RC 107",
+       "rx": 401.07,
+       "tx": 411.07,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 108,
+       "name": "RC 108",
+       "rx": 401.08,
+       "tx": 411.08,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 109,
+       "name": "RC 109",
+       "rx": 401.09,
+       "tx": 411.09,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 110,
+       "name": "RC 110",
+       "rx": 401.1,
+       "tx": 411.1,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 111,
+       "name": "RC 111",
+       "rx": 401.11,
+       "tx": 411.11,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 112,
+       "name": "RC 112",
+       "rx": 401.12,
+       "tx": 411.12,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 113,
+       "name": "RC 113",
+       "rx": 401.13,
+       "tx": 411.13,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 114,
+       "name": "RC 114",
+       "rx": 401.14,
+       "tx": 411.14,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 115,
+       "name": "RC 115",
+       "rx": 401.15,
+       "tx": 411.15,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 116,
+       "name": "RC 116",
+       "rx": 401.16,
+       "tx": 411.16,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 117,
+       "name": "RC 117",
+       "rx": 401.17,
+       "tx": 411.17,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 118,
+       "name": "RC 118",
+       "rx": 401.18,
+       "tx": 411.18,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 119,
+       "name": "RC 119",
+       "rx": 401.19,
+       "tx": 411.19,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 120,
+       "name": "RC 120",
+       "rx": 401.2,
+       "tx": 411.2,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 121,
+       "name": "RC 121",
+       "rx": 401.21,
+       "tx": 411.21,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 122,
+       "name": "RC 122",
+       "rx": 401.22,
+       "tx": 411.22,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 123,
+       "name": "RC 123",
+       "rx": 401.23,
+       "tx": 411.23,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 124,
+       "name": "RC 124",
+       "rx": 401.24,
+       "tx": 411.24,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 125,
+       "name": "RC 125",
+       "rx": 401.25,
+       "tx": 411.25,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 126,
+       "name": "RC 126",
+       "rx": 401.26,
+       "tx": 411.26,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 127,
+       "name": "RC 127",
+       "rx": 401.27,
+       "tx": 411.27,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 128,
+       "name": "RC 128",
+       "rx": 401.28,
+       "tx": 411.28,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 129,
+       "name": "RC 129",
+       "rx": 401.29,
+       "tx": 411.29,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 130,
+       "name": "RC 130",
+       "rx": 401.3,
+       "tx": 411.3,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 131,
+       "name": "RC 131",
+       "rx": 401.31,
+       "tx": 411.31,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 132,
+       "name": "RC 132",
+       "rx": 401.32,
+       "tx": 411.32,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 133,
+       "name": "RC 133",
+       "rx": 401.33,
+       "tx": 411.33,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 134,
+       "name": "RC 134",
+       "rx": 401.34,
+       "tx": 411.34,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 135,
+       "name": "RC 135",
+       "rx": 401.35,
+       "tx": 411.35,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 136,
+       "name": "RC 136",
+       "rx": 401.36,
+       "tx": 411.36,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 137,
+       "name": "RC 137",
+       "rx": 401.37,
+       "tx": 411.37,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 138,
+       "name": "RC 138",
+       "rx": 401.38,
+       "tx": 411.38,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 139,
+       "name": "RC 139",
+       "rx": 401.39,
+       "tx": 411.39,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 140,
+       "name": "RC 140",
+       "rx": 401.4,
+       "tx": 411.4,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 141,
+       "name": "RC 141",
+       "rx": 401.41,
+       "tx": 411.41,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 142,
+       "name": "RC 142",
+       "rx": 401.42,
+       "tx": 411.42,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 143,
+       "name": "RC 143",
+       "rx": 401.43,
+       "tx": 411.43,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 144,
+       "name": "RC 144",
+       "rx": 401.44,
+       "tx": 411.44,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 145,
+       "name": "RC 145",
+       "rx": 401.45,
+       "tx": 411.45,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 146,
+       "name": "RC 146",
+       "rx": 401.46,
+       "tx": 411.46,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 147,
+       "name": "RC 147",
+       "rx": 401.47,
+       "tx": 411.47,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 148,
+       "name": "RC 148",
+       "rx": 401.48,
+       "tx": 411.48,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 149,
+       "name": "RC 149",
+       "rx": 401.49,
+       "tx": 411.49,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 150,
+       "name": "RC 150",
+       "rx": 401.5,
+       "tx": 411.5,
+       "color_code": 6,
+       "slot": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_64_zones",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones"
+     ],
+     "value": [
+      {
+       "index": 1,
+       "name": "RZ 1",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 2,
+       "name": "RZ 2",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 3,
+       "name": "RZ 3",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 4,
+       "name": "RZ 4",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 5,
+       "name": "RZ 5",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 6,
+       "name": "RZ 6",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 7,
+       "name": "RZ 7",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 8,
+       "name": "RZ 8",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 9,
+       "name": "RZ 9",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 10,
+       "name": "RZ 10",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 11,
+       "name": "RZ 11",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 12,
+       "name": "RZ 12",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 13,
+       "name": "RZ 13",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 14,
+       "name": "RZ 14",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 15,
+       "name": "RZ 15",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 16,
+       "name": "RZ 16",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 17,
+       "name": "RZ 17",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 18,
+       "name": "RZ 18",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 19,
+       "name": "RZ 19",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 20,
+       "name": "RZ 20",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 21,
+       "name": "RZ 21",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 22,
+       "name": "RZ 22",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 23,
+       "name": "RZ 23",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 24,
+       "name": "RZ 24",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 25,
+       "name": "RZ 25",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 26,
+       "name": "RZ 26",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 27,
+       "name": "RZ 27",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 28,
+       "name": "RZ 28",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 29,
+       "name": "RZ 29",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 30,
+       "name": "RZ 30",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 31,
+       "name": "RZ 31",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 32,
+       "name": "RZ 32",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 33,
+       "name": "RZ 33",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 34,
+       "name": "RZ 34",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 35,
+       "name": "RZ 35",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 36,
+       "name": "RZ 36",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 37,
+       "name": "RZ 37",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 38,
+       "name": "RZ 38",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 39,
+       "name": "RZ 39",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 40,
+       "name": "RZ 40",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 41,
+       "name": "RZ 41",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 42,
+       "name": "RZ 42",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 43,
+       "name": "RZ 43",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 44,
+       "name": "RZ 44",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 45,
+       "name": "RZ 45",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 46,
+       "name": "RZ 46",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 47,
+       "name": "RZ 47",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 48,
+       "name": "RZ 48",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 49,
+       "name": "RZ 49",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 50,
+       "name": "RZ 50",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 51,
+       "name": "RZ 51",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 52,
+       "name": "RZ 52",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 53,
+       "name": "RZ 53",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 54,
+       "name": "RZ 54",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 55,
+       "name": "RZ 55",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 56,
+       "name": "RZ 56",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 57,
+       "name": "RZ 57",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 58,
+       "name": "RZ 58",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 59,
+       "name": "RZ 59",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 60,
+       "name": "RZ 60",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 61,
+       "name": "RZ 61",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 62,
+       "name": "RZ 62",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 63,
+       "name": "RZ 63",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 64,
+       "name": "RZ 64",
+       "channels": [
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "zone": 64
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -1731,6 +3847,3872 @@
       "numbers": [
        true
       ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_timer_zero",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "timer": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_timer_256",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "timer": 256
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_timer_text",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "timer": "5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_timer_bool",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "timer": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_auto_int",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "auto_roaming": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_zero",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "zone": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_too_high",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "zone": 3
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_text",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "zone": "2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_unknown_key",
+   "steps": [
+    {
+     "update": [
+      "roaming"
+     ],
+     "values": {
+      "extra": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "extra": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_colour_16",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "color_code": 16
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_colour_negative",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "color_code": -1
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_colour_bool",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "color_code": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_slot_0",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "slot": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_slot_3",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "slot": 3
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_slot_text",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "slot": "1"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_rx_text",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "rx": "439.5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_rx_none",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "rx": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_tx_none",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "tx": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_rx_too_high",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "rx": 1000.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_rx_negative",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "rx": -1.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_name_empty",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "name": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_name_17",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "name": "ABCDEFGHIJKLMNOPQ"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_name_non_ascii",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      0
+     ],
+     "values": {
+      "name": "Caf\u00e9"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_channel_index_mismatch",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "channels",
+      1
+     ],
+     "values": {
+      "index": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_new_channel_needs_rx",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "channels"
+     ],
+     "value": [
+      {
+       "index": 1,
+       "name": "RC 1",
+       "rx": 400.01,
+       "tx": 410.01,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 2,
+       "name": "RC 2",
+       "rx": 400.02,
+       "tx": 410.02,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 3,
+       "name": "RC 3",
+       "rx": 400.03,
+       "tx": 410.03,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "name": "New"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_too_many_channels",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "channels"
+     ],
+     "value": [
+      {
+       "index": 1,
+       "name": "RC 1",
+       "rx": 400.01,
+       "tx": 410.01,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 2,
+       "name": "RC 2",
+       "rx": 400.02,
+       "tx": 410.02,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 3,
+       "name": "RC 3",
+       "rx": 400.03,
+       "tx": 410.03,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 4,
+       "name": "RC 4",
+       "rx": 400.04,
+       "tx": 410.04,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 5,
+       "name": "RC 5",
+       "rx": 400.05,
+       "tx": 410.05,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 6,
+       "name": "RC 6",
+       "rx": 400.06,
+       "tx": 410.06,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 7,
+       "name": "RC 7",
+       "rx": 400.07,
+       "tx": 410.07,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 8,
+       "name": "RC 8",
+       "rx": 400.08,
+       "tx": 410.08,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 9,
+       "name": "RC 9",
+       "rx": 400.09,
+       "tx": 410.09,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 10,
+       "name": "RC 10",
+       "rx": 400.1,
+       "tx": 410.1,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 11,
+       "name": "RC 11",
+       "rx": 400.11,
+       "tx": 410.11,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 12,
+       "name": "RC 12",
+       "rx": 400.12,
+       "tx": 410.12,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 13,
+       "name": "RC 13",
+       "rx": 400.13,
+       "tx": 410.13,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 14,
+       "name": "RC 14",
+       "rx": 400.14,
+       "tx": 410.14,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 15,
+       "name": "RC 15",
+       "rx": 400.15,
+       "tx": 410.15,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 16,
+       "name": "RC 16",
+       "rx": 400.16,
+       "tx": 410.16,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 17,
+       "name": "RC 17",
+       "rx": 400.17,
+       "tx": 410.17,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 18,
+       "name": "RC 18",
+       "rx": 400.18,
+       "tx": 410.18,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 19,
+       "name": "RC 19",
+       "rx": 400.19,
+       "tx": 410.19,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 20,
+       "name": "RC 20",
+       "rx": 400.2,
+       "tx": 410.2,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 21,
+       "name": "RC 21",
+       "rx": 400.21,
+       "tx": 410.21,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 22,
+       "name": "RC 22",
+       "rx": 400.22,
+       "tx": 410.22,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 23,
+       "name": "RC 23",
+       "rx": 400.23,
+       "tx": 410.23,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 24,
+       "name": "RC 24",
+       "rx": 400.24,
+       "tx": 410.24,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 25,
+       "name": "RC 25",
+       "rx": 400.25,
+       "tx": 410.25,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 26,
+       "name": "RC 26",
+       "rx": 400.26,
+       "tx": 410.26,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 27,
+       "name": "RC 27",
+       "rx": 400.27,
+       "tx": 410.27,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 28,
+       "name": "RC 28",
+       "rx": 400.28,
+       "tx": 410.28,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 29,
+       "name": "RC 29",
+       "rx": 400.29,
+       "tx": 410.29,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 30,
+       "name": "RC 30",
+       "rx": 400.3,
+       "tx": 410.3,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 31,
+       "name": "RC 31",
+       "rx": 400.31,
+       "tx": 410.31,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 32,
+       "name": "RC 32",
+       "rx": 400.32,
+       "tx": 410.32,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 33,
+       "name": "RC 33",
+       "rx": 400.33,
+       "tx": 410.33,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 34,
+       "name": "RC 34",
+       "rx": 400.34,
+       "tx": 410.34,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 35,
+       "name": "RC 35",
+       "rx": 400.35,
+       "tx": 410.35,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 36,
+       "name": "RC 36",
+       "rx": 400.36,
+       "tx": 410.36,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 37,
+       "name": "RC 37",
+       "rx": 400.37,
+       "tx": 410.37,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 38,
+       "name": "RC 38",
+       "rx": 400.38,
+       "tx": 410.38,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 39,
+       "name": "RC 39",
+       "rx": 400.39,
+       "tx": 410.39,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 40,
+       "name": "RC 40",
+       "rx": 400.4,
+       "tx": 410.4,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 41,
+       "name": "RC 41",
+       "rx": 400.41,
+       "tx": 410.41,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 42,
+       "name": "RC 42",
+       "rx": 400.42,
+       "tx": 410.42,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 43,
+       "name": "RC 43",
+       "rx": 400.43,
+       "tx": 410.43,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 44,
+       "name": "RC 44",
+       "rx": 400.44,
+       "tx": 410.44,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 45,
+       "name": "RC 45",
+       "rx": 400.45,
+       "tx": 410.45,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 46,
+       "name": "RC 46",
+       "rx": 400.46,
+       "tx": 410.46,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 47,
+       "name": "RC 47",
+       "rx": 400.47,
+       "tx": 410.47,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 48,
+       "name": "RC 48",
+       "rx": 400.48,
+       "tx": 410.48,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 49,
+       "name": "RC 49",
+       "rx": 400.49,
+       "tx": 410.49,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 50,
+       "name": "RC 50",
+       "rx": 400.5,
+       "tx": 410.5,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 51,
+       "name": "RC 51",
+       "rx": 400.51,
+       "tx": 410.51,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 52,
+       "name": "RC 52",
+       "rx": 400.52,
+       "tx": 410.52,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 53,
+       "name": "RC 53",
+       "rx": 400.53,
+       "tx": 410.53,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 54,
+       "name": "RC 54",
+       "rx": 400.54,
+       "tx": 410.54,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 55,
+       "name": "RC 55",
+       "rx": 400.55,
+       "tx": 410.55,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 56,
+       "name": "RC 56",
+       "rx": 400.56,
+       "tx": 410.56,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 57,
+       "name": "RC 57",
+       "rx": 400.57,
+       "tx": 410.57,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 58,
+       "name": "RC 58",
+       "rx": 400.58,
+       "tx": 410.58,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 59,
+       "name": "RC 59",
+       "rx": 400.59,
+       "tx": 410.59,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 60,
+       "name": "RC 60",
+       "rx": 400.6,
+       "tx": 410.6,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 61,
+       "name": "RC 61",
+       "rx": 400.61,
+       "tx": 410.61,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 62,
+       "name": "RC 62",
+       "rx": 400.62,
+       "tx": 410.62,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 63,
+       "name": "RC 63",
+       "rx": 400.63,
+       "tx": 410.63,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 64,
+       "name": "RC 64",
+       "rx": 400.64,
+       "tx": 410.64,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 65,
+       "name": "RC 65",
+       "rx": 400.65,
+       "tx": 410.65,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 66,
+       "name": "RC 66",
+       "rx": 400.66,
+       "tx": 410.66,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 67,
+       "name": "RC 67",
+       "rx": 400.67,
+       "tx": 410.67,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 68,
+       "name": "RC 68",
+       "rx": 400.68,
+       "tx": 410.68,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 69,
+       "name": "RC 69",
+       "rx": 400.69,
+       "tx": 410.69,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 70,
+       "name": "RC 70",
+       "rx": 400.7,
+       "tx": 410.7,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 71,
+       "name": "RC 71",
+       "rx": 400.71,
+       "tx": 410.71,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 72,
+       "name": "RC 72",
+       "rx": 400.72,
+       "tx": 410.72,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 73,
+       "name": "RC 73",
+       "rx": 400.73,
+       "tx": 410.73,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 74,
+       "name": "RC 74",
+       "rx": 400.74,
+       "tx": 410.74,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 75,
+       "name": "RC 75",
+       "rx": 400.75,
+       "tx": 410.75,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 76,
+       "name": "RC 76",
+       "rx": 400.76,
+       "tx": 410.76,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 77,
+       "name": "RC 77",
+       "rx": 400.77,
+       "tx": 410.77,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 78,
+       "name": "RC 78",
+       "rx": 400.78,
+       "tx": 410.78,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 79,
+       "name": "RC 79",
+       "rx": 400.79,
+       "tx": 410.79,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 80,
+       "name": "RC 80",
+       "rx": 400.8,
+       "tx": 410.8,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 81,
+       "name": "RC 81",
+       "rx": 400.81,
+       "tx": 410.81,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 82,
+       "name": "RC 82",
+       "rx": 400.82,
+       "tx": 410.82,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 83,
+       "name": "RC 83",
+       "rx": 400.83,
+       "tx": 410.83,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 84,
+       "name": "RC 84",
+       "rx": 400.84,
+       "tx": 410.84,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 85,
+       "name": "RC 85",
+       "rx": 400.85,
+       "tx": 410.85,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 86,
+       "name": "RC 86",
+       "rx": 400.86,
+       "tx": 410.86,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 87,
+       "name": "RC 87",
+       "rx": 400.87,
+       "tx": 410.87,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 88,
+       "name": "RC 88",
+       "rx": 400.88,
+       "tx": 410.88,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 89,
+       "name": "RC 89",
+       "rx": 400.89,
+       "tx": 410.89,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 90,
+       "name": "RC 90",
+       "rx": 400.9,
+       "tx": 410.9,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 91,
+       "name": "RC 91",
+       "rx": 400.91,
+       "tx": 410.91,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 92,
+       "name": "RC 92",
+       "rx": 400.92,
+       "tx": 410.92,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 93,
+       "name": "RC 93",
+       "rx": 400.93,
+       "tx": 410.93,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 94,
+       "name": "RC 94",
+       "rx": 400.94,
+       "tx": 410.94,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 95,
+       "name": "RC 95",
+       "rx": 400.95,
+       "tx": 410.95,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 96,
+       "name": "RC 96",
+       "rx": 400.96,
+       "tx": 410.96,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 97,
+       "name": "RC 97",
+       "rx": 400.97,
+       "tx": 410.97,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 98,
+       "name": "RC 98",
+       "rx": 400.98,
+       "tx": 410.98,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 99,
+       "name": "RC 99",
+       "rx": 400.99,
+       "tx": 410.99,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 100,
+       "name": "RC 100",
+       "rx": 401.0,
+       "tx": 411.0,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 101,
+       "name": "RC 101",
+       "rx": 401.01,
+       "tx": 411.01,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 102,
+       "name": "RC 102",
+       "rx": 401.02,
+       "tx": 411.02,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 103,
+       "name": "RC 103",
+       "rx": 401.03,
+       "tx": 411.03,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 104,
+       "name": "RC 104",
+       "rx": 401.04,
+       "tx": 411.04,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 105,
+       "name": "RC 105",
+       "rx": 401.05,
+       "tx": 411.05,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 106,
+       "name": "RC 106",
+       "rx": 401.06,
+       "tx": 411.06,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 107,
+       "name": "RC 107",
+       "rx": 401.07,
+       "tx": 411.07,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 108,
+       "name": "RC 108",
+       "rx": 401.08,
+       "tx": 411.08,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 109,
+       "name": "RC 109",
+       "rx": 401.09,
+       "tx": 411.09,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 110,
+       "name": "RC 110",
+       "rx": 401.1,
+       "tx": 411.1,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 111,
+       "name": "RC 111",
+       "rx": 401.11,
+       "tx": 411.11,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 112,
+       "name": "RC 112",
+       "rx": 401.12,
+       "tx": 411.12,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 113,
+       "name": "RC 113",
+       "rx": 401.13,
+       "tx": 411.13,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 114,
+       "name": "RC 114",
+       "rx": 401.14,
+       "tx": 411.14,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 115,
+       "name": "RC 115",
+       "rx": 401.15,
+       "tx": 411.15,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 116,
+       "name": "RC 116",
+       "rx": 401.16,
+       "tx": 411.16,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 117,
+       "name": "RC 117",
+       "rx": 401.17,
+       "tx": 411.17,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 118,
+       "name": "RC 118",
+       "rx": 401.18,
+       "tx": 411.18,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 119,
+       "name": "RC 119",
+       "rx": 401.19,
+       "tx": 411.19,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 120,
+       "name": "RC 120",
+       "rx": 401.2,
+       "tx": 411.2,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 121,
+       "name": "RC 121",
+       "rx": 401.21,
+       "tx": 411.21,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 122,
+       "name": "RC 122",
+       "rx": 401.22,
+       "tx": 411.22,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 123,
+       "name": "RC 123",
+       "rx": 401.23,
+       "tx": 411.23,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 124,
+       "name": "RC 124",
+       "rx": 401.24,
+       "tx": 411.24,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 125,
+       "name": "RC 125",
+       "rx": 401.25,
+       "tx": 411.25,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 126,
+       "name": "RC 126",
+       "rx": 401.26,
+       "tx": 411.26,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 127,
+       "name": "RC 127",
+       "rx": 401.27,
+       "tx": 411.27,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 128,
+       "name": "RC 128",
+       "rx": 401.28,
+       "tx": 411.28,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 129,
+       "name": "RC 129",
+       "rx": 401.29,
+       "tx": 411.29,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 130,
+       "name": "RC 130",
+       "rx": 401.3,
+       "tx": 411.3,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 131,
+       "name": "RC 131",
+       "rx": 401.31,
+       "tx": 411.31,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 132,
+       "name": "RC 132",
+       "rx": 401.32,
+       "tx": 411.32,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 133,
+       "name": "RC 133",
+       "rx": 401.33,
+       "tx": 411.33,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 134,
+       "name": "RC 134",
+       "rx": 401.34,
+       "tx": 411.34,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 135,
+       "name": "RC 135",
+       "rx": 401.35,
+       "tx": 411.35,
+       "color_code": 7,
+       "slot": 2
+      },
+      {
+       "index": 136,
+       "name": "RC 136",
+       "rx": 401.36,
+       "tx": 411.36,
+       "color_code": 8,
+       "slot": 1
+      },
+      {
+       "index": 137,
+       "name": "RC 137",
+       "rx": 401.37,
+       "tx": 411.37,
+       "color_code": 9,
+       "slot": 2
+      },
+      {
+       "index": 138,
+       "name": "RC 138",
+       "rx": 401.38,
+       "tx": 411.38,
+       "color_code": 10,
+       "slot": 1
+      },
+      {
+       "index": 139,
+       "name": "RC 139",
+       "rx": 401.39,
+       "tx": 411.39,
+       "color_code": 11,
+       "slot": 2
+      },
+      {
+       "index": 140,
+       "name": "RC 140",
+       "rx": 401.4,
+       "tx": 411.4,
+       "color_code": 12,
+       "slot": 1
+      },
+      {
+       "index": 141,
+       "name": "RC 141",
+       "rx": 401.41,
+       "tx": 411.41,
+       "color_code": 13,
+       "slot": 2
+      },
+      {
+       "index": 142,
+       "name": "RC 142",
+       "rx": 401.42,
+       "tx": 411.42,
+       "color_code": 14,
+       "slot": 1
+      },
+      {
+       "index": 143,
+       "name": "RC 143",
+       "rx": 401.43,
+       "tx": 411.43,
+       "color_code": 15,
+       "slot": 2
+      },
+      {
+       "index": 144,
+       "name": "RC 144",
+       "rx": 401.44,
+       "tx": 411.44,
+       "color_code": 0,
+       "slot": 1
+      },
+      {
+       "index": 145,
+       "name": "RC 145",
+       "rx": 401.45,
+       "tx": 411.45,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 146,
+       "name": "RC 146",
+       "rx": 401.46,
+       "tx": 411.46,
+       "color_code": 2,
+       "slot": 1
+      },
+      {
+       "index": 147,
+       "name": "RC 147",
+       "rx": 401.47,
+       "tx": 411.47,
+       "color_code": 3,
+       "slot": 2
+      },
+      {
+       "index": 148,
+       "name": "RC 148",
+       "rx": 401.48,
+       "tx": 411.48,
+       "color_code": 4,
+       "slot": 1
+      },
+      {
+       "index": 149,
+       "name": "RC 149",
+       "rx": 401.49,
+       "tx": 411.49,
+       "color_code": 5,
+       "slot": 2
+      },
+      {
+       "index": 150,
+       "name": "RC 150",
+       "rx": 401.5,
+       "tx": 411.5,
+       "color_code": 6,
+       "slot": 1
+      },
+      {
+       "index": 151,
+       "name": "RC 151",
+       "rx": 401.51,
+       "tx": 411.51,
+       "color_code": 7,
+       "slot": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_too_many_zones",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones"
+     ],
+     "value": [
+      {
+       "index": 1,
+       "name": "RZ 1",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 2,
+       "name": "RZ 2",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 3,
+       "name": "RZ 3",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 4,
+       "name": "RZ 4",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 5,
+       "name": "RZ 5",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 6,
+       "name": "RZ 6",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 7,
+       "name": "RZ 7",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 8,
+       "name": "RZ 8",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 9,
+       "name": "RZ 9",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 10,
+       "name": "RZ 10",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 11,
+       "name": "RZ 11",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 12,
+       "name": "RZ 12",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 13,
+       "name": "RZ 13",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 14,
+       "name": "RZ 14",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 15,
+       "name": "RZ 15",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 16,
+       "name": "RZ 16",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 17,
+       "name": "RZ 17",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 18,
+       "name": "RZ 18",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 19,
+       "name": "RZ 19",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 20,
+       "name": "RZ 20",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 21,
+       "name": "RZ 21",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 22,
+       "name": "RZ 22",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 23,
+       "name": "RZ 23",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 24,
+       "name": "RZ 24",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 25,
+       "name": "RZ 25",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 26,
+       "name": "RZ 26",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 27,
+       "name": "RZ 27",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 28,
+       "name": "RZ 28",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 29,
+       "name": "RZ 29",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 30,
+       "name": "RZ 30",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 31,
+       "name": "RZ 31",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 32,
+       "name": "RZ 32",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 33,
+       "name": "RZ 33",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 34,
+       "name": "RZ 34",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 35,
+       "name": "RZ 35",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 36,
+       "name": "RZ 36",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 37,
+       "name": "RZ 37",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 38,
+       "name": "RZ 38",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 39,
+       "name": "RZ 39",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 40,
+       "name": "RZ 40",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 41,
+       "name": "RZ 41",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 42,
+       "name": "RZ 42",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 43,
+       "name": "RZ 43",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 44,
+       "name": "RZ 44",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 45,
+       "name": "RZ 45",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 46,
+       "name": "RZ 46",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 47,
+       "name": "RZ 47",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 48,
+       "name": "RZ 48",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 49,
+       "name": "RZ 49",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 50,
+       "name": "RZ 50",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 51,
+       "name": "RZ 51",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 52,
+       "name": "RZ 52",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 53,
+       "name": "RZ 53",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 54,
+       "name": "RZ 54",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 55,
+       "name": "RZ 55",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 56,
+       "name": "RZ 56",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 57,
+       "name": "RZ 57",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 58,
+       "name": "RZ 58",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 59,
+       "name": "RZ 59",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 60,
+       "name": "RZ 60",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 61,
+       "name": "RZ 61",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 62,
+       "name": "RZ 62",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 63,
+       "name": "RZ 63",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 64,
+       "name": "RZ 64",
+       "channels": [
+        1
+       ]
+      },
+      {
+       "index": 65,
+       "name": "RZ 65",
+       "channels": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "zones",
+      0
+     ],
+     "values": {
+      "extra": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_index_mismatch",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "zones",
+      0
+     ],
+     "values": {
+      "index": 4
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_name_empty",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "zones",
+      0
+     ],
+     "values": {
+      "name": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_name_17",
+   "steps": [
+    {
+     "update": [
+      "roaming",
+      "zones",
+      0
+     ],
+     "values": {
+      "name": "ABCDEFGHIJKLMNOPQ"
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_member_zero",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": [
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_member_missing",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": [
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_member_duplicate",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_member_text",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": [
+      "1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_zone_17_members",
+   "steps": [
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "X",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y0",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y1",
+      "rx": 401.1
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y2",
+      "rx": 401.2
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y3",
+      "rx": 401.3
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y4",
+      "rx": 401.4
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y5",
+      "rx": 401.5
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y6",
+      "rx": 401.6
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y7",
+      "rx": 401.7
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y8",
+      "rx": 401.8
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y9",
+      "rx": 401.9
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y10",
+      "rx": 402.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y11",
+      "rx": 402.1
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "Y12",
+      "rx": 402.2
+     }
+    },
+    {
+     "set": [
+      "roaming",
+      "zones",
+      0,
+      "channels"
+     ],
+     "value": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_member_of_removed_channel",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "channels"
+     ],
+     "value": [
+      {
+       "index": 1,
+       "name": "RC 1",
+       "rx": 400.01,
+       "tx": 410.01,
+       "color_code": 1,
+       "slot": 2
+      },
+      {
+       "index": 2,
+       "name": "RC 2",
+       "rx": 400.02,
+       "tx": 410.02,
+       "color_code": 2,
+       "slot": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_selected_zone_removed",
+   "steps": [
+    {
+     "set": [
+      "roaming",
+      "zones"
+     ],
+     "value": [
+      {
+       "index": 1,
+       "name": "Only",
+       "channels": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_missing_channel",
+   "steps": [
+    {
+     "op": "remove_roaming_channels",
+     "args": {
+      "numbers": [
+       9
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_channel_zero",
+   "steps": [
+    {
+     "op": "remove_roaming_channels",
+     "args": {
+      "numbers": [
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_missing_zone",
+   "steps": [
+    {
+     "op": "remove_roaming_zones",
+     "args": {
+      "numbers": [
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_remove_zone_bool",
+   "steps": [
+    {
+     "op": "remove_roaming_zones",
+     "args": {
+      "numbers": [
+       true
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_add_channel_full",
+   "steps": [
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F0",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F1",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F2",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F3",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F4",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F5",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F6",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F7",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F8",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F9",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F10",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F11",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F12",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F13",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F14",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F15",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F16",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F17",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F18",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F19",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F20",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F21",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F22",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F23",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F24",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F25",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F26",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F27",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F28",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F29",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F30",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F31",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F32",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F33",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F34",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F35",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F36",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F37",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F38",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F39",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F40",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F41",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F42",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F43",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F44",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F45",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F46",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F47",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F48",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F49",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F50",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F51",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F52",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F53",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F54",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F55",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F56",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F57",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F58",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F59",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F60",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F61",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F62",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F63",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F64",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F65",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F66",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F67",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F68",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F69",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F70",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F71",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F72",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F73",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F74",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F75",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F76",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F77",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F78",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F79",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F80",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F81",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F82",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F83",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F84",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F85",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F86",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F87",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F88",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F89",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F90",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F91",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F92",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F93",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F94",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F95",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F96",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F97",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F98",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F99",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F100",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F101",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F102",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F103",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F104",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F105",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F106",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F107",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F108",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F109",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F110",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F111",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F112",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F113",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F114",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F115",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F116",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F117",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F118",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F119",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F120",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F121",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F122",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F123",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F124",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F125",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F126",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F127",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F128",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F129",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F130",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F131",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F132",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F133",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F134",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F135",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F136",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F137",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F138",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F139",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F140",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F141",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F142",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F143",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F144",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F145",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F146",
+      "rx": 401.0
+     }
+    },
+    {
+     "op": "add_roaming_channel",
+     "args": {
+      "name": "F147",
+      "rx": 401.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "roaming_add_zone_full",
+   "steps": [
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F0"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F1"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F2"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F3"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F4"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F5"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F6"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F7"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F8"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F9"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F10"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F11"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F12"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F13"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F14"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F15"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F16"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F17"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F18"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F19"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F20"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F21"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F22"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F23"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F24"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F25"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F26"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F27"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F28"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F29"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F30"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F31"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F32"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F33"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F34"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F35"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F36"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F37"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F38"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F39"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F40"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F41"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F42"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F43"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F44"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F45"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F46"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F47"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F48"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F49"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F50"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F51"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F52"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F53"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F54"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F55"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F56"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F57"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F58"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F59"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F60"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F61"
+     }
+    },
+    {
+     "op": "add_roaming_zone",
+     "args": {
+      "name": "F62"
      }
     }
    ]

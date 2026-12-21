@@ -29,6 +29,14 @@ RID_BLOCK = 0x67
 QT_BLOCK = 0x0A          # quick text messages: 20 slots of 1 status byte + 128 text bytes, from offset 0x10
 QT_MAX, QT_MAXLEN = 20, 127
 SET_BLOCK = 0x04
+# Roaming (layout mapped offline with the vendor software, then confirmed on a radio read): block 0x65 holds a 16-byte header
+# [zone count, auto roaming, timer minutes, selected zone (1-based)] then 33-byte zone entries (name16, member count, 16 member
+# bytes = 1-based roaming channel numbers). Block 0x66 holds 26-byte channel entries (name16, rx BCD4, tx BCD4, colour code,
+# slot 0/1) from offset 0 and the channel count at 0xFF0.
+RZ_BLOCK, RC_BLOCK = 0x65, 0x66
+RZ_HDR, RZ_STRIDE, RZ_MAX, RZ_MEMBERS = 0x10, 33, 64, 16
+RC_STRIDE, RC_MAX, RC_COUNT_AT, ROAM_NAME = 26, 150, 0xFF0, 16
+ROAM_TIMER = (1, 255)
 # One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
 # the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
 CALL_WAY = {0: "off", 1: "analog", 2: "digital"}
@@ -127,6 +135,11 @@ SPEC_NOTES["settings"] = ("auto_power_off, allow_reset, backlight_duration_raw, 
 
 class PlanError(ValueError):
     pass
+
+
+def _same(a, b):
+    """Equal AND the same kind of value: Python has True == 1, the other platforms do not."""
+    return isinstance(a, bool) == isinstance(b, bool) and a == b
 
 
 def _family(mode_raw):
@@ -722,6 +735,158 @@ class Codeplug:
         if p[0] != n:
             p[0] = n
 
+    # ================================================================ roaming zones and channels
+    @staticmethod
+    def _roam_freq(raw):
+        try:
+            return decode_freq(raw)
+        except CodecError:
+            return "raw:" + bytes(raw).hex()
+
+    def decode_roaming(self):
+        """{"auto_roaming", "timer", "zone", "channels": [...], "zones": [...]}. `zone` is the selected zone, 1-based,
+        passed through as stored. Missing blocks decode as an empty configuration."""
+        z = self.img.page(RZ_BLOCK) if self.img.has(RZ_BLOCK) else None
+        c = self.img.page(RC_BLOCK) if self.img.has(RC_BLOCK) else None
+        out = {"auto_roaming": False, "timer": ROAM_TIMER[0], "zone": 1, "channels": [], "zones": []}
+        if z is not None:
+            out["auto_roaming"] = bool(z[1] & 1) if z[1] != 0xFF else False
+            out["timer"] = z[2]
+            out["zone"] = z[3]
+            n = z[0] if z[0] != 0xFF else 0
+            for i in range(min(n, RZ_MAX)):
+                o = RZ_HDR + i * RZ_STRIDE
+                cnt = min(z[o + 16], RZ_MEMBERS)
+                out["zones"].append({"index": i + 1, "name": decode_str(z[o:o + 16]),
+                                     "channels": [z[o + 17 + k] for k in range(cnt)]})
+        if c is not None:
+            n = c[RC_COUNT_AT] if c[RC_COUNT_AT] != 0xFF else 0
+            for i in range(min(n, RC_MAX)):
+                o = i * RC_STRIDE
+                out["channels"].append({"index": i + 1, "name": decode_str(c[o:o + 16]),
+                                        "rx": self._roam_freq(c[o + 16:o + 20]), "tx": self._roam_freq(c[o + 20:o + 24]),
+                                        "color_code": c[o + 24], "slot": c[o + 25] + 1})
+        return out
+
+    def apply_roaming(self, roam):
+        """Make the roaming configuration equal `roam`. Only fields that changed are written; unknown header bytes and
+        anything past the counts survive. All checks run on private copies, so a refused edit changes nothing."""
+        if not isinstance(roam, dict) or set(roam) - {"auto_roaming", "timer", "zone", "channels", "zones"}:
+            raise PlanError("roaming: unknown field(s)")
+        cur = self.decode_roaming()
+        chans, zones = roam.get("channels", cur["channels"]), roam.get("zones", cur["zones"])
+        auto, timer, sel = roam.get("auto_roaming", cur["auto_roaming"]), roam.get("timer", cur["timer"]), roam.get("zone", cur["zone"])
+        if len(chans) > RC_MAX:
+            raise PlanError(f"too many roaming channels ({len(chans)} > {RC_MAX})")
+        if len(zones) > RZ_MAX:
+            raise PlanError(f"too many roaming zones ({len(zones)} > {RZ_MAX})")
+        if not isinstance(auto, bool):
+            raise PlanError("roaming: auto_roaming must be true or false")
+        if not isinstance(timer, int) or isinstance(timer, bool) or not ROAM_TIMER[0] <= timer <= ROAM_TIMER[1]:
+            if not _same(timer, cur["timer"]):
+                raise PlanError(f"roaming: timer must be {ROAM_TIMER[0]}..{ROAM_TIMER[1]} minutes")
+        if not isinstance(sel, int) or isinstance(sel, bool):
+            raise PlanError("roaming: zone must be a number")
+        if zones and (sel != cur["zone"] or len(zones) != len(cur["zones"])) and not 1 <= sel <= len(zones):
+            raise PlanError(f"roaming: the selected zone must be 1..{len(zones)}")
+        if not chans and not zones and not self.img.has(RZ_BLOCK) and not self.img.has(RC_BLOCK):
+            return
+        zp, cp = bytearray(PAGE), bytearray(PAGE)
+        for pid, buf in ((RZ_BLOCK, zp), (RC_BLOCK, cp)):
+            if self.img.has(pid):
+                buf[:] = bytes(self.img.page(pid))
+            else:
+                buf[0xFFF] = pid                    # a missing block starts blank (the vendor software writes zeros)
+        # channels
+        for i, ch in enumerate(chans, 1):
+            if not isinstance(ch, dict) or set(ch) - {"index", "name", "rx", "tx", "color_code", "slot"}:
+                raise PlanError(f"roaming channel {i}: unknown field(s)")
+            if "index" in ch and ch["index"] != i:
+                raise PlanError(f"roaming channel list position {i} has index {ch['index']}; keep indexes equal to list position")
+            old = cur["channels"][i - 1] if i <= len(cur["channels"]) else None
+            if old is None and ("name" not in ch or "rx" not in ch):
+                raise PlanError(f"new roaming channel {i} needs at least 'name' and 'rx'")
+            want = {"name": ch.get("name", old and old["name"]), "rx": ch.get("rx", old and old["rx"]),
+                    "tx": ch.get("tx", (old and old["tx"]) if old else ch.get("rx")),
+                    "color_code": ch.get("color_code", old["color_code"] if old else 0), "slot": ch.get("slot", old["slot"] if old else 1)}
+            o = (i - 1) * RC_STRIDE
+            if old is None:
+                cp[o:o + RC_STRIDE] = bytes(RC_STRIDE)
+            if old is None or want["name"] != old["name"]:
+                if not isinstance(want["name"], str) or not want["name"]:
+                    raise PlanError(f"roaming channel {i} needs a name")
+                try:
+                    cp[o:o + 16] = encode_str(want["name"], 16, pad=0x00, terminate=False)
+                except CodecError as e:
+                    raise PlanError(f"roaming channel {i}: {e}")
+            for k, off in (("rx", 16), ("tx", 20)):
+                if old is None or want[k] != old[k]:
+                    v = want[k]
+                    if not isinstance(v, (int, float)) or isinstance(v, bool):
+                        raise PlanError(f"roaming channel {i}: {k} must be a frequency in MHz")
+                    try:
+                        cp[o + off:o + off + 4] = encode_freq(v)
+                    except CodecError as e:
+                        raise PlanError(f"roaming channel {i}: {e}")
+            if old is None or not _same(want["color_code"], old["color_code"]):
+                v = want["color_code"]
+                if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 15:
+                    raise PlanError(f"roaming channel {i}: colour code must be 0..15")
+                cp[o + 24] = v
+            if old is None or not _same(want["slot"], old["slot"]):
+                v = want["slot"]
+                if v not in (1, 2) or isinstance(v, bool):
+                    raise PlanError(f"roaming channel {i}: slot must be 1 or 2")
+                cp[o + 25] = v - 1
+        for i in range(len(chans), len(cur["channels"])):
+            cp[i * RC_STRIDE:(i + 1) * RC_STRIDE] = bytes(RC_STRIDE)
+        if len(chans) != len(cur["channels"]):
+            cp[RC_COUNT_AT] = len(chans)
+        # zones
+        for i, zn in enumerate(zones, 1):
+            if not isinstance(zn, dict) or set(zn) - {"index", "name", "channels"}:
+                raise PlanError(f"roaming zone {i}: unknown field(s)")
+            if "index" in zn and zn["index"] != i:
+                raise PlanError(f"roaming zone list position {i} has index {zn['index']}; keep indexes equal to list position")
+            old = cur["zones"][i - 1] if i <= len(cur["zones"]) else None
+            name, mem = zn.get("name", old and old["name"]), zn.get("channels", old["channels"] if old else [])
+            o = RZ_HDR + (i - 1) * RZ_STRIDE
+            if old is None:
+                zp[o:o + RZ_STRIDE] = bytes(RZ_STRIDE)
+            if old is None or name != old["name"]:
+                if not isinstance(name, str) or not name:
+                    raise PlanError(f"roaming zone {i} needs a name")
+                try:
+                    zp[o:o + 16] = encode_str(name, 16, pad=0x00, terminate=False)
+                except CodecError as e:
+                    raise PlanError(f"roaming zone {i}: {e}")
+            changed = old is None or mem != old["channels"]
+            if changed or len(chans) != len(cur["channels"]):       # a removed channel must not stay referenced
+                if not isinstance(mem, list) or len(mem) > RZ_MEMBERS:
+                    raise PlanError(f"roaming zone {i}: at most {RZ_MEMBERS} channels")
+                if any(not isinstance(m, int) or isinstance(m, bool) or not 1 <= m <= len(chans) for m in mem):
+                    raise PlanError(f"roaming zone {i}: members must be roaming channel numbers 1..{len(chans)}")
+                if len(set(mem)) != len(mem):
+                    raise PlanError(f"roaming zone {i}: a channel can only be listed once")
+            if changed:
+                zp[o + 16] = len(mem)
+                zp[o + 17:o + 33] = bytes(mem) + b"\xff" * (RZ_MEMBERS - len(mem))
+        for i in range(len(zones), len(cur["zones"])):
+            o = RZ_HDR + i * RZ_STRIDE
+            zp[o:o + RZ_STRIDE] = bytes(RZ_STRIDE)
+        if len(zones) != len(cur["zones"]):
+            zp[0] = len(zones)
+        if auto != cur["auto_roaming"]:
+            zp[1] = (zp[1] & 0xFE if zp[1] != 0xFF else 0) | int(auto)
+        if not _same(timer, cur["timer"]):
+            zp[2] = timer
+        if sel != cur["zone"]:
+            zp[3] = sel
+        for pid, buf in ((RZ_BLOCK, zp), (RC_BLOCK, cp)):
+            if self.img.has(pid) and bytes(self.img.page(pid)) == bytes(buf):
+                continue
+            self.img.page(pid, create=True)[:] = bytes(buf)
+
     # ================================================================ rx groups
     def decode_rx_groups(self):
         if not self.img.has(RXG_BLOCK):
@@ -985,6 +1150,7 @@ class Codeplug:
             "settings": self.decode_settings(),
             "vfo": self.decode_vfo(),
             "one_key": self.decode_one_key(),
+            "roaming": self.decode_roaming(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -994,7 +1160,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -1010,6 +1176,8 @@ class Codeplug:
             self.apply_vfo(doc["vfo"])
         if "one_key" in doc:
             self.apply_one_key(doc["one_key"])
+        if "roaming" in doc:
+            self.apply_roaming(doc["roaming"])
         if "talk_groups" in doc:
             self.apply_talk_groups(doc["talk_groups"])
         if "rx_groups" in doc:
@@ -1037,6 +1205,13 @@ class Codeplug:
             for c in z["channels"]:
                 if c > nch:
                     probs.append(f"zone {z['number']} '{z['name']}': channel {c} does not exist (only {nch} channels)")
+        r = self.decode_roaming()
+        for z in r["zones"]:
+            for m in z["channels"]:
+                if not 1 <= m <= len(r["channels"]):
+                    probs.append(f"roaming zone {z['index']} '{z['name']}': channel {m} does not exist (only {len(r['channels'])} roaming channels)")
+        if r["zones"] and not 1 <= r["zone"] <= len(r["zones"]):
+            probs.append(f"roaming: the selected zone {r['zone']} does not exist (only {len(r['zones'])} roaming zones)")
         for sl in self.decode_scan_lists():
             for c in sl["channels"]:
                 if c > nch:

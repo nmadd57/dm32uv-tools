@@ -8,6 +8,7 @@ import { Doc, asInt, isInt } from "../core/util";
 import { HELP } from "../help";
 import { edit, notify, setError, undo, useStore } from "../store";
 import { Card, ConfirmButton, Dialog, Field, Group, Select, Switch, TextInput, download, stamp } from "./kit";
+import { RoamingGroup } from "./roaming";
 import { ShareDialog } from "./share";
 
 const fmt = (v: unknown) => (typeof v === "number" ? String(v) : v === null || v === undefined ? "" : String(v));
@@ -77,6 +78,7 @@ export function Channels() {
           })}</ul>
         </Group>
       )}
+      <RoamingGroup />
       {zones.map((z, zi) => {
         const members = chans.filter((c) => (z.channels as number[]).includes(c.number) && match(c));
         if (q && !members.length) return null;

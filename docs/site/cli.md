@@ -36,6 +36,9 @@ Commands that touch the radio are **read-only unless they say otherwise**, and e
 | `dm32 ch block-tx\|allow-tx IMAGE NUMBERS\|--zone Z\|--all` | Set or clear the forbid-transmit flag. Frequencies are never changed, so allow-tx puts a channel back exactly as it was. Give numbers like `3,5-7`, a whole zone, or `--all`; a typical use is `block-tx --all` followed by `allow-tx` on the few channels that may transmit. Dry run without `-o`. |
 | `dm32 onekey show\|set` | One Touch Call and Fun+. `show IMAGE` prints both tables; `set IMAGE otc\|fun N KEY=VALUE…` changes fields of one entry (`call_type=digital call_object=91`). Padding and unlisted bytes are never written. Dry run without `-o`. |
 | `dm32 vfo show\|set` | VFO A and B. `show IMAGE` prints both; `set IMAGE a\|b` takes `--rx`, `--tx` (MHz), `--mode analog\|digital`, `--power low\|mid\|high`, `--bandwidth 12.5k\|25k`, `--rx-tone` and `--tx-tone` (a tone or `none`). A VFO has no name and its talk group is left alone. Only block `0x41` changes. Dry run without `-o`. |
+| `dm32 roam show\|set` | Roaming setup. `show IMAGE` prints it; `set IMAGE` takes `--auto on\|off`, `--timer MINUTES` (1 to 255) and `--zone N`. A dry run unless `-o` is given. |
+| `dm32 roam ch add\|set\|rm` | Roaming channels. `add IMAGE NAME RX [TX] --cc N --slot 1\|2`, `set IMAGE N` with the same options, `rm IMAGE N,M…`. Removing renumbers the rest and updates the zones. |
+| `dm32 roam zone add\|set\|rm` | Roaming zones of up to 16 channels. `add IMAGE NAME [--channels 1,2,3]`, `set IMAGE N`, `rm IMAGE N,M…`. |
 | `dm32 qt ls\|add\|set\|rm` | The quick text messages (canned messages, up to 20). `add TEXT` takes the next free slot, `set N TEXT` changes one, `rm N` removes one and moves later ones up. Dry run without `-o`. |
 
 ## Writing

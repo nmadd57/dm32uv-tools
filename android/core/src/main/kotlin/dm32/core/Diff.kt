@@ -49,6 +49,14 @@ object Diff {
         "scan_lists" to { it["name"].toString() }, "rx_groups" to { it["name"].toString() }, "radio_ids" to { it["id"].toString() },
         "quick_messages" to { it["text"].toString() })
 
+    private fun roamItems(doc: Doc, key: String): List<Map<String, Any?>> =
+        ((doc["roaming"] as? Map<*, *>)?.get(key) as? List<*>)?.map { it.obj() } ?: emptyList()
+
+    /** Roaming channels or zones of a document, matched by name. */
+    fun roamingSection(doc: Doc, key: String): LinkedHashMap<String, Map<String, Any?>> = keyed(roamItems(doc, key)) { it["name"].toString() }
+
+    private fun roamChannelName(doc: Doc, n: Any?): String = roamItems(doc, "channels").getOrNull((asInt(n) ?: 0) - 1)?.get("name")?.toString() ?: "#$n"
+
     fun keyedSection(doc: Doc, section: String): LinkedHashMap<String, Map<String, Any?>> = keyed(items(doc, section), KEYS.getValue(section))
 
     private fun items(doc: Doc, key: String): List<Map<String, Any?>> = (doc[key] as? List<*>)?.map { it.obj() } ?: emptyList()
@@ -128,6 +136,24 @@ object Diff {
             (doc["one_key"] as? Map<*, *>)?.forEach { (t, rows) -> (rows as? List<*>)?.forEachIndexed { i, r -> if (r is Map<*, *>) m["$t:${i + 1}"] = r.obj() } } }
         fun okLabel(k: String): String = k.substringBefore(':').let { if (it == "one_touch_call") "One touch call" else "Fun+" } + " " + k.substringAfter(':')
         sections.add(compare("One-key operation", "one_key", oneKey(left), oneKey(right), { k, _ -> okLabel(k) }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })
+
+        // roaming: the global setup as one item (the selected zone shown by name), then channels and zones matched by name
+        fun roamSetup(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            val r = doc["roaming"] as? Map<*, *> ?: return@also
+            val zones = roamItems(doc, "zones")
+            m["roaming"] = linkedMapOf("auto_roaming" to r["auto_roaming"], "timer" to r["timer"],
+                "zone" to (zones.firstOrNull { asInt(it["index"]) == asInt(r["zone"]) }?.get("name") ?: r["zone"]))
+        }
+        sections.add(compare("Roaming setup", "roaming", roamSetup(left), roamSetup(right), { _, _ -> "Roaming setup" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
+        sections.add(compare("Roaming channels", "roaming_channels", roamingSection(left, "channels"), roamingSection(right, "channels"),
+            { _, c -> "${c["index"]}  ${c["name"]}" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })
+        sections.add(compare("Roaming zones", "roaming_zones", roamingSection(left, "zones"), roamingSection(right, "zones"), { _, z -> z["name"].toString() }) { a, b ->
+            val out = ArrayList(fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("channels", "index")))
+            val (gone, new) = listDiff((a["channels"] as? List<*> ?: emptyList<Any?>()).map { roamChannelName(left, it) },
+                (b["channels"] as? List<*> ?: emptyList<Any?>()).map { roamChannelName(right, it) })
+            if (gone.isNotEmpty() || new.isNotEmpty()) out.add(FieldChange("channels (members)", gone.joinToString(", "), new.joinToString(", ")))
+            out
+        })
 
         // talk groups, matched by ID and type
         sections.add(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups")) { "${it["id"]}/${it["type"]}" }, keyed(items(right, "talk_groups")) { "${it["id"]}/${it["type"]}" },

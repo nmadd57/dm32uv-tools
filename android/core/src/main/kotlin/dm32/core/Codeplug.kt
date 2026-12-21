@@ -51,6 +51,20 @@ class Codeplug(val img: Image) {
         const val QT_MAX = 20
         const val QT_MAXLEN = 127
         const val SET_BLOCK = 0x04
+        // Roaming: block 0x65 = 16-byte header [zone count, auto roaming, timer minutes, selected zone (1-based)] then 33-byte zone
+        // entries (name16, member count, 16 member bytes = 1-based roaming channel numbers). Block 0x66 = 26-byte channel
+        // entries (name16, rx BCD4, tx BCD4, colour code, slot 0/1) from offset 0 and the channel count at 0xFF0.
+        const val RZ_BLOCK = 0x65
+        const val RC_BLOCK = 0x66
+        const val RZ_HDR = 0x10
+        const val RZ_STRIDE = 33
+        const val RZ_MAX = 64
+        const val RZ_MEMBERS = 16
+        const val RC_STRIDE = 26
+        const val RC_MAX = 150
+        const val RC_COUNT_AT = 0xFF0
+        const val ROAM_TIMER_MIN = 1
+        const val ROAM_TIMER_MAX = 255
 
         // One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
         // the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
@@ -179,7 +193,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -732,6 +746,147 @@ class Codeplug(val img: Image) {
         if (p[0] != top && (top != 0 || (p[0] != 0 && p[0] != 0xFF))) p[0] = top
     }
 
+    // ================================================================ roaming zones and channels
+    private fun roamFreq(b: ByteArray): Any? = try { Codec.decodeFreq(b) } catch (e: CodecError) { "raw:" + Codec.hex(b) }
+
+    /** {"auto_roaming", "timer", "zone", "channels": [...], "zones": [...]}; missing blocks decode as an empty setup. */
+    fun decodeRoaming(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        val z = if (img.has(RZ_BLOCK)) img.page(RZ_BLOCK) else null
+        val c = if (img.has(RC_BLOCK)) img.page(RC_BLOCK) else null
+        out["auto_roaming"] = if (z != null && z[1] != 0xFF) (z[1] and 1) != 0 else false
+        out["timer"] = z?.get(2) ?: ROAM_TIMER_MIN
+        out["zone"] = z?.get(3) ?: 1
+        val chans = ArrayList<Any?>()
+        val zones = ArrayList<Any?>()
+        if (c != null) {
+            val n = if (c[RC_COUNT_AT] != 0xFF) c[RC_COUNT_AT] else 0
+            for (i in 0 until minOf(n, RC_MAX)) {
+                val o = i * RC_STRIDE
+                chans.add(linkedMapOf<String, Any?>("index" to i + 1, "name" to decodeStr(c.bytes(o, 16)),
+                    "rx" to roamFreq(c.bytes(o + 16, 4)), "tx" to roamFreq(c.bytes(o + 20, 4)),
+                    "color_code" to c[o + 24], "slot" to c[o + 25] + 1))
+            }
+        }
+        if (z != null) {
+            val n = if (z[0] != 0xFF) z[0] else 0
+            for (i in 0 until minOf(n, RZ_MAX)) {
+                val o = RZ_HDR + i * RZ_STRIDE
+                val cnt = minOf(z[o + 16], RZ_MEMBERS)
+                zones.add(linkedMapOf<String, Any?>("index" to i + 1, "name" to decodeStr(z.bytes(o, 16)),
+                    "channels" to ArrayList<Any?>((0 until cnt).map { z[o + 17 + it] })))
+            }
+        }
+        out["channels"] = chans
+        out["zones"] = zones
+        return out
+    }
+
+    private fun roamSame(a: Any?, b: Any?): Boolean = (a is Boolean) == (b is Boolean) && same(a, b)
+
+    /** Make the roaming configuration equal `roam`; only changed fields are written. All checks run on private copies. */
+    fun applyRoaming(roam: Map<String, Any?>) {
+        if ((roam.keys - setOf("auto_roaming", "timer", "zone", "channels", "zones")).isNotEmpty()) throw PlanError("roaming: unknown field(s)")
+        val cur = decodeRoaming()
+        val curCh = cur["channels"].arr()
+        val curZn = cur["zones"].arr()
+        val chans = if ("channels" in roam) roam["channels"].arr() else curCh
+        val zones = if ("zones" in roam) roam["zones"].arr() else curZn
+        val auto = if ("auto_roaming" in roam) roam["auto_roaming"] else cur["auto_roaming"]
+        val timer = if ("timer" in roam) roam["timer"] else cur["timer"]
+        val sel = if ("zone" in roam) roam["zone"] else cur["zone"]
+        if (chans.size > RC_MAX) throw PlanError("too many roaming channels (${chans.size} > $RC_MAX)")
+        if (zones.size > RZ_MAX) throw PlanError("too many roaming zones (${zones.size} > $RZ_MAX)")
+        if (auto !is Boolean) throw PlanError("roaming: auto_roaming must be true or false")
+        if ((!isInt(timer) || asInt(timer) !in ROAM_TIMER_MIN..ROAM_TIMER_MAX) && !roamSame(timer, cur["timer"]))
+            throw PlanError("roaming: timer must be $ROAM_TIMER_MIN..$ROAM_TIMER_MAX minutes")
+        if (!isInt(sel)) throw PlanError("roaming: zone must be a number")
+        val selN = asInt(sel) ?: throw PlanError("roaming: zone must be a number")
+        if (zones.isNotEmpty() && (selN != cur["zone"] || zones.size != curZn.size) && selN !in 1..zones.size)
+            throw PlanError("roaming: the selected zone must be 1..${zones.size}")
+        if (chans.isEmpty() && zones.isEmpty() && !img.has(RZ_BLOCK) && !img.has(RC_BLOCK)) return
+        val zp = Page(ByteArray(Image.PAGE), 0, Image.PAGE)
+        val cp = Page(ByteArray(Image.PAGE), 0, Image.PAGE)
+        for ((pid, buf) in listOf(RZ_BLOCK to zp, RC_BLOCK to cp)) {
+            if (img.has(pid)) buf.put(0, img.page(pid).bytes()) else buf[0xFFF] = pid
+        }
+        // channels
+        for ((k, x) in chans.withIndex()) {
+            val i = k + 1
+            val ch = x as? Map<*, *> ?: throw PlanError("roaming channel $i: unknown field(s)")
+            if ((ch.keys - setOf("index", "name", "rx", "tx", "color_code", "slot")).isNotEmpty()) throw PlanError("roaming channel $i: unknown field(s)")
+            if (ch.containsKey("index") && asInt(ch["index"]) != i)
+                throw PlanError("roaming channel list position $i has index ${ch["index"]}; keep indexes equal to list position")
+            val old = if (i <= curCh.size) curCh[i - 1].obj() else null
+            if (old == null && (!ch.containsKey("name") || !ch.containsKey("rx"))) throw PlanError("new roaming channel $i needs at least 'name' and 'rx'")
+            val wName = if (ch.containsKey("name")) ch["name"] else old?.get("name")
+            val wRx = if (ch.containsKey("rx")) ch["rx"] else old?.get("rx")
+            val wTx = if (ch.containsKey("tx")) ch["tx"] else if (old != null) old["tx"] else ch["rx"]
+            val wCc = if (ch.containsKey("color_code")) ch["color_code"] else old?.get("color_code") ?: 0
+            val wSlot = if (ch.containsKey("slot")) ch["slot"] else old?.get("slot") ?: 1
+            val o = k * RC_STRIDE
+            if (old == null) cp.fill(o, RC_STRIDE, 0)
+            if (old == null || wName != old["name"]) {
+                if (wName !is String || wName.isEmpty()) throw PlanError("roaming channel $i needs a name")
+                try { cp.put(o, Codec.encodeStr(wName, 16, 0x00, false)) } catch (e: CodecError) { throw PlanError("roaming channel $i: ${e.message}") }
+            }
+            for ((key, v, off) in listOf(Triple("rx", wRx, 16), Triple("tx", wTx, 20))) {
+                if (old == null || !numEq(v, old[key])) {
+                    if (!(v is Int || v is Long || v is Double)) throw PlanError("roaming channel $i: $key must be a frequency in MHz")
+                    try { cp.put(o + off, Codec.encodeFreq(v)) } catch (e: CodecError) { throw PlanError("roaming channel $i: ${e.message}") }
+                }
+            }
+            if (old == null || !roamSame(wCc, old["color_code"])) {
+                if (!isInt(wCc) || asInt(wCc) !in 0..15) throw PlanError("roaming channel $i: colour code must be 0..15")
+                cp[o + 24] = asInt(wCc)!!
+            }
+            if (old == null || !roamSame(wSlot, old["slot"])) {
+                if (!isInt(wSlot) || asInt(wSlot) !in 1..2) throw PlanError("roaming channel $i: slot must be 1 or 2")
+                cp[o + 25] = asInt(wSlot)!! - 1
+            }
+        }
+        for (i in chans.size until curCh.size) cp.fill(i * RC_STRIDE, RC_STRIDE, 0)
+        if (chans.size != curCh.size) cp[RC_COUNT_AT] = chans.size
+        // zones
+        for ((k, x) in zones.withIndex()) {
+            val i = k + 1
+            val zn = x as? Map<*, *> ?: throw PlanError("roaming zone $i: unknown field(s)")
+            if ((zn.keys - setOf("index", "name", "channels")).isNotEmpty()) throw PlanError("roaming zone $i: unknown field(s)")
+            if (zn.containsKey("index") && asInt(zn["index"]) != i)
+                throw PlanError("roaming zone list position $i has index ${zn["index"]}; keep indexes equal to list position")
+            val old = if (i <= curZn.size) curZn[i - 1].obj() else null
+            val name = if (zn.containsKey("name")) zn["name"] else old?.get("name")
+            val mem: Any? = if (zn.containsKey("channels")) zn["channels"] else if (old != null) old["channels"] else ArrayList<Any?>()
+            val o = RZ_HDR + k * RZ_STRIDE
+            if (old == null) zp.fill(o, RZ_STRIDE, 0)
+            if (old == null || name != old["name"]) {
+                if (name !is String || name.isEmpty()) throw PlanError("roaming zone $i needs a name")
+                try { zp.put(o, Codec.encodeStr(name, 16, 0x00, false)) } catch (e: CodecError) { throw PlanError("roaming zone $i: ${e.message}") }
+            }
+            val changed = old == null || !same(mem, old["channels"])
+            if (changed || chans.size != curCh.size) {
+                val list = mem as? List<*> ?: throw PlanError("roaming zone $i: at most $RZ_MEMBERS channels")
+                if (list.size > RZ_MEMBERS) throw PlanError("roaming zone $i: at most $RZ_MEMBERS channels")
+                if (list.any { !isInt(it) || asInt(it) !in 1..chans.size }) throw PlanError("roaming zone $i: members must be roaming channel numbers 1..${chans.size}")
+                if (list.map { asInt(it) }.toSet().size != list.size) throw PlanError("roaming zone $i: a channel can only be listed once")
+                if (changed) {
+                    zp[o + 16] = list.size
+                    zp.fill(o + 17, RZ_MEMBERS, 0xFF)
+                    zp.put(o + 17, ByteArray(list.size) { asInt(list[it])!!.toByte() })
+                }
+            }
+        }
+        for (i in zones.size until curZn.size) zp.fill(RZ_HDR + i * RZ_STRIDE, RZ_STRIDE, 0)
+        if (zones.size != curZn.size) zp[0] = zones.size
+        if (auto != cur["auto_roaming"]) zp[1] = (if (zp[1] != 0xFF) zp[1] and 0xFE else 0) or (if (auto) 1 else 0)
+        if (!roamSame(timer, cur["timer"])) zp[2] = asInt(timer)!!
+        if (selN != cur["zone"]) zp[3] = selN
+        for ((pid, buf) in listOf(RZ_BLOCK to zp, RC_BLOCK to cp)) {
+            if (img.has(pid) && img.page(pid).bytes().contentEquals(buf.bytes())) continue
+            img.page(pid, create = true).put(0, buf.bytes())
+        }
+    }
+
     // ================================================================ rx groups
     fun decodeRxGroups(): MutableList<Any?> {
         if (!img.has(RXG_BLOCK)) return ArrayList()
@@ -1003,6 +1158,7 @@ class Codeplug(val img: Image) {
         doc["settings"] = decodeSettings()
         doc["vfo"] = decodeVfo()
         doc["one_key"] = decodeOneKey()
+        doc["roaming"] = decodeRoaming()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -1022,6 +1178,7 @@ class Codeplug(val img: Image) {
         if ("settings" in doc) applySettings(doc["settings"].obj())
         if ("vfo" in doc) applyVfo(doc["vfo"].obj())
         if ("one_key" in doc) applyOneKey(doc["one_key"].obj())
+        if ("roaming" in doc) applyRoaming(doc["roaming"].obj())
         if ("talk_groups" in doc) applyTalkGroups(doc["talk_groups"].arr())
         if ("rx_groups" in doc) applyRxGroups(doc["rx_groups"].arr())
         if ("radio_ids" in doc) applyRadioIds(doc["radio_ids"].arr())
@@ -1043,6 +1200,14 @@ class Codeplug(val img: Image) {
         for (z in decodeZones().map { it.obj() })
             for (c in z["channels"].arr())
                 if (asInt(c)!! > nch) probs.add("zone ${z["number"]} '${z["name"]}': channel $c does not exist (only $nch channels)")
+        val roam = decodeRoaming()
+        val rch = roam["channels"].arr().size
+        val rzn = roam["zones"].arr()
+        for (z in rzn.map { it.obj() })
+            for (m in z["channels"].arr())
+                if (asInt(m)!! !in 1..rch) probs.add("roaming zone ${z["index"]} '${z["name"]}': channel $m does not exist (only $rch roaming channels)")
+        if (rzn.isNotEmpty() && asInt(roam["zone"])!! !in 1..rzn.size)
+            probs.add("roaming: the selected zone ${roam["zone"]} does not exist (only ${rzn.size} roaming zones)")
         for (sl in decodeScanLists().map { it.obj() })
             for (c in sl["channels"].arr())
                 if (asInt(c)!! > nch) probs.add("scan list ${sl["index"]} '${sl["name"]}': channel $c does not exist (only $nch channels)")

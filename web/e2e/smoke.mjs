@@ -23,7 +23,7 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
 
   await page.click("a[href='#/channels']");
   check(await page.locator("details.grp[open]").count() === 0, `${name}: zones start collapsed`);
-  await page.locator("details.grp:not(:has-text('Band check')):not(:has-text('VFO A / VFO B')) > summary").first().click();
+  await page.locator("details.grp:not(:has-text('Band check')):not(:has-text('VFO A / VFO B')):not(:has-text('Roaming')) > summary").first().click();
   await page.locator("details.grp[open] li.btnrow").first().click();
   const nameBox = page.locator(".dlg input").first();
   await nameBox.fill("EDITED NAME");
@@ -92,11 +92,33 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.click("button:has-text('Undo')");
   check(!(await page.locator("details.grp:has-text('VFO A / VFO B')").innerText()).includes("146.5 MHz"), `${name}: undo restores the VFO`);
   await page.locator("summary:has-text('VFO A / VFO B')").click();
+  // roaming: open the group, change the timer, add a channel and a zone using it, then undo all three
+  await page.locator("summary:has-text('Roaming')").click();
+  const roam = page.locator("details.grp:has-text('Roaming setup'), details.grp:has(summary:has-text('Roaming'))").first();
+  check((await roam.innerText()).includes("Site South"), `${name}: roaming channels are listed`);
+  check((await roam.locator("li.btnrow").count()) === 5, `${name}: three roaming channels and two zones are listed`);
+  await roam.locator("input[inputmode='numeric']").first().fill("30");
+  await page.waitForSelector("text=Roaming timer changed.");
+  await roam.locator("button:has-text('+ Roaming channel')").click();
+  await page.locator(".dlg input").nth(0).fill("Site West");
+  await page.locator(".dlg input").nth(1).fill("439.9");
+  await page.click(".dlg button:has-text('Save')");
+  await page.waitForSelector("text=Added roaming channel");
+  await roam.locator("button:has-text('+ Roaming zone')").click();
+  await page.locator(".dlg input[type='text'], .dlg input:not([type])").first().fill("Region C");
+  await page.locator(".dlg input[type='checkbox']").last().check();
+  await page.click(".dlg button:has-text('Save')");
+  await page.waitForSelector("text=Added roaming zone");
+  check((await roam.locator("li.btnrow").count()) === 7, `${name}: the new channel and zone are listed`);
+  check((await roam.innerText()).includes("Site West"), `${name}: the new zone lists its channel`);
+  for (let i = 0; i < 3; i++) await page.click("button:has-text('Undo')");
+  check((await roam.locator("li.btnrow").count()) === 5, `${name}: undo removes the roaming edits`);
+  await page.locator("summary:has-text('Roaming')").first().click();
   // transmit block: block every channel (with its confirmation), see the flag on rows, allow one, then undo twice
   await page.click("button:has-text('Block all TX')");
   await page.click(".dlg button:has-text('Block all')");
   await page.waitForSelector("text=Transmit blocked on every channel");
-  await page.locator("details.grp:not(:has-text('Band check')):not(:has-text('VFO A / VFO B')) > summary").first().click();
+  await page.locator("details.grp:not(:has-text('Band check')):not(:has-text('VFO A / VFO B')):not(:has-text('Roaming')) > summary").first().click();
   check(await page.locator("details.grp[open] .pill:has-text('No TX')").count() > 0, `${name}: blocked channels show a No TX flag`);
   await page.locator("details.grp[open] li.btnrow").first().click();
   await page.click(".dlg button:has-text('Allow transmit')");
