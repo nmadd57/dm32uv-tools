@@ -206,7 +206,7 @@ private fun RoamZoneDialog(m: AppModel, n: Int, close: () -> Unit) {
     val chans = r["channels"].arr().map { it.obj() }
     val cur = if (n == 0) null else r["zones"].arr().getOrNull(n - 1)?.obj() ?: run { close(); return }
     var name by remember { mutableStateOf(cur?.get("name")?.toString() ?: "") }
-    var sel by remember { mutableStateOf((cur?.get("channels") as? List<*>)?.mapNotNull { asInt(it) } ?: emptyList()) }
+    var sel by remember { mutableStateOf<List<Int>>((cur?.get("channels") as? List<*>)?.mapNotNull { asInt(it) } ?: emptyList()) }
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) ConfirmDialog("Delete this roaming zone?", "The zone is removed; its roaming channels stay. If it was the zone in use, zone 1 is selected. You can undo it until you write to the radio.", "Delete",
         { if (m.edit { Ops.removeRoamingZones(it, listOf(n)) }) close() }, { confirmDelete = false })
