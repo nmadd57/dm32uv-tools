@@ -154,3 +154,29 @@ A decode format is two letters packed into one byte: the first tone's letter in 
 
 An encode entry is a 16-character name in UTF-16LE (32 bytes), a type byte (0 = dual tone, 1 = single tone; a radio may hold `0xFE` for dual), a second byte that is not used, the first tone frequency and the second tone frequency as little-endian tenths of a hertz, and two unused bytes. A radio's entries hold the frequency itself rather than a letter, so an entry set to "A and B" holds the current A and B values. In single tone mode the vendor software greys out the second frequency but keeps its value. The entry frequencies accept the same range as A to D.
 
+## Five Tone (block 0x03, from 0x730)
+
+Five Tone shares block `0x03` with Two Tone and starts right after the 32 Two Tone encode entries. Mapped offline: every control of the vendor software's Five Tone window was set to distinct values, then to the first and last option of each list, one control at a time where two shared a byte, and the saved files were compared. It is not editable in this project yet.
+
+| Offset | Size | Meaning |
+|---|---|---|
+| `0x730` | 5 | Self ID code, five digits, one digit per byte |
+| `0x735` | 1 | Decode standard, 0 to 7: ZVEI1, ZVEI2, ZVEI3, CCIR1, CCIR2, CCIR3, EEA, EIA |
+| `0x736` | 1 | Decode response, 0 to 2: none, alert tone, alert tone and ack |
+| `0x73A` | 1 | Pre-carrier time, stored as ms / 50 + 9: 15 (300 ms) to 109 (5000 ms), in 50 ms steps |
+| `0x73B` | 1 | Auto reset time in seconds, 1 to 255 |
+| `0x73C` | 1 | Delay time after send code, ms / 10, 1 to 255 (10 to 2550 ms) |
+| `0x73D` | 1 | PTT ID pause in seconds: 0 is off, otherwise 5 to 75 |
+| `0x73E` | 1 | First delay time, ms / 10, 1 to 255 (10 to 2550 ms), **and** the side tone setting. See below |
+| `0x750` | 8 x 16 | Message codes, 16 bytes each |
+| `0x7D0` | 16 | PTT ID start (BOT) encode ID, up to 16 digits, `0xFF` after the last one |
+| `0x7E0` | 2 | BOT encode standard (0 to 7), tone length (ms / 10, 3 to 10) |
+| `0x7F0` | 16 | PTT ID end (EOT) encode ID, same format |
+| `0x800` | 2 | EOT encode standard, tone length |
+| `0x820` | 32 x 48 | Special calls, 48 bytes each, up to `0xE20` |
+
+A **message code** entry is a function byte (0 squelch, 1 all call, 2 emergency alarm, 3 stun, 4 kill, 5 wake up, 6 group call), a decode response byte (0 to 2; the software forces 2 for stun, kill and wake up and shows it greyed for the others), then the code in 12 bytes: up to 12 symbols, `0` to `9` as 0 to 9 and `A` to `F` as 10 to 15, with `0xFF` after the last one. The last two bytes of the entry are not used.
+
+A **special call** entry is a call type byte (`0xFF` off, 0 ANI, 1 data transmission), the other side code in the next five bytes (up to five symbols, `0xFF` padded), the middle delimiter (0 none, 1 to 6 for A to F), the encode standard (0 to 7), the tone length (ms / 10, 3 to 10), seven unused bytes, the data transmission code in 16 bytes at offset `0x10` (up to 16 symbols, `0xFF` padded) and a 16-character ASCII name in the last 16 bytes. The vendor software pads a short name with `0x00`; a radio can hold `0xFF`.
+
+**Not settled.** The side tone checkbox and the First Delay Time list both write byte `0x73E` in the vendor software: the last one changed wins. Setting First Delay Time alone gives `ms / 10`, and ticking Side Tone alone gives 2 where the default is 1, so one of them is probably misplaced by the vendor software, and which one is not known without testing a radio. A real radio holds `0xFF` at `0x73F`, and the response bytes (`0x736` and each message code's second byte) read `0xF1` where the software writes 1, so a value can carry bits the vendor software never produces. Any value outside the lists above should be shown as it is and kept unless changed. The self ID takes only five digits. A real radio's special calls can be unprogrammed, with every byte `0xFF` including the name.

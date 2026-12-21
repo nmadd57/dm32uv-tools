@@ -35,7 +35,8 @@ How to read the status column:
 | Quick text messages | Canned messages, up to 20 | Done |
 | DTMF | Timing, self ID, PTT ID, stun and kill codes, group code, auto answer and sixteen stored codes | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio. The "Special Call" other-side code is not supported: the vendor software keeps it outside the radio blocks we know |
 | Two Tone | Timing, tone frequencies A to D, decode table and up to 32 encode entries | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio. The vendor list's "Long A to C" decode formats are not supported |
-| Five Tone, MDC1200, Analog Contacts | The other analog signalling tables | Not yet |
+| Five Tone | Self ID, decode standard and response, timing, eight message codes, PTT ID start and end, 32 special calls | Layout mapped offline (see data-structures). Not in the apps yet. The side tone and first delay controls share one byte in the vendor software and are not settled |
+| MDC1200, Analog Contacts | The other analog signalling tables | Not yet |
 | Analog contacts | Names for analog calls | Not yet |
 
 ## Tools menu
@@ -64,7 +65,7 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **The other analog signalling tables** (Five Tone, MDC1200 and the Analog Contacts list).
+1. **The other analog signalling tables** (building Five Tone, MDC1200 and the Analog Contacts list).
 2. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 
 Call recordings and the voice and font download are only worth attempting after capturing the vendor software's serial traffic for them. See [methodology](#/docs/methodology).
