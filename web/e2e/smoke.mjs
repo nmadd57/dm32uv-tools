@@ -222,7 +222,10 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.locator(mdGroup + " summary:has(.t:text-is('Contact 2'))").click();
   const mdTwo = mdGroup + " details.grp:has(> summary .t:text-is('Contact 2'))";
   await page.locator(mdTwo + " label.f:has-text('Type') select").selectOption("group");
-  check((await page.locator(mdTwo + " label.f:has-text('ID') input").inputValue()) === "E001", `${name}: MDC1200 gives a contact that becomes a group the usual group ID`);
+  // the ID field takes the new value in an effect after the list changes, so wait for it instead of reading it at once
+  let mdId = "";
+  for (let i = 0; i < 40 && mdId !== "E001"; i++) { mdId = await page.locator(mdTwo + " label.f:has-text('ID') input").inputValue(); if (mdId !== "E001") await page.waitForTimeout(100); }
+  check(mdId === "E001", `${name}: MDC1200 gives a contact that becomes a group the usual group ID (saw ${mdId})`);
   await page.locator(mdGroup + " button:has-text('Add contact')").click();
   check((await page.locator(mdGroup + " > summary").innerText()).includes("5 contacts"), `${name}: MDC1200 counts the added contact`);
   for (let i = 0; i < 5; i++) await page.click("button:has-text('Undo')");
