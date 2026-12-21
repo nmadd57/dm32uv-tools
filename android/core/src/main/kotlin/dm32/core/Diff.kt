@@ -175,6 +175,19 @@ object Diff {
                 m["two_tone"] = flat
             } }
         sections.add(compare("Two Tone", "two_tone", ttItem(left), ttItem(right), { _, _ -> "Two Tone" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
+        // Five Tone: one item with a line per differing setting; message codes, PTT IDs and special calls are compared one by one
+        fun ftItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["five_tone"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { d ->
+                val flat = LinkedHashMap<String, Any?>()
+                for ((k, v) in d) if (k != "messages" && k != "bot" && k != "eot" && k != "special_calls") flat[k as String] = v
+                ((d["messages"] as? List<*>) ?: emptyList<Any?>()).forEachIndexed { i, e -> (e as? Map<*, *>)?.let { flat["message ${i + 1}"] = "${tt(e["function"])}, ${tt(e["response"])}, code ${tt(e["code"])}" } }
+                for ((k, label) in listOf("bot" to "PTT ID start", "eot" to "PTT ID end")) (d[k] as? Map<*, *>)?.let { e ->
+                    flat[label] = "${tt(e["id"])}, ${tt(e["standard"])}, ${tt(e["tone_long"])} ms" }
+                ((d["special_calls"] as? List<*>) ?: emptyList<Any?>()).forEachIndexed { i, e -> (e as? Map<*, *>)?.let {
+                    flat["special call ${i + 1}"] = "${tt(e["name"])}: ${tt(e["call_type"])}, other ${tt(e["other_side_code"])}, delimiter ${tt(e["delimiter"])}, ${tt(e["standard"])} ${tt(e["tone_long"])} ms, data ${tt(e["data_code"])}" } }
+                m["five_tone"] = flat
+            } }
+        sections.add(compare("Five Tone", "five_tone", ftItem(left), ftItem(right), { _, _ -> "Five Tone" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
         // APRS: one item with a line per differing setting
         fun aprsItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
             (doc["aprs"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { m["aprs"] = it.obj() } }

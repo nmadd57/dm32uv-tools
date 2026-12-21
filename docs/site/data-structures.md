@@ -156,7 +156,7 @@ An encode entry is a 16-character name in UTF-16LE (32 bytes), a type byte (0 = 
 
 ## Five Tone (block 0x03, from 0x730)
 
-Five Tone shares block `0x03` with Two Tone and starts right after the 32 Two Tone encode entries. Mapped offline: every control of the vendor software's Five Tone window was set to distinct values, then to the first and last option of each list, one control at a time where two shared a byte, and the saved files were compared. It is not editable in this project yet.
+Five Tone shares block `0x03` with Two Tone and starts right after the 32 Two Tone encode entries. Mapped offline: every control of the vendor software's Five Tone window was set to distinct values, then to the first and last option of each list, one control at a time where two shared a byte, and the saved files were compared. The command line, the web app and the Android app edit it, except the shared byte described at the end.
 
 | Offset | Size | Meaning |
 |---|---|---|

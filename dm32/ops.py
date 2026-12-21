@@ -86,6 +86,14 @@ def _two_tone(doc):
     return d
 
 
+# ------------------------------------------------------------------ Five Tone
+def _five_tone(doc):
+    d = doc.get("five_tone")
+    if not d:
+        raise PlanError("this image has no Five Tone block (0x03)")
+    return d
+
+
 # ------------------------------------------------------------------ APRS
 def _aprs(doc):
     a = doc.get("aprs")

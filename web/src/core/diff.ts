@@ -142,6 +142,23 @@ export function docs(left: Doc, right: Doc): DiffResult {
     return m;
   };
   sections.push(compare("Two Tone", "two_tone", ttItem(left), ttItem(right), () => "Two Tone", (a, b) => fields(a, b, id, id)));
+  // Five Tone: one item with a line per differing setting; message codes, PTT IDs and special calls are compared one by one
+  const ftItem = (doc: Doc) => {
+    const m = new Map<string, Rec>(); const d = doc.five_tone as Rec | undefined;
+    if (d && Object.keys(d).length) {
+      const flat: Rec = {};
+      for (const [k, v] of Object.entries(d)) if (!["messages", "bot", "eot", "special_calls"].includes(k)) flat[k] = v;
+      const t = (x: unknown) => (x === undefined || x === null ? "-" : String(x));
+      (Array.isArray(d.messages) ? d.messages : []).forEach((e: Rec, i: number) => { flat[`message ${i + 1}`] = `${t(e.function)}, ${t(e.response)}, code ${t(e.code)}`; });
+      for (const [k, label] of [["bot", "PTT ID start"], ["eot", "PTT ID end"]] as const) { const e = d[k] as Rec | undefined; if (e) flat[label] = `${t(e.id)}, ${t(e.standard)}, ${t(e.tone_long)} ms`; }
+      (Array.isArray(d.special_calls) ? d.special_calls : []).forEach((e: Rec, i: number) => {
+        flat[`special call ${i + 1}`] = `${t(e.name)}: ${t(e.call_type)}, other ${t(e.other_side_code)}, delimiter ${t(e.delimiter)}, ${t(e.standard)} ${t(e.tone_long)} ms, data ${t(e.data_code)}`;
+      });
+      m.set("five_tone", flat);
+    }
+    return m;
+  };
+  sections.push(compare("Five Tone", "five_tone", ftItem(left), ftItem(right), () => "Five Tone", (a, b) => fields(a, b, id, id)));
   // APRS: one item with a line per differing setting; report channels are shown by channel name, like zone members
   const aprsItem = (doc: Doc) => { const m = new Map<string, Rec>(); const a = doc.aprs as Rec | undefined; if (a && Object.keys(a).length) m.set("aprs", a); return m; };
   const aprsResolve = (doc: Doc) => (k: string, v: unknown) => (k === "report_channels" && Array.isArray(v) ? v.map((n) => ((asInt(n) ?? 0) === 0 ? "current" : channelName(doc, n))) : v);

@@ -328,6 +328,63 @@ def cmd_tt_set(a):
     _tt_show(edit(a, go))
 
 
+def _ft_show(x):
+    num = lambda k, unit: f"{x[k]} {unit}" if not isinstance(x[k], str) else x[k]
+    print(f"self id {x['self_id'] or '-'}   decode {x['decode_standard']}, response {x['decode_response']}")
+    print(f"pre-carrier {num('pre_carrier', 'ms')}   auto reset {num('auto_reset', 's')}   delay after send {num('delay_after_send', 'ms')}   "
+          f"PTT ID pause {num('ptt_id_pause', 's')}")
+    for i, m in enumerate(x["messages"], 1):
+        print(f"  message {i}: {m['function']:16s} {m['response']:20s} {m['code'] or '-'}")
+    for k in ("bot", "eot"):
+        e = x[k]
+        print(f"  PTT ID {k.upper()}: {e['id'] or '-':16s} {e['standard']} {e['tone_long']} ms")
+    for i, c in enumerate(x["special_calls"], 1):
+        if c["call_type"] != "off":
+            print(f"  special {i:2d}: {c['name'] or '-':16s} {c['call_type']:5s} other {c['other_side_code'] or '-'}  delimiter {c['delimiter']}  "
+                  f"{c['standard']} {c['tone_long']} ms  data {c['data_code'] or '-'}")
+
+
+def cmd_ft_show(a):
+    x = Codeplug(load(a.image)).decode_five_tone()
+    if not x:
+        sys.exit("error: this image has no Five Tone block (0x03)")
+    _ft_show(x)
+
+
+def cmd_ft_set(a):
+    """Five Tone settings, message codes, PTT ID start/end and special calls."""
+    def go(d):
+        x = ops._five_tone(d)
+        pairs = [("self_id", a.self_id), ("decode_standard", a.decode_standard), ("decode_response", a.decode_response),
+                 ("pre_carrier", a.pre_carrier), ("auto_reset", a.auto_reset), ("delay_after_send", a.delay_after_send), ("ptt_id_pause", a.ptt_id_pause)]
+        if all(v is None for _, v in pairs) and not (a.message or a.bot or a.eot or a.special):
+            sys.exit("error: nothing to change (see dm32 five-tone set --help)")
+        for k, v in pairs:
+            if v is not None:
+                x[k] = v
+        for item in a.message or []:
+            n, _, rest = item.partition("=")
+            parts = rest.split(",")
+            if not (n.isdigit() and 1 <= int(n) <= 8 and "=" in item and len(parts) == 3):
+                sys.exit(f"error: --message takes N=FUNCTION,RESPONSE,CODE with N 1..8, not {item!r}")
+            x["messages"][int(n) - 1] = {"function": parts[0], "response": parts[1], "code": parts[2]}
+        for key, item in (("bot", a.bot), ("eot", a.eot)):
+            if item:
+                parts = item.split(",")
+                if len(parts) != 3 or not parts[2].isdigit():
+                    sys.exit(f"error: --{key} takes ID,STANDARD,TONE_MS, not {item!r}")
+                x[key] = {"id": parts[0], "standard": parts[1], "tone_long": int(parts[2])}
+        for item in a.special or []:
+            n, _, rest = item.partition("=")
+            parts = rest.split(",")
+            if not (n.isdigit() and 1 <= int(n) <= 32 and "=" in item and len(parts) == 7 and parts[4].isdigit()):
+                sys.exit(f"error: --special takes N=TYPE,OTHER,DELIMITER,STANDARD,TONE_MS,DATA,NAME with N 1..32, not {item!r}")
+            x["special_calls"][int(n) - 1] = {"call_type": parts[0], "other_side_code": parts[1], "delimiter": parts[2], "standard": parts[3],
+                                              "tone_long": int(parts[4]), "data_code": parts[5], "name": parts[6]}
+        return x
+    _ft_show(edit(a, go))
+
+
 def cmd_aprs_show(a):
     x = Codeplug(load(a.image)).decode_aprs()
     if not x:
@@ -1195,6 +1252,21 @@ def main(argv=None):
     s.add_argument("--encode", action="append", metavar="N=NAME,TYPE,FIRST,SECOND", help="set encode entry N (1..32, the next free number adds one); TYPE dual or single; repeatable")
     s.add_argument("--encode-rm", action="append", type=int, metavar="N", help="remove encode entry N; repeatable")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_tt_set)
+    ft = sub.add_parser("five-tone", help="Five Tone signalling settings, message codes, PTT IDs and special calls").add_subparsers(dest="ftcmd", required=True)
+    s = ft.add_parser("show", help="print the Five Tone settings"); s.add_argument("image"); s.set_defaults(f=cmd_ft_show)
+    s = ft.add_parser("set", help="change Five Tone settings (dry run unless -o)"); s.add_argument("image")
+    s.add_argument("--self-id", metavar="DIGITS", help="1 to 5 symbols from 0-9 and A-F")
+    s.add_argument("--decode-standard", metavar="STD", help="zvei1, zvei2, zvei3, ccir1, ccir2, ccir3, eea or eia")
+    s.add_argument("--decode-response", metavar="R", help="none, alert_tone or alert_tone_and_ack")
+    s.add_argument("--pre-carrier", type=int, metavar="MS", help="300 to 5000 in steps of 50")
+    s.add_argument("--auto-reset", type=int, metavar="SECONDS", help="1 to 255")
+    s.add_argument("--delay-after-send", type=int, metavar="MS", help="10 to 2550 in steps of 10")
+    s.add_argument("--ptt-id-pause", type=int, metavar="SECONDS", help="0 (off) or 5 to 75")
+    s.add_argument("--message", action="append", metavar="N=FUNCTION,RESPONSE,CODE", help="message code N (1..8); FUNCTION squelch, all_call, emergency_alarm, stun, kill, wake_up or group_call; repeatable")
+    s.add_argument("--bot", metavar="ID,STANDARD,TONE_MS", help="PTT ID start; ID up to 16 symbols (may be empty), TONE_MS 30 to 100 in steps of 10")
+    s.add_argument("--eot", metavar="ID,STANDARD,TONE_MS", help="PTT ID end, same format")
+    s.add_argument("--special", action="append", metavar="N=TYPE,OTHER,DELIMITER,STANDARD,TONE_MS,DATA,NAME", help="special call N (1..32); TYPE off, ani or data; DELIMITER none or A..F; repeatable")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ft_set)
     apr = sub.add_parser("aprs", help="APRS beacon, position and digital report settings").add_subparsers(dest="apcmd", required=True)
     s = apr.add_parser("show", help="print the APRS settings"); s.add_argument("image"); s.set_defaults(f=cmd_aprs_show)
     s = apr.add_parser("set", help="change APRS settings (dry run unless -o)"); s.add_argument("image")

@@ -100,6 +100,30 @@ BANDWIDTH = {0: "12.5k", 1: "25k"}
 APRS = {0: "off", 1: "digital", 2: "analog"}
 RXSQL = {0: "carrier/ctc", 1: "optional", 2: "ctc&optional", 3: "ctc|optional"}
 STEP = {0: "2.5k", 1: "5k", 2: "6.25k", 3: "10k", 4: "12.5k", 5: "25k", 6: "50k", 7: "100k"}
+# Five Tone (the same block 0x03, from 0x730). Digit fields hold one symbol per byte (0-9 and A-F as 0 to 15) with 0xFF after the last.
+FT_SELF, FT_STD, FT_RESP, FT_SELF_MAX = 0x730, 0x735, 0x736, 5
+FT_MSG, FT_MSG_N, FT_MSG_SIZE, FT_MSG_CODE, FT_MSG_CODE_MAX = 0x750, 8, 16, 2, 12
+FT_PTT = {"bot": 0x7D0, "eot": 0x7F0}                  # 16 digit bytes, then standard (+0x10) and tone length (+0x11)
+FT_PTT_MAX = 16
+FT_SC, FT_SC_N, FT_SC_SIZE, FT_SC_OTHER_MAX, FT_SC_DATA, FT_SC_DATA_MAX, FT_SC_NAME = 0x820, 32, 0x30, 5, 0x10, 16, 0x20
+FT_SYMBOLS = "0123456789ABCDEF"
+FT_STANDARDS = {0: "zvei1", 1: "zvei2", 2: "zvei3", 3: "ccir1", 4: "ccir2", 5: "ccir3", 6: "eea", 7: "eia"}
+FT_RESPONSES = {0: "none", 1: "alert_tone", 2: "alert_tone_and_ack"}
+FT_FUNCS = {0: "squelch", 1: "all_call", 2: "emergency_alarm", 3: "stun", 4: "kill", 5: "wake_up", 6: "group_call"}
+FT_CALLS = {0xFF: "off", 0: "ani", 1: "data"}
+FT_DELIMS = {0: "none", **{i + 1: c for i, c in enumerate("ABCDEF")}}
+# (offset, byte -> value or None, value -> byte or None, what the user may enter)
+FT_NUMS = {
+    "pre_carrier": (0x73A, lambda b: (b - 9) * 50 if 15 <= b <= 109 else None, lambda v: v // 50 + 9 if v % 50 == 0 and 300 <= v <= 5000 else None, "300 to 5000 ms in steps of 50"),
+    "auto_reset": (0x73B, lambda b: b if b >= 1 else None, lambda v: v if 1 <= v <= 255 else None, "1 to 255 seconds"),
+    "delay_after_send": (0x73C, lambda b: b * 10 if b >= 1 else None, lambda v: v // 10 if v % 10 == 0 and 10 <= v <= 2550 else None, "10 to 2550 ms in steps of 10"),
+    "ptt_id_pause": (0x73D, lambda b: b if b == 0 or 5 <= b <= 75 else None, lambda v: v if v == 0 or 5 <= v <= 75 else None, "0 (off) or 5 to 75 seconds"),
+}
+FT_TONE = (lambda b: b * 10 if 3 <= b <= 10 else None, lambda v: v // 10 if v % 10 == 0 and 30 <= v <= 100 else None, "30 to 100 ms in steps of 10")
+FT_KEYS = ("self_id", "decode_standard", "decode_response", *FT_NUMS, "messages", "bot", "eot", "special_calls")
+FT_MSG_KEYS, FT_PTT_KEYS = {"function", "response", "code"}, {"id", "standard", "tone_long"}
+FT_SC_KEYS = {"call_type", "other_side_code", "delimiter", "standard", "tone_long", "data_code", "name"}
+
 SIGNALING = {0: "none", 1: "dtmf", 2: "two_tone", 3: "five_tone", 4: "mdc1200"}
 PTTID = {0: "off", 1: "bot", 2: "eot", 3: "both"}
 SLOT = {0: "TS1", 1: "TS2"}
@@ -762,6 +786,147 @@ class Codeplug:
                             p[TT_ENC + i * TT_ENC_SIZE:TT_ENC + (i + 1) * TT_ENC_SIZE] = pad
                     if len(v) != len(old):
                         p[TT_COUNT] = len(v)
+        except Exception:
+            p[:] = saved
+            raise
+
+    # ================================================================ Five Tone
+    @staticmethod
+    def _ft_digits(b):
+        """The symbols of a digit field (0xFF after the last one). Anything else decodes as raw:<hex> so nothing is lost."""
+        out, ended = "", False
+        for c in b:
+            if c == 0xFF:
+                ended = True
+            elif c <= 0x0F and not ended:
+                out += FT_SYMBOLS[c]
+            else:
+                return "raw:" + bytes(b).hex()
+        return out
+
+    @staticmethod
+    def _ft_text(b):
+        n = next((i for i, c in enumerate(b) if c in (0, 0xFF)), len(b))
+        if not all(0x20 <= c <= 0x7E for c in b[:n]) or any(c not in (0, 0xFF) for c in b[n:]):
+            return "raw:" + bytes(b).hex()
+        return bytes(b[:n]).decode("ascii")
+
+    @staticmethod
+    def _ft_num(spec, b):
+        v = spec(b)
+        return f"raw:{b}" if v is None else v
+
+    def decode_five_tone(self):
+        """Five Tone settings, message codes, PTT ID start and end and special calls; empty when the image has no block 0x03.
+        Values the vendor software cannot produce decode as 'raw:...' and are kept unless changed."""
+        if not self.img.has(TT_BLOCK):
+            return {}
+        p = bytes(self.img.page(TT_BLOCK))
+        pick = lambda names, b: names.get(b, f"raw:{b}")
+        out = {"self_id": self._ft_digits(p[FT_SELF:FT_SELF + FT_SELF_MAX]), "decode_standard": pick(FT_STANDARDS, p[FT_STD]),
+               "decode_response": pick(FT_RESPONSES, p[FT_RESP])}
+        for key, (off, dec, _enc, _what) in FT_NUMS.items():
+            out[key] = self._ft_num(dec, p[off])
+        out["messages"] = []
+        for i in range(FT_MSG_N):
+            o = FT_MSG + i * FT_MSG_SIZE
+            out["messages"].append({"function": pick(FT_FUNCS, p[o]), "response": pick(FT_RESPONSES, p[o + 1]),
+                                    "code": self._ft_digits(p[o + FT_MSG_CODE:o + FT_MSG_CODE + FT_MSG_CODE_MAX])})
+        for key, o in FT_PTT.items():
+            out[key] = {"id": self._ft_digits(p[o:o + FT_PTT_MAX]), "standard": pick(FT_STANDARDS, p[o + 0x10]), "tone_long": self._ft_num(FT_TONE[0], p[o + 0x11])}
+        out["special_calls"] = []
+        for i in range(FT_SC_N):
+            o = FT_SC + i * FT_SC_SIZE
+            out["special_calls"].append({
+                "call_type": pick(FT_CALLS, p[o]), "other_side_code": self._ft_digits(p[o + 1:o + 1 + FT_SC_OTHER_MAX]),
+                "delimiter": pick(FT_DELIMS, p[o + 6]), "standard": pick(FT_STANDARDS, p[o + 7]), "tone_long": self._ft_num(FT_TONE[0], p[o + 8]),
+                "data_code": self._ft_digits(p[o + FT_SC_DATA:o + FT_SC_DATA + FT_SC_DATA_MAX]), "name": self._ft_text(p[o + FT_SC_NAME:o + FT_SC_NAME + 16])})
+        return out
+
+    @staticmethod
+    def _ft_pick(names, v, what):
+        table = {n: b for b, n in names.items()}
+        if not isinstance(v, str) or v not in table:
+            raise PlanError(f"five_tone: {what} must be one of {', '.join(table)}")
+        return table[v]
+
+    @staticmethod
+    def _ft_number(spec, v, what):
+        enc, text = (spec[2], spec[3]) if len(spec) == 4 else (spec[1], spec[2])
+        b = None if isinstance(v, bool) or not isinstance(v, int) else enc(v)
+        if b is None:
+            raise PlanError(f"five_tone: {what} must be {text}")
+        return b
+
+    @staticmethod
+    def _ft_put_digits(p, o, width, v, what, lo=0):
+        if not isinstance(v, str) or not lo <= len(v) <= width or any(c not in FT_SYMBOLS for c in v):
+            raise PlanError(f"five_tone: {what} must be {lo} to {width} symbols from 0-9 and A-F")
+        p[o:o + width] = bytes(FT_SYMBOLS.index(c) for c in v).ljust(width, b"\xff")
+
+    def apply_five_tone(self, doc):
+        """Make the Five Tone settings equal `doc`; only changed fields are written, a refused edit changes nothing."""
+        if not isinstance(doc, dict):
+            raise PlanError("five_tone must be an object")
+        extra = set(doc) - set(FT_KEYS)
+        if extra:
+            raise PlanError(f"five_tone: unknown field(s) {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(TT_BLOCK):
+            raise PlanError("this image has no Five Tone block (0x03)")
+        cur = self.decode_five_tone()
+        p = self.img.page(TT_BLOCK)
+        saved = bytes(p)
+
+        def fields(o, new, old, spec, what):
+            """Write the fields of one entry that differ from the old one. spec: key -> (offset, writer)."""
+            for k, (off, put) in spec.items():
+                if old is None or not _same(new[k], old[k]):
+                    put(o + off, new[k], f"{what} {k}")
+
+        pick = lambda names: lambda off, v, w: p.__setitem__(off, self._ft_pick(names, v, w))
+        tone = lambda off, v, w: p.__setitem__(off, self._ft_number(FT_TONE, v, w))
+        digits = lambda width, lo=0: lambda off, v, w: self._ft_put_digits(p, off, width, v, w, lo)
+
+        def name(off, v, w):
+            if not isinstance(v, str) or len(v) > 16 or not all(0x20 <= ord(c) <= 0x7E for c in v):
+                raise PlanError(f"five_tone: {w} must be up to 16 printable ASCII characters")
+            p[off:off + 16] = v.encode("ascii").ljust(16, b"\x00")
+        try:
+            for key, v in doc.items():
+                if key not in ("messages", "bot", "eot", "special_calls") and _same(v, cur[key]):
+                    continue                                    # unchanged values are never re-validated or rewritten
+                if key == "self_id":
+                    self._ft_put_digits(p, FT_SELF, FT_SELF_MAX, v, "self_id", 1)
+                elif key == "decode_standard":
+                    p[FT_STD] = self._ft_pick(FT_STANDARDS, v, key)
+                elif key == "decode_response":
+                    p[FT_RESP] = self._ft_pick(FT_RESPONSES, v, key)
+                elif key in FT_NUMS:
+                    p[FT_NUMS[key][0]] = self._ft_number(FT_NUMS[key], v, key)
+                elif key == "messages":
+                    if not isinstance(v, list) or len(v) != FT_MSG_N:
+                        raise PlanError(f"five_tone: messages needs exactly {FT_MSG_N} entries")
+                    for i, e in enumerate(v):
+                        if not isinstance(e, dict) or set(e) != FT_MSG_KEYS:
+                            raise PlanError(f"five_tone: message {i + 1} needs function, response and code")
+                        fields(FT_MSG + i * FT_MSG_SIZE, e, cur["messages"][i], {"function": (0, pick(FT_FUNCS)), "response": (1, pick(FT_RESPONSES)),
+                               "code": (FT_MSG_CODE, digits(FT_MSG_CODE_MAX, 1))}, f"message {i + 1}")
+                elif key in FT_PTT:
+                    if not isinstance(v, dict) or set(v) != FT_PTT_KEYS:
+                        raise PlanError(f"five_tone: {key} needs id, standard and tone_long")
+                    fields(FT_PTT[key], v, cur[key], {"id": (0, digits(FT_PTT_MAX)), "standard": (0x10, pick(FT_STANDARDS)), "tone_long": (0x11, tone)}, key)
+                elif key == "special_calls":
+                    if not isinstance(v, list) or len(v) != FT_SC_N:
+                        raise PlanError(f"five_tone: special_calls needs exactly {FT_SC_N} entries")
+                    for i, e in enumerate(v):
+                        if not isinstance(e, dict) or set(e) != FT_SC_KEYS:
+                            raise PlanError(f"five_tone: special call {i + 1} needs call_type, other_side_code, delimiter, standard, tone_long, data_code and name")
+                        fields(FT_SC + i * FT_SC_SIZE, e, cur["special_calls"][i], {
+                            "call_type": (0, pick(FT_CALLS)), "other_side_code": (1, digits(FT_SC_OTHER_MAX)), "delimiter": (6, pick(FT_DELIMS)),
+                            "standard": (7, pick(FT_STANDARDS)), "tone_long": (8, tone), "data_code": (FT_SC_DATA, digits(FT_SC_DATA_MAX)),
+                            "name": (FT_SC_NAME, name)}, f"special call {i + 1}")
         except Exception:
             p[:] = saved
             raise
@@ -1531,6 +1696,7 @@ class Codeplug:
             "aprs": self.decode_aprs(),
             "dtmf": self.decode_dtmf(),
             "two_tone": self.decode_two_tone(),
+            "five_tone": self.decode_five_tone(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -1540,7 +1706,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -1576,6 +1742,8 @@ class Codeplug:
             self.apply_dtmf(doc["dtmf"])
         if "two_tone" in doc:
             self.apply_two_tone(doc["two_tone"])
+        if "five_tone" in doc:
+            self.apply_five_tone(doc["five_tone"])
         if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
             self.apply_aprs(doc["aprs"])
 

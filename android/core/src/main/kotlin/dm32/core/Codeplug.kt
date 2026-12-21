@@ -105,6 +105,30 @@ class Codeplug(val img: Image) {
         val TT_REPLIES: Map<Int, String> = mapOf(0 to "no", 1 to "yes", 0xFF to "no")      // a radio pads an unused row with 0xFF
         val TT_TYPES: Map<Int, String> = mapOf(0 to "dual", 1 to "single", 0xFE to "dual")  // a radio marks dual tone with 0xFE
         val TT_KEYS = TT_TIME.map { it.key } + TT_FREQ.map { it.first } + listOf("idle_ack", "side_tone", "auto_reset", "decode", "encode")
+        // Five Tone (the same block 0x03, from 0x730). Digit fields hold one symbol per byte (0-9 and A-F as 0 to 15) with 0xFF after the last.
+        const val FT_SELF = 0x730; const val FT_STD = 0x735; const val FT_RESP = 0x736; const val FT_SELF_MAX = 5
+        const val FT_MSG = 0x750; const val FT_MSG_N = 8; const val FT_MSG_SIZE = 16; const val FT_MSG_CODE = 2; const val FT_MSG_CODE_MAX = 12
+        val FT_PTT = listOf("bot" to 0x7D0, "eot" to 0x7F0)                 // 16 digit bytes, then standard (+0x10) and tone length (+0x11)
+        const val FT_PTT_MAX = 16
+        const val FT_SC = 0x820; const val FT_SC_N = 32; const val FT_SC_SIZE = 0x30; const val FT_SC_OTHER_MAX = 5
+        const val FT_SC_DATA = 0x10; const val FT_SC_DATA_MAX = 16; const val FT_SC_NAME = 0x20
+        const val FT_SYMBOLS = "0123456789ABCDEF"
+        val FT_STANDARDS: Map<Int, String> = mapOf(0 to "zvei1", 1 to "zvei2", 2 to "zvei3", 3 to "ccir1", 4 to "ccir2", 5 to "ccir3", 6 to "eea", 7 to "eia")
+        val FT_RESPONSES: Map<Int, String> = mapOf(0 to "none", 1 to "alert_tone", 2 to "alert_tone_and_ack")
+        val FT_FUNCS: Map<Int, String> = mapOf(0 to "squelch", 1 to "all_call", 2 to "emergency_alarm", 3 to "stun", 4 to "kill", 5 to "wake_up", 6 to "group_call")
+        val FT_CALLS: Map<Int, String> = mapOf(0xFF to "off", 0 to "ani", 1 to "data")
+        val FT_DELIMS: Map<Int, String> = mapOf(0 to "none") + "ABCDEF".mapIndexed { i, c -> (i + 1) to c.toString() }.toMap()
+        class FtNum(val key: String, val off: Int, val dec: (Int) -> Int?, val enc: (Int) -> Int?, val what: String)
+        val FT_NUMS = listOf(
+            FtNum("pre_carrier", 0x73A, { b -> if (b in 15..109) (b - 9) * 50 else null }, { v -> if (v % 50 == 0 && v in 300..5000) v / 50 + 9 else null }, "300 to 5000 ms in steps of 50"),
+            FtNum("auto_reset", 0x73B, { b -> if (b >= 1) b else null }, { v -> if (v in 1..255) v else null }, "1 to 255 seconds"),
+            FtNum("delay_after_send", 0x73C, { b -> if (b >= 1) b * 10 else null }, { v -> if (v % 10 == 0 && v in 10..2550) v / 10 else null }, "10 to 2550 ms in steps of 10"),
+            FtNum("ptt_id_pause", 0x73D, { b -> if (b == 0 || b in 5..75) b else null }, { v -> if (v == 0 || v in 5..75) v else null }, "0 (off) or 5 to 75 seconds"))
+        val FT_TONE = FtNum("tone_long", 0, { b -> if (b in 3..10) b * 10 else null }, { v -> if (v % 10 == 0 && v in 30..100) v / 10 else null }, "30 to 100 ms in steps of 10")
+        val FT_KEYS = listOf("self_id", "decode_standard", "decode_response") + FT_NUMS.map { it.key } + listOf("messages", "bot", "eot", "special_calls")
+        val FT_MSG_KEYS = setOf("function", "response", "code")
+        val FT_PTT_KEYS = setOf("id", "standard", "tone_long")
+        val FT_SC_KEYS = setOf("call_type", "other_side_code", "delimiter", "standard", "tone_long", "data_code", "name")
         val AP_KEYS = listOf("send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels")
 
         // One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
@@ -234,7 +258,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -1170,6 +1194,142 @@ class Codeplug(val img: Image) {
         if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
     }
 
+    // ================================================================ Five Tone
+    private fun ftHex(p: Page, o: Int, n: Int): String = (0 until n).joinToString("") { "%02x".format(p[o + it]) }
+
+    /** The symbols of a digit field (0xFF after the last one). Anything else decodes as raw:<hex> so nothing is lost. */
+    private fun ftDigits(p: Page, o: Int, n: Int): String {
+        val sb = StringBuilder()
+        var ended = false
+        for (i in 0 until n) {
+            val c = p[o + i]
+            if (c == 0xFF) ended = true
+            else if (c <= 0x0F && !ended) sb.append(FT_SYMBOLS[c])
+            else return "raw:" + ftHex(p, o, n)
+        }
+        return sb.toString()
+    }
+
+    private fun ftText(p: Page, o: Int): String {
+        var n = 16
+        for (i in 0 until 16) if (p[o + i] == 0 || p[o + i] == 0xFF) { n = i; break }
+        for (i in 0 until n) if (p[o + i] !in 0x20..0x7E) return "raw:" + ftHex(p, o, 16)
+        for (i in n until 16) if (p[o + i] != 0 && p[o + i] != 0xFF) return "raw:" + ftHex(p, o, 16)
+        return (0 until n).joinToString("") { p[o + it].toChar().toString() }
+    }
+
+    private fun ftNum(f: FtNum, b: Int): Any = f.dec(b) ?: "raw:$b"
+
+    /**
+     * Five Tone settings, message codes, PTT ID start and end and special calls; empty when the image has no block 0x03.
+     * Values the vendor software cannot produce decode as "raw:..." and are kept unless changed.
+     */
+    fun decodeFiveTone(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(TT_BLOCK)) return out
+        val p = img.page(TT_BLOCK)
+        fun pick(names: Map<Int, String>, b: Int): String = names[b] ?: "raw:$b"
+        out["self_id"] = ftDigits(p, FT_SELF, FT_SELF_MAX)
+        out["decode_standard"] = pick(FT_STANDARDS, p[FT_STD])
+        out["decode_response"] = pick(FT_RESPONSES, p[FT_RESP])
+        for (f in FT_NUMS) out[f.key] = ftNum(f, p[f.off])
+        val msgs = ArrayList<Any?>()
+        for (i in 0 until FT_MSG_N) {
+            val o = FT_MSG + i * FT_MSG_SIZE
+            msgs.add(linkedMapOf<String, Any?>("function" to pick(FT_FUNCS, p[o]), "response" to pick(FT_RESPONSES, p[o + 1]),
+                "code" to ftDigits(p, o + FT_MSG_CODE, FT_MSG_CODE_MAX)))
+        }
+        out["messages"] = msgs
+        for ((key, o) in FT_PTT) out[key] = linkedMapOf<String, Any?>("id" to ftDigits(p, o, FT_PTT_MAX), "standard" to pick(FT_STANDARDS, p[o + 0x10]),
+            "tone_long" to ftNum(FT_TONE, p[o + 0x11]))
+        val calls = ArrayList<Any?>()
+        for (i in 0 until FT_SC_N) {
+            val o = FT_SC + i * FT_SC_SIZE
+            calls.add(linkedMapOf<String, Any?>("call_type" to pick(FT_CALLS, p[o]), "other_side_code" to ftDigits(p, o + 1, FT_SC_OTHER_MAX),
+                "delimiter" to pick(FT_DELIMS, p[o + 6]), "standard" to pick(FT_STANDARDS, p[o + 7]), "tone_long" to ftNum(FT_TONE, p[o + 8]),
+                "data_code" to ftDigits(p, o + FT_SC_DATA, FT_SC_DATA_MAX), "name" to ftText(p, o + FT_SC_NAME)))
+        }
+        out["special_calls"] = calls
+        return out
+    }
+
+    private fun ftPick(names: Map<Int, String>, v: Any?, what: String): Int {
+        val hit = names.entries.firstOrNull { it.value == v } ?: throw PlanError("five_tone: $what must be one of ${names.values.joinToString(", ")}")
+        return hit.key
+    }
+
+    private fun ftNumber(f: FtNum, v: Any?, what: String): Int {
+        val x = if (isInt(v)) asInt(v) else null
+        return (if (x == null) null else f.enc(x)) ?: throw PlanError("five_tone: $what must be ${f.what}")
+    }
+
+    private fun ftPutDigits(p: Page, o: Int, width: Int, v: Any?, what: String, lo: Int = 0) {
+        if (v !is String || v.length !in lo..width || v.any { it !in FT_SYMBOLS })
+            throw PlanError("five_tone: $what must be $lo to $width symbols from 0-9 and A-F")
+        for (i in 0 until width) p[o + i] = if (i < v.length) FT_SYMBOLS.indexOf(v[i]) else 0xFF
+    }
+
+    private class FtField(val key: String, val off: Int, val put: (Int, Any?, String) -> Unit)
+
+    /** Make the Five Tone settings equal `ft`; only changed fields are written, a refused edit changes nothing. */
+    fun applyFiveTone(ft: Map<String, Any?>) {
+        val extra = ft.keys - FT_KEYS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("five_tone: unknown field(s) ${extra.sorted()}")
+        if (ft.isEmpty()) return
+        if (!img.has(TT_BLOCK)) throw PlanError("this image has no Five Tone block (0x03)")
+        val cur = decodeFiveTone()
+        val src = img.page(TT_BLOCK)
+        val p = Page(src.bytes(), 0, Image.PAGE)
+        val pick = { names: Map<Int, String> -> { off: Int, v: Any?, w: String -> p[off] = ftPick(names, v, w) } }
+        val tone = { off: Int, v: Any?, w: String -> p[off] = ftNumber(FT_TONE, v, w) }
+        val digits = { width: Int, lo: Int -> { off: Int, v: Any?, w: String -> ftPutDigits(p, off, width, v, w, lo) } }
+        val name = { off: Int, v: Any?, w: String ->
+            if (v !is String || v.length > 16 || v.any { it.code !in 0x20..0x7E }) throw PlanError("five_tone: $w must be up to 16 printable ASCII characters")
+            for (i in 0 until 16) p[off + i] = if (i < v.length) v[i].code else 0
+        }
+        fun fields(o: Int, new: Map<*, *>, old: Map<*, *>?, spec: List<FtField>, what: String) {
+            for (f in spec) if (old == null || !roamSame(new[f.key], old[f.key])) f.put(o + f.off, new[f.key], "$what ${f.key}")
+        }
+        for ((key, v) in ft) {
+            if (key != "messages" && key != "bot" && key != "eot" && key != "special_calls" && roamSame(v, cur[key])) continue
+            when {
+                key == "self_id" -> ftPutDigits(p, FT_SELF, FT_SELF_MAX, v, "self_id", 1)
+                key == "decode_standard" -> p[FT_STD] = ftPick(FT_STANDARDS, v, key)
+                key == "decode_response" -> p[FT_RESP] = ftPick(FT_RESPONSES, v, key)
+                FT_NUMS.any { it.key == key } -> { val f = FT_NUMS.first { it.key == key }; p[f.off] = ftNumber(f, v, key) }
+                key == "messages" -> {
+                    val list = v as? List<*>
+                    if (list == null || list.size != FT_MSG_N) throw PlanError("five_tone: messages needs exactly $FT_MSG_N entries")
+                    val old = cur["messages"].arr()
+                    val spec = listOf(FtField("function", 0, pick(FT_FUNCS)), FtField("response", 1, pick(FT_RESPONSES)), FtField("code", FT_MSG_CODE, digits(FT_MSG_CODE_MAX, 1)))
+                    for ((i, e) in list.withIndex()) {
+                        if (e !is Map<*, *> || e.keys != FT_MSG_KEYS) throw PlanError("five_tone: message ${i + 1} needs function, response and code")
+                        fields(FT_MSG + i * FT_MSG_SIZE, e, old[i].obj(), spec, "message ${i + 1}")
+                    }
+                }
+                key == "bot" || key == "eot" -> {
+                    if (v !is Map<*, *> || v.keys != FT_PTT_KEYS) throw PlanError("five_tone: $key needs id, standard and tone_long")
+                    fields(FT_PTT.first { it.first == key }.second, v, cur[key].obj(),
+                        listOf(FtField("id", 0, digits(FT_PTT_MAX, 0)), FtField("standard", 0x10, pick(FT_STANDARDS)), FtField("tone_long", 0x11, tone)), key)
+                }
+                key == "special_calls" -> {
+                    val list = v as? List<*>
+                    if (list == null || list.size != FT_SC_N) throw PlanError("five_tone: special_calls needs exactly $FT_SC_N entries")
+                    val old = cur["special_calls"].arr()
+                    val spec = listOf(FtField("call_type", 0, pick(FT_CALLS)), FtField("other_side_code", 1, digits(FT_SC_OTHER_MAX, 0)), FtField("delimiter", 6, pick(FT_DELIMS)),
+                        FtField("standard", 7, pick(FT_STANDARDS)), FtField("tone_long", 8, tone), FtField("data_code", FT_SC_DATA, digits(FT_SC_DATA_MAX, 0)),
+                        FtField("name", FT_SC_NAME, name))
+                    for ((i, e) in list.withIndex()) {
+                        if (e !is Map<*, *> || e.keys != FT_SC_KEYS)
+                            throw PlanError("five_tone: special call ${i + 1} needs call_type, other_side_code, delimiter, standard, tone_long, data_code and name")
+                        fields(FT_SC + i * FT_SC_SIZE, e, old[i].obj(), spec, "special call ${i + 1}")
+                    }
+                }
+            }
+        }
+        if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
+    }
+
     // ================================================================ APRS
     /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
     fun decodeAprs(): Doc {
@@ -1542,6 +1702,7 @@ class Codeplug(val img: Image) {
         doc["aprs"] = decodeAprs()
         doc["dtmf"] = decodeDtmf()
         doc["two_tone"] = decodeTwoTone()
+        doc["five_tone"] = decodeFiveTone()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -1572,6 +1733,7 @@ class Codeplug(val img: Image) {
         if ("zones" in doc) applyZones(doc["zones"].arr())
         if ("dtmf" in doc) applyDtmf(doc["dtmf"].obj())
         if ("two_tone" in doc) applyTwoTone(doc["two_tone"].obj())
+        if ("five_tone" in doc) applyFiveTone(doc["five_tone"].obj())
         if ("aprs" in doc) applyAprs(doc["aprs"].obj())      // last: report channels refer to channel numbers, so the channel list must be final
     }
 

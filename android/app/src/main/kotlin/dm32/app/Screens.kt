@@ -1415,6 +1415,7 @@ fun SettingsScreen(m: AppModel) {
             AprsGroup(m)
             DtmfGroup(m)
             TwoToneGroup(m)
+            FiveToneGroup(m)
             if (other.isNotEmpty()) Group("Other", "settings without a group") { other.forEach { SettingRow(m, it, settings[it]) } }
         }
     }

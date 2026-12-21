@@ -4,6 +4,7 @@ import { SETTING_HELP, SETTING_SECTIONS, SETTING_TITLES } from "../help";
 import { edit, useStore } from "../store";
 import { AprsGroup } from "./aprs";
 import { DtmfGroup } from "./dtmf";
+import { FiveToneGroup } from "./fivetone";
 import { TwoToneGroup } from "./twotone";
 import { Draft, numNorm, whole } from "./inline";
 import { Card, Field, Group, Info, Select, Switch, TextInput } from "./kit";
@@ -32,6 +33,7 @@ export function Settings() {
       <AprsGroup />
       <DtmfGroup />
       <TwoToneGroup />
+      <FiveToneGroup />
       {other.length > 0 && <Group title="Other" sub="settings this app does not group yet">{other.map(control)}</Group>}
     </div>
   );

@@ -64,6 +64,27 @@ const TT_CALLS = new Map<number, string>([[0, "none"], [1, "call_alert"], [2, "v
 const TT_REPLIES = new Map<number, string>([[0, "no"], [1, "yes"], [0xff, "no"]]);        // a radio pads an unused row with 0xFF
 const TT_TYPES = new Map<number, string>([[0, "dual"], [1, "single"], [0xfe, "dual"]]);   // a radio marks dual tone with 0xFE
 export const TT_KEYS = [...TT_TIME.map((t) => t[0]), ...TT_FREQ.map((t) => t[0]), "idle_ack", "side_tone", "auto_reset", "decode", "encode"];
+// Five Tone (the same block 0x03, from 0x730). Digit fields hold one symbol per byte (0-9 and A-F as 0 to 15) with 0xFF after the last.
+export const FT_SELF = 0x730, FT_STD = 0x735, FT_RESP = 0x736, FT_SELF_MAX = 5;
+export const FT_MSG = 0x750, FT_MSG_N = 8, FT_MSG_SIZE = 16, FT_MSG_CODE = 2, FT_MSG_CODE_MAX = 12;
+const FT_PTT: [string, number][] = [["bot", 0x7d0], ["eot", 0x7f0]];                        // 16 digit bytes, then standard (+0x10) and tone length (+0x11)
+const FT_PTT_MAX = 16;
+export const FT_SC = 0x820, FT_SC_N = 32, FT_SC_SIZE = 0x30, FT_SC_OTHER_MAX = 5, FT_SC_DATA = 0x10, FT_SC_DATA_MAX = 16, FT_SC_NAME = 0x20;
+const FT_SYMBOLS = "0123456789ABCDEF";
+const FT_STANDARDS = new Map<number, string>([[0, "zvei1"], [1, "zvei2"], [2, "zvei3"], [3, "ccir1"], [4, "ccir2"], [5, "ccir3"], [6, "eea"], [7, "eia"]]);
+const FT_RESPONSES = new Map<number, string>([[0, "none"], [1, "alert_tone"], [2, "alert_tone_and_ack"]]);
+const FT_FUNCS = new Map<number, string>([[0, "squelch"], [1, "all_call"], [2, "emergency_alarm"], [3, "stun"], [4, "kill"], [5, "wake_up"], [6, "group_call"]]);
+const FT_CALLS = new Map<number, string>([[0xff, "off"], [0, "ani"], [1, "data"]]);
+const FT_DELIMS = new Map<number, string>([[0, "none"], ...[..."ABCDEF"].map((c, i): [number, string] => [i + 1, c])]);
+interface FtNum { key: string; off: number; dec: (b: number) => number | null; enc: (v: number) => number | null; what: string }
+const FT_NUMS: FtNum[] = [
+  { key: "pre_carrier", off: 0x73a, dec: (b) => (b >= 15 && b <= 109 ? (b - 9) * 50 : null), enc: (v) => (v % 50 === 0 && v >= 300 && v <= 5000 ? v / 50 + 9 : null), what: "300 to 5000 ms in steps of 50" },
+  { key: "auto_reset", off: 0x73b, dec: (b) => (b >= 1 ? b : null), enc: (v) => (v >= 1 && v <= 255 ? v : null), what: "1 to 255 seconds" },
+  { key: "delay_after_send", off: 0x73c, dec: (b) => (b >= 1 ? b * 10 : null), enc: (v) => (v % 10 === 0 && v >= 10 && v <= 2550 ? v / 10 : null), what: "10 to 2550 ms in steps of 10" },
+  { key: "ptt_id_pause", off: 0x73d, dec: (b) => (b === 0 || (b >= 5 && b <= 75) ? b : null), enc: (v) => (v === 0 || (v >= 5 && v <= 75) ? v : null), what: "0 (off) or 5 to 75 seconds" },
+];
+const FT_TONE: FtNum = { key: "tone_long", off: 0, dec: (b) => (b >= 3 && b <= 10 ? b * 10 : null), enc: (v) => (v % 10 === 0 && v >= 30 && v <= 100 ? v / 10 : null), what: "30 to 100 ms in steps of 10" };
+export const FT_KEYS = ["self_id", "decode_standard", "decode_response", ...FT_NUMS.map((f) => f.key), "messages", "bot", "eot", "special_calls"];
 export const AP_KEYS = ["send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels"];
 
 const MODES = en(["analog", "digital", "fixed_analog", "fixed_digital"]);
@@ -149,7 +170,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -896,6 +917,127 @@ export class Codeplug {
     if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
   }
 
+  // ================================================================ Five Tone
+  private ftHex(p: Page, o: number, n: number): string { return Array.from(p.bytes(o, n), (b) => b.toString(16).padStart(2, "0")).join(""); }
+
+  /** The symbols of a digit field (0xFF after the last one). Anything else decodes as raw:<hex> so nothing is lost. */
+  private ftDigits(p: Page, o: number, n: number): string {
+    let out = "", ended = false;
+    for (let i = 0; i < n; i++) {
+      const c = p.get(o + i);
+      if (c === 0xff) ended = true;
+      else if (c <= 0x0f && !ended) out += FT_SYMBOLS[c];
+      else return "raw:" + this.ftHex(p, o, n);
+    }
+    return out;
+  }
+
+  private ftText(p: Page, o: number): string {
+    let n = 16;
+    for (let i = 0; i < 16; i++) if (p.get(o + i) === 0 || p.get(o + i) === 0xff) { n = i; break; }
+    for (let i = 0; i < n; i++) if (p.get(o + i) < 0x20 || p.get(o + i) > 0x7e) return "raw:" + this.ftHex(p, o, 16);
+    for (let i = n; i < 16; i++) if (p.get(o + i) !== 0 && p.get(o + i) !== 0xff) return "raw:" + this.ftHex(p, o, 16);
+    let out = "";
+    for (let i = 0; i < n; i++) out += String.fromCharCode(p.get(o + i));
+    return out;
+  }
+
+  private ftNum(f: FtNum, b: number): number | string { const v = f.dec(b); return v === null ? `raw:${b}` : v; }
+
+  /** Five Tone settings, message codes, PTT ID start and end and special calls; empty when the image has no block 0x03.
+   *  Values the vendor software cannot produce decode as "raw:..." and are kept unless changed. */
+  decodeFiveTone(): Doc {
+    if (!this.img.has(TT_BLOCK)) return {};
+    const p = this.img.page(TT_BLOCK);
+    const pick = (names: Map<number, string>, b: number) => names.get(b) ?? `raw:${b}`;
+    const out: Doc = { self_id: this.ftDigits(p, FT_SELF, FT_SELF_MAX), decode_standard: pick(FT_STANDARDS, p.get(FT_STD)), decode_response: pick(FT_RESPONSES, p.get(FT_RESP)) };
+    for (const f of FT_NUMS) out[f.key] = this.ftNum(f, p.get(f.off));
+    out.messages = Array.from({ length: FT_MSG_N }, (_, i) => {
+      const o = FT_MSG + i * FT_MSG_SIZE;
+      return { function: pick(FT_FUNCS, p.get(o)), response: pick(FT_RESPONSES, p.get(o + 1)), code: this.ftDigits(p, o + FT_MSG_CODE, FT_MSG_CODE_MAX) };
+    });
+    for (const [key, o] of FT_PTT) out[key] = { id: this.ftDigits(p, o, FT_PTT_MAX), standard: pick(FT_STANDARDS, p.get(o + 0x10)), tone_long: this.ftNum(FT_TONE, p.get(o + 0x11)) };
+    out.special_calls = Array.from({ length: FT_SC_N }, (_, i) => {
+      const o = FT_SC + i * FT_SC_SIZE;
+      return { call_type: pick(FT_CALLS, p.get(o)), other_side_code: this.ftDigits(p, o + 1, FT_SC_OTHER_MAX), delimiter: pick(FT_DELIMS, p.get(o + 6)),
+               standard: pick(FT_STANDARDS, p.get(o + 7)), tone_long: this.ftNum(FT_TONE, p.get(o + 8)), data_code: this.ftDigits(p, o + FT_SC_DATA, FT_SC_DATA_MAX),
+               name: this.ftText(p, o + FT_SC_NAME) };
+    });
+    return out;
+  }
+
+  private ftPick(names: Map<number, string>, v: unknown, what: string): number {
+    const b = keyOf(names, v);
+    if (b === undefined) throw new PlanError(`five_tone: ${what} must be one of ${[...names.values()].join(", ")}`);
+    return b;
+  }
+
+  private ftNumber(f: FtNum, v: unknown, what: string): number {
+    const b = isInt(v) ? f.enc(v) : null;
+    if (b === null) throw new PlanError(`five_tone: ${what} must be ${f.what}`);
+    return b;
+  }
+
+  private ftPutDigits(p: Page, o: number, width: number, v: unknown, what: string, lo = 0) {
+    if (typeof v !== "string" || v.length < lo || v.length > width || Array.from(v).some((c) => !FT_SYMBOLS.includes(c) || c.length !== 1))
+      throw new PlanError(`five_tone: ${what} must be ${lo} to ${width} symbols from 0-9 and A-F`);
+    for (let i = 0; i < width; i++) p.set(o + i, i < v.length ? FT_SYMBOLS.indexOf(v[i]) : 0xff);
+  }
+
+  /** Make the Five Tone settings equal `ft`; only changed fields are written, a refused edit changes nothing. */
+  applyFiveTone(ft: Doc) {
+    const extra = Object.keys(ft).filter((k) => !FT_KEYS.includes(k));
+    if (extra.length) throw new PlanError(`five_tone: unknown field(s) ${JSON.stringify(extra.sort())}`);
+    if (Object.keys(ft).length === 0) return;
+    if (!this.img.has(TT_BLOCK)) throw new PlanError("this image has no Five Tone block (0x03)");
+    const cur = this.decodeFiveTone();
+    const src = this.img.page(TT_BLOCK);
+    const p = new Page(src.bytes(), 0, PAGE);
+    type Put = (off: number, v: unknown, what: string) => void;
+    const pick = (names: Map<number, string>): Put => (off, v, w) => p.set(off, this.ftPick(names, v, w));
+    const tone: Put = (off, v, w) => p.set(off, this.ftNumber(FT_TONE, v, w));
+    const digits = (width: number, lo: number): Put => (off, v, w) => this.ftPutDigits(p, off, width, v, w, lo);
+    const name: Put = (off, v, w) => {
+      if (typeof v !== "string" || v.length > 16 || Array.from(v).some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) > 0x7e || ch.length !== 1))
+        throw new PlanError(`five_tone: ${w} must be up to 16 printable ASCII characters`);
+      for (let i = 0; i < 16; i++) p.set(off + i, i < v.length ? v.charCodeAt(i) : 0);
+    };
+    const keys = (o: Doc, want: string[]) => Object.keys(o).length === want.length && want.every((k) => has(o, k));
+    const isObj = (e: unknown): e is Doc => e !== null && typeof e === "object" && !Array.isArray(e);
+    const fields = (o: number, nw: Doc, old: Doc, spec: [string, number, Put][], what: string) => {
+      for (const [k, off, put] of spec) if (!same(nw[k], old[k])) put(o + off, nw[k], `${what} ${k}`);
+    };
+    for (const [key, v] of Object.entries(ft)) {
+      if (key !== "messages" && key !== "bot" && key !== "eot" && key !== "special_calls" && same(v, cur[key])) continue;   // unchanged values are never re-validated or rewritten
+      const num = FT_NUMS.find((f) => f.key === key);
+      if (key === "self_id") this.ftPutDigits(p, FT_SELF, FT_SELF_MAX, v, "self_id", 1);
+      else if (key === "decode_standard") p.set(FT_STD, this.ftPick(FT_STANDARDS, v, key));
+      else if (key === "decode_response") p.set(FT_RESP, this.ftPick(FT_RESPONSES, v, key));
+      else if (num) p.set(num.off, this.ftNumber(num, v, key));
+      else if (key === "messages") {
+        if (!Array.isArray(v) || v.length !== FT_MSG_N) throw new PlanError(`five_tone: messages needs exactly ${FT_MSG_N} entries`);
+        const spec: [string, number, Put][] = [["function", 0, pick(FT_FUNCS)], ["response", 1, pick(FT_RESPONSES)], ["code", FT_MSG_CODE, digits(FT_MSG_CODE_MAX, 1)]];
+        v.forEach((e, i) => {
+          if (!isObj(e) || !keys(e, ["function", "response", "code"])) throw new PlanError(`five_tone: message ${i + 1} needs function, response and code`);
+          fields(FT_MSG + i * FT_MSG_SIZE, e, (cur.messages as Doc[])[i], spec, `message ${i + 1}`);
+        });
+      } else if (key === "bot" || key === "eot") {
+        if (!isObj(v) || !keys(v, ["id", "standard", "tone_long"])) throw new PlanError(`five_tone: ${key} needs id, standard and tone_long`);
+        fields(FT_PTT.find((x) => x[0] === key)![1], v, cur[key], [["id", 0, digits(FT_PTT_MAX, 0)], ["standard", 0x10, pick(FT_STANDARDS)], ["tone_long", 0x11, tone]], key);
+      } else if (key === "special_calls") {
+        if (!Array.isArray(v) || v.length !== FT_SC_N) throw new PlanError(`five_tone: special_calls needs exactly ${FT_SC_N} entries`);
+        const spec: [string, number, Put][] = [["call_type", 0, pick(FT_CALLS)], ["other_side_code", 1, digits(FT_SC_OTHER_MAX, 0)], ["delimiter", 6, pick(FT_DELIMS)],
+          ["standard", 7, pick(FT_STANDARDS)], ["tone_long", 8, tone], ["data_code", FT_SC_DATA, digits(FT_SC_DATA_MAX, 0)], ["name", FT_SC_NAME, name]];
+        v.forEach((e, i) => {
+          if (!isObj(e) || !keys(e, ["call_type", "other_side_code", "delimiter", "standard", "tone_long", "data_code", "name"]))
+            throw new PlanError(`five_tone: special call ${i + 1} needs call_type, other_side_code, delimiter, standard, tone_long, data_code and name`);
+          fields(FT_SC + i * FT_SC_SIZE, e, (cur.special_calls as Doc[])[i], spec, `special call ${i + 1}`);
+        });
+      }
+    }
+    if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
+  }
+
   // ================================================================ APRS
   /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
   decodeAprs(): Doc {
@@ -1368,6 +1510,7 @@ export class Codeplug {
       aprs: this.decodeAprs(),
       dtmf: this.decodeDtmf(),
       two_tone: this.decodeTwoTone(),
+      five_tone: this.decodeFiveTone(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -1398,6 +1541,7 @@ export class Codeplug {
     if (has(doc, "zones")) this.applyZones(arr(doc.zones));
     if (has(doc, "dtmf")) this.applyDtmf(obj(doc.dtmf));
     if (has(doc, "two_tone")) this.applyTwoTone(obj(doc.two_tone));
+    if (has(doc, "five_tone")) this.applyFiveTone(obj(doc.five_tone));
     if (has(doc, "aprs")) this.applyAprs(obj(doc.aprs));   // last: report channels refer to channel numbers, so the channel list must be final
   }
 

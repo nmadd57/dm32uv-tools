@@ -181,6 +181,25 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.click("button:has-text('Undo')");
   await page.click("button:has-text('Undo')");
   check((await page.locator(ttGroup + " > summary").innerText()).includes("3 encode entries") && (await ttA.inputValue()) !== "500.5", `${name}: undo restores Two Tone`);
+  // Five Tone: change the self ID and pre-carrier inline, refuse an empty self ID, edit a message code and a special call, then undo
+  const ftGroup = "details.grp:has(> summary .t:text-is('Five Tone'))";
+  await page.locator(ftGroup + " > summary").click();
+  const ftSelf = page.locator(ftGroup + " label.f:has-text('Self ID') input");
+  await ftSelf.fill("9f");
+  check((await ftSelf.inputValue()) === "9F" && (await page.locator(ftGroup + " .err-text").count()) === 0, `${name}: Five Tone shows the new self ID in capitals`);
+  await page.locator(ftGroup + " label.f:has-text('Pre-carrier') select").selectOption("450");
+  await ftSelf.fill("");
+  check((await page.locator(ftGroup + " .err-text").count()) > 0, `${name}: Five Tone refuses an empty self ID`);
+  await ftSelf.fill("9f");
+  await page.locator(ftGroup + " summary:has(.t:text-is('Message codes'))").click();
+  await page.locator(ftGroup + " summary:has(.t:text-is('Message 1'))").click();
+  await page.locator(ftGroup + " label.f:has-text('Code') input").first().fill("a1b2");
+  await page.locator(ftGroup + " summary:has(.t:text-is('Special calls'))").click();
+  await page.locator(ftGroup + " summary:has(.t:text-is('Call 4'))").click();
+  await page.locator(ftGroup + " label.f:has-text('Call type') select").nth(3).selectOption("ani");
+  check((await page.locator(ftGroup + " > summary").innerText()).includes("4 special calls"), `${name}: Five Tone counts the added special call`);
+  for (let i = 0; i < 4; i++) await page.click("button:has-text('Undo')");
+  check((await ftSelf.inputValue()) === "24680" && (await page.locator(ftGroup + " > summary").innerText()).includes("3 special calls"), `${name}: undo restores Five Tone`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

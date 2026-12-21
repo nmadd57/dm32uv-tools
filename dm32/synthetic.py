@@ -37,8 +37,36 @@ def _blank(raw):
                 raw[o + 0x41 + r * 4:o + 0x45 + r * 4] = bytes.fromhex("ff000000")
             raw[o + 0x220:o + 0x240] = "Encode 1".encode("utf-16-le").ljust(32, b"\x00")
             raw[o + 0x242:o + 0x246] = bytes.fromhex("8813 1027")
+            # Five Tone as the vendor software creates it: header, eight message codes, empty PTT IDs, 32 special calls
+            raw[o + 0x730:o + 0x740] = bytes.fromhex("01020304 05 00 00 000000 0f 0a 01 00 01 00")
+            for i in range(8):
+                m = o + 0x750 + i * 16
+                raw[m:m + 16] = bytes([i % 7, 0]) + bytes([i + 1]) + b"\xff" * 11 + b"\x00\x00"
+            for a in (0x7D0, 0x7F0):
+                raw[o + a:o + a + 16] = b"\xff" * 16
+                raw[o + a + 0x10:o + a + 0x12] = bytes([0, 7])
+            for i in range(32):
+                c = o + 0x820 + i * 0x30
+                raw[c:c + 0x30] = bytes.fromhex("ff 01ffffffff 00 00 03") + bytes(7) + b"\x01" + b"\xff" * 15 + b"1" + bytes(15)
         if pid == 0x02:                                   # fake calibration
             raw[o:o + 0xFFF] = bytes(rnd.randrange(256) for _ in range(0xFFF))
+
+
+def _five_tone():
+    """A fictional Five Tone setup: all eight message codes, both PTT IDs and three special calls; the rest stays as created."""
+    funcs = ["squelch", "all_call", "emergency_alarm", "stun", "kill", "wake_up", "group_call", "squelch"]
+    resp = ["alert_tone", "none", "none", "alert_tone_and_ack", "alert_tone_and_ack", "alert_tone_and_ack", "none", "alert_tone"]
+    codes = ["12345", "9A", "0F0F", "ABCDEF123456", "7", "ED", "314159", "2718"]
+    off = {"call_type": "off", "other_side_code": "1", "delimiter": "none", "standard": "zvei1", "tone_long": 30, "data_code": "1", "name": "1"}
+    calls = [dict(off) for _ in range(32)]
+    calls[0] = {"call_type": "ani", "other_side_code": "4F2", "delimiter": "C", "standard": "ccir2", "tone_long": 70, "data_code": "1", "name": "Alpha"}
+    calls[1] = {"call_type": "data", "other_side_code": "12345", "delimiter": "none", "standard": "eia", "tone_long": 100, "data_code": "0123456789ABCDEF", "name": "TEST DATA CALL 16"[:16]}
+    calls[2] = {"call_type": "ani", "other_side_code": "A", "delimiter": "F", "standard": "zvei3", "tone_long": 40, "data_code": "9", "name": ""}
+    return {"self_id": "24680", "decode_standard": "ccir1", "decode_response": "alert_tone", "pre_carrier": 500, "auto_reset": 20,
+            "delay_after_send": 250, "ptt_id_pause": 15,
+            "messages": [{"function": f, "response": r, "code": c} for f, r, c in zip(funcs, resp, codes)],
+            "bot": {"id": "13579", "standard": "zvei2", "tone_long": 60}, "eot": {"id": "02468ACE02468ACE", "standard": "eea", "tone_long": 90},
+            "special_calls": calls}
 
 
 def _document():
@@ -108,6 +136,7 @@ def _document():
                      "encode": [{"name": "Alpha", "type": "dual", "first": 600.1, "second": 1200.0},
                                 {"name": "Beta", "type": "single", "first": 888.8, "second": 1000.0},
                                 {"name": "Gamma", "type": "dual", "first": 321.7, "second": 928.1}]},
+        "five_tone": _five_tone(),
         "aprs": {"send_interval": 120, "fixed_beacon": True, "latitude": "10.500000", "latitude_dir": "N", "longitude": "20.250000", "longitude_dir": "E",
                  "repeater_delay": 300, "call_type": "group", "upload_id": 2400001, "report_channels": [2, 5, 0, 0, 0, 0, 0, 0]},
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],
