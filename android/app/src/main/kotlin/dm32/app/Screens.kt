@@ -1412,6 +1412,7 @@ fun SettingsScreen(m: AppModel) {
                 if (present.isNotEmpty()) Group(title, hint) { present.forEach { SettingRow(m, it, settings[it]) } }
             }
             if ((m.doc!!["one_key"] as? Map<*, *>)?.isNotEmpty() == true) OneKeyGroup(m)
+            AprsGroup(m)
             if (other.isNotEmpty()) Group("Other", "settings without a group") { other.forEach { SettingRow(m, it, settings[it]) } }
         }
     }

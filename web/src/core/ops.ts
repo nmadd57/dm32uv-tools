@@ -78,6 +78,8 @@ export function removeChannels(doc: Doc, numbers: number[]): string[] {
       item.channels = (Array.isArray(item.channels) ? item.channels : []).map((c: number) => newnum.get(c)).filter((c: number | undefined) => c !== undefined);
     }
   }
+  const ap = doc.aprs as Doc | undefined;                        // APRS report channels: a removed channel becomes "current channel" (0)
+  if (ap && Array.isArray(ap.report_channels)) ap.report_channels = (ap.report_channels as number[]).map((c) => (c ? (newnum.get(c) ?? 0) : 0));
   renumber(doc);
   return removed;
 }

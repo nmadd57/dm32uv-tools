@@ -83,6 +83,8 @@ def _document():
                                  {"index": 3, "name": "Site East", "rx": 438.2, "tx": 433.2, "color_code": 7, "slot": 1}],
                     "zones": [{"index": 1, "name": "Region A", "channels": [1, 2]},
                               {"index": 2, "name": "Region B", "channels": [3, 2, 1]}]},
+        "aprs": {"send_interval": 120, "fixed_beacon": True, "latitude": "10.500000", "latitude_dir": "N", "longitude": "20.250000", "longitude_dir": "E",
+                 "repeater_delay": 300, "call_type": "group", "upload_id": 2400001, "report_channels": [2, 5, 0, 0, 0, 0, 0, 0]},
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],
         "talk_groups": [{"index": 1, "name": TG_LOCAL, "id": 4001, "type": "group"},
                         {"index": 2, "name": TG_WORLD, "id": 91, "type": "group"},

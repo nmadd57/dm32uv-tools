@@ -86,6 +86,11 @@ object Ops {
                 val m = item.obj()
                 m["channels"] = ArrayList<Any?>(((m["channels"] as? List<*>) ?: emptyList<Any?>()).mapNotNull { newnum[asInt(it)] })
             }
+        (doc["aprs"] as? MutableMap<String, Any?>)?.let { a ->          // APRS report channels: a removed channel becomes "current channel" (0)
+            (a["report_channels"] as? List<*>)?.let { rc ->
+                a["report_channels"] = ArrayList<Any?>(rc.map { c -> val n = asInt(c) ?: 0; if (n == 0) 0 else (newnum[n] ?: 0) })
+            }
+        }
         renumber(doc)
         return removed
     }

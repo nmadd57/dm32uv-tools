@@ -11,7 +11,7 @@ order: 5
 
 **Which firmware versions?** Developed against firmware reporting `DM32.NRF.01.049`, and compatible with the layout described for `DM32.01.01.046` in public documentation. If yours differs, read-only actions are still safe; take a backup before any write.
 
-**Can it replace the vendor software completely?** For channels, zones, talk groups, scan lists, receive groups, radio IDs, most radio settings, contacts and the start-up picture, yes. Some less common settings (APRS, menus and a few others) are not decoded yet; they are carried through untouched.
+**Can it replace the vendor software completely?** For channels, zones, talk groups, scan lists, receive groups, radio IDs, most radio settings, contacts and the start-up picture, yes. Some less common settings (menus and a few others) are not decoded yet; they are carried through untouched.
 
 **Does it change firmware?** No. See [Firmware](#/docs/firmware).
 

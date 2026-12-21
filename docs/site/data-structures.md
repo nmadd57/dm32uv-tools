@@ -82,4 +82,23 @@ See [Contacts](#/docs/contacts) for the user-facing rules and the [memory map](#
 ## Unknown and derived
 
 - Bandwidth polarity, the DMR ID index base and several settings were written down from public documentation and later checked against what a real radio displays; anything unverified is carried through untouched.
-- Rarely used areas (APRS tables, menu configuration, the other key maps) are not decoded.
+- Rarely used areas (menu configuration, the other key maps) are not decoded. The APRS fields inside the settings block are decoded; see below.
+
+## APRS (inside the settings block)
+
+The APRS settings sit in block `0x04` after the ordinary settings. Offsets below are within the block and were confirmed by changing one field at a time in the vendor software and comparing its saved files; the bytes at `0x303`-`0x305` and `0x31A`-`0x31F` are unknown and are never written.
+
+| Offset | Size | Meaning |
+|---|---|---|
+| `0x301` | 1 | Scheduled send interval, in units of 30 seconds (0 = off) |
+| `0x302` | 1 | Bit 0: fixed beacon on. Other bits are kept as they are |
+| `0x306` | 9 | Latitude as ASCII text, for example `12.345678`, padded with zeros |
+| `0x30F` | 1 | Latitude hemisphere, ASCII `N` or `S` (zero when unset) |
+| `0x310` | 9 | Longitude as ASCII text, for example `123.45678` |
+| `0x319` | 1 | Longitude hemisphere, ASCII `E` or `W` (zero when unset) |
+| `0x320` | 16 | Eight report channels, each a 16-bit little-endian **channel number** (1-based; 0 = the current channel) |
+| `0x330` | 1 | Repeater active delay in units of 100 ms (0 = off) |
+| `0x331` | 1 | Bit 0: call type, 1 = group, 0 = private |
+| `0x332` | 3 | Upload DMR ID, 24-bit **little-endian** |
+
+Report channels are channel numbers, so removing a channel clears or renumbers them like zone and scan-list members. A radio fresh from the factory has a send interval of 0, the fixed beacon bit set, unset hemispheres and an upload ID of 456.

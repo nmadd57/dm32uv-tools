@@ -65,6 +65,15 @@ class Codeplug(val img: Image) {
         const val RC_COUNT_AT = 0xFF0
         const val ROAM_TIMER_MIN = 1
         const val ROAM_TIMER_MAX = 255
+        // APRS (settings block 0x04, confirmed against the vendor software's saved files): send interval seconds/30 at 0x301
+        // (0 = off), fixed beacon bit 0 of 0x302, latitude 9 ASCII chars at 0x306 + direction at 0x30F, longitude 9 chars at
+        // 0x310 + direction at 0x319, eight uint16 LE report channels (1-based channel numbers, 0 = current channel) at 0x320,
+        // repeater delay ms/100 at 0x330, call type bit 0 of 0x331, upload ID 24-bit little-endian at 0x332.
+        // 0x303-0x305 and 0x31A-0x31F are unknown and never written.
+        const val AP_SEND = 0x301; const val AP_BEACON = 0x302; const val AP_LAT = 0x306; const val AP_LAT_DIR = 0x30F
+        const val AP_LON = 0x310; const val AP_LON_DIR = 0x319; const val AP_REPORT = 0x320; const val AP_REPORTS = 8
+        const val AP_DELAY = 0x330; const val AP_CALL = 0x331; const val AP_UPLOAD = 0x332; const val AP_TEXT = 9
+        val AP_KEYS = listOf("send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels")
 
         // One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
         // the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
@@ -193,7 +202,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -887,6 +896,103 @@ class Codeplug(val img: Image) {
         }
     }
 
+    // ================================================================ APRS
+    /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
+    fun decodeAprs(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(SET_BLOCK)) return out
+        val p = img.page(SET_BLOCK)
+        fun text(o: Int): String {
+            val b = p.bytes(o, AP_TEXT)
+            val n = b.indexOf(0.toByte()).let { if (it < 0) b.size else it }
+            return String(CharArray(n) { i -> val c = b[i].toInt() and 0xFF; if (c in 32..126) c.toChar() else '?' }).trim()
+        }
+        out["send_interval"] = p[AP_SEND] * 30
+        out["fixed_beacon"] = (p[AP_BEACON] and 1) != 0
+        out["latitude"] = text(AP_LAT)
+        out["latitude_dir"] = when (p[AP_LAT_DIR]) { 0x4E -> "N"; 0x53 -> "S"; else -> null }
+        out["longitude"] = text(AP_LON)
+        out["longitude_dir"] = when (p[AP_LON_DIR]) { 0x45 -> "E"; 0x57 -> "W"; else -> null }
+        out["repeater_delay"] = p[AP_DELAY] * 100
+        out["call_type"] = if ((p[AP_CALL] and 1) != 0) "group" else "private"
+        out["upload_id"] = p[AP_UPLOAD] or (p[AP_UPLOAD + 1] shl 8) or (p[AP_UPLOAD + 2] shl 16)
+        out["report_channels"] = ArrayList<Any?>((0 until AP_REPORTS).map { p[AP_REPORT + 2 * it] or (p[AP_REPORT + 2 * it + 1] shl 8) })
+        return out
+    }
+
+    private fun coordOk(t: String, maxDeg: Int, intDigits: Int): Boolean {
+        if (!Regex("[0-9]{1,$intDigits}(\\.[0-9]{1,6})?").matches(t) || t.length > AP_TEXT) return false
+        val whole = t.substringBefore('.').toInt()
+        val frac = if ('.' in t) t.substringAfter('.') else ""
+        return whole < maxDeg || (whole == maxDeg && frac.trim('0').isEmpty())
+    }
+
+    /** Make the APRS settings equal `aprs`; only changed fields are written, a refused edit changes nothing. */
+    fun applyAprs(aprs: Map<String, Any?>) {
+        val extra = aprs.keys - AP_KEYS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("aprs: unknown field(s) ${extra.sorted()}")
+        if (aprs.isEmpty()) return
+        if (!img.has(SET_BLOCK)) throw PlanError("this image has no settings block (0x04)")
+        val cur = decodeAprs()
+        val nch = channelCount()
+        val src = img.page(SET_BLOCK)
+        val p = Page(src.bytes(), 0, Image.PAGE)
+        fun whole(v: Any?, lo: Int, hi: Int): Int? = if (isInt(v)) asInt(v)?.takeIf { it in lo..hi } else null
+        for ((key, v) in aprs) {
+            if (key != "report_channels" && roamSame(v, cur[key])) continue     // unchanged values are never re-validated or rewritten
+            when (key) {
+                "send_interval" -> {
+                    val n = whole(v, 0, 7200)
+                    if (n == null || n % 30 != 0) throw PlanError("aprs: send_interval must be 0 (off) or 30 to 7200 seconds in steps of 30")
+                    p[AP_SEND] = n / 30
+                }
+                "fixed_beacon" -> {
+                    if (v !is Boolean) throw PlanError("aprs: fixed_beacon must be true or false")
+                    p[AP_BEACON] = (p[AP_BEACON] and 0xFE) or (if (v) 1 else 0)
+                }
+                "latitude", "longitude" -> {
+                    val lat = key == "latitude"
+                    val t = v as? String
+                    if (t == null || !coordOk(t, if (lat) 90 else 180, if (lat) 2 else 3))
+                        throw PlanError("aprs: $key must be degrees as text, at most 9 characters (for example ${if (lat) "12.345678" else "123.45678"}), 0 to ${if (lat) 90 else 180}")
+                    p.put(if (lat) AP_LAT else AP_LON, t.toByteArray(Charsets.US_ASCII).copyOf(AP_TEXT))
+                }
+                "latitude_dir", "longitude_dir" -> {
+                    val lat = key == "latitude_dir"
+                    val ok = if (lat) listOf("N", "S") else listOf("E", "W")
+                    val d = v as? String
+                    if (d == null || d !in ok) throw PlanError("aprs: $key must be ${ok[0]} or ${ok[1]}")
+                    p[if (lat) AP_LAT_DIR else AP_LON_DIR] = d[0].code
+                }
+                "repeater_delay" -> {
+                    val n = whole(v, 0, 1000)
+                    if (n == null || n % 100 != 0) throw PlanError("aprs: repeater_delay must be 0 (off) or 100 to 1000 milliseconds in steps of 100")
+                    p[AP_DELAY] = n / 100
+                }
+                "call_type" -> {
+                    if (v != "private" && v != "group") throw PlanError("aprs: call_type must be private or group")
+                    p[AP_CALL] = (p[AP_CALL] and 0xFE) or (if (v == "group") 1 else 0)
+                }
+                "upload_id" -> {
+                    val n = whole(v, 0, 0xFFFFFF) ?: throw PlanError("aprs: upload_id must be a DMR ID from 0 to 16777215")
+                    p[AP_UPLOAD] = n and 0xFF; p[AP_UPLOAD + 1] = (n shr 8) and 0xFF; p[AP_UPLOAD + 2] = (n shr 16) and 0xFF
+                }
+                "report_channels" -> {
+                    val list = v as? List<*>
+                    if (list == null || list.size != AP_REPORTS) throw PlanError("aprs: report_channels needs exactly $AP_REPORTS entries")
+                    val curList = cur["report_channels"].arr()
+                    for ((i, n) in list.withIndex()) {
+                        if (roamSame(n, curList[i])) continue
+                        val c = whole(n, 0, 0xFFFF)
+                        if (c == null || c > nch) throw PlanError("aprs: report channel ${i + 1} must be 0 (current channel) or a channel number 1..$nch, got $n")
+                        p[AP_REPORT + 2 * i] = c and 0xFF; p[AP_REPORT + 2 * i + 1] = (c shr 8) and 0xFF
+                    }
+                }
+            }
+        }
+        if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
+    }
+
     // ================================================================ rx groups
     fun decodeRxGroups(): MutableList<Any?> {
         if (!img.has(RXG_BLOCK)) return ArrayList()
@@ -1159,6 +1265,7 @@ class Codeplug(val img: Image) {
         doc["vfo"] = decodeVfo()
         doc["one_key"] = decodeOneKey()
         doc["roaming"] = decodeRoaming()
+        doc["aprs"] = decodeAprs()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -1187,6 +1294,7 @@ class Codeplug(val img: Image) {
         for ((k, v) in oldNames.tables) names.tables[k + "_old"] = v
         if ("channels" in doc) applyChannels(doc["channels"].arr(), names)
         if ("zones" in doc) applyZones(doc["zones"].arr())
+        if ("aprs" in doc) applyAprs(doc["aprs"].obj())      // last: report channels refer to channel numbers, so the channel list must be final
     }
 
     // ================================================================== checks
@@ -1208,6 +1316,9 @@ class Codeplug(val img: Image) {
                 if (asInt(m)!! !in 1..rch) probs.add("roaming zone ${z["index"]} '${z["name"]}': channel $m does not exist (only $rch roaming channels)")
         if (rzn.isNotEmpty() && asInt(roam["zone"])!! !in 1..rzn.size)
             probs.add("roaming: the selected zone ${roam["zone"]} does not exist (only ${rzn.size} roaming zones)")
+        (decodeAprs()["report_channels"] as? List<*>)?.forEachIndexed { i, n ->
+            if ((asInt(n) ?: 0) > nch) probs.add("APRS report channel ${i + 1}: channel $n does not exist (only $nch channels)")
+        }
         for (sl in decodeScanLists().map { it.obj() })
             for (c in sl["channels"].arr())
                 if (asInt(c)!! > nch) probs.add("scan list ${sl["index"]} '${sl["name"]}': channel $c does not exist (only $nch channels)")

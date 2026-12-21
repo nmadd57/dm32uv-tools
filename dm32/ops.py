@@ -70,6 +70,14 @@ def remove_quick_message(doc, slot):
     doc["quick_messages"] = [{"index": i, "text": m["text"]} for i, m in enumerate(keep, 1)]
 
 
+# ------------------------------------------------------------------ APRS
+def _aprs(doc):
+    a = doc.get("aprs")
+    if not a:
+        raise PlanError("this image has no APRS settings (it has no settings block)")
+    return a
+
+
 # ------------------------------------------------------------------ roaming zones and channels
 def _roam(doc):
     return doc.setdefault("roaming", {"auto_roaming": False, "timer": 1, "zone": 1, "channels": [], "zones": []})
@@ -172,6 +180,9 @@ def remove_channels(doc, numbers):
     for sec in ("zones", "scan_lists"):
         for item in doc.get(sec, []):
             item["channels"] = [newnum[c] for c in item.get("channels", []) if c in newnum]
+    rc = (doc.get("aprs") or {}).get("report_channels")        # APRS report channels: a removed channel becomes "current channel" (0)
+    if rc:
+        doc["aprs"]["report_channels"] = [newnum.get(c, 0) if c else 0 for c in rc]
     _renumber(doc)
     return removed
 

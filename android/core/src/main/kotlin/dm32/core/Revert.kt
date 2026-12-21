@@ -6,7 +6,7 @@ package dm32.core
  * `key` of a [ItemChange] is all that is needed. Works on the document only; nothing touches a radio.
  */
 object Revert {
-    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones")
+    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones", "aprs")
     fun supported(section: String) = section in SECTIONS || section == "contacts"
 
     private fun copy(v: Any?): Any? = when (v) {
@@ -122,6 +122,20 @@ object Revert {
         }
     }
 
+    /** The APRS settings go back as they were; report channels are found again by channel name, since numbers may have shifted. */
+    @Suppress("UNCHECKED_CAST")
+    private fun revertAprs(target: Doc, ref: Doc) {
+        val r = ref["aprs"] as? Map<*, *> ?: return
+        val t = target["aprs"] as? MutableMap<String, Any?> ?: return
+        for ((k, v) in r) if (k != "report_channels") t[k as String] = copy(v)
+        val refNames = items(ref, "channels").map { it["name"] }
+        val tgtNames = items(target, "channels").map { it["name"] }
+        t["report_channels"] = ArrayList<Any?>(((r["report_channels"] as? List<*>) ?: emptyList<Any?>()).map { n ->
+            val i = asInt(n) ?: 0
+            if (i == 0) 0 else (refNames.getOrNull(i - 1)?.let { nm -> tgtNames.indexOf(nm).let { if (it >= 0) it + 1 else 0 } } ?: 0)
+        })
+    }
+
     fun item(target: Doc, ref: Doc, section: String, key: String) {
         if (section == "settings") { target["settings"] = copy(ref["settings"]); return }
         if (section == "vfo") {                                   // a VFO is put back as a whole, references and all
@@ -141,6 +155,7 @@ object Revert {
             return
         }
         if (section == "roaming") { revertRoamingSetup(target, ref); return }
+        if (section == "aprs") { revertAprs(target, ref); return }
         if (section == "roaming_channels" || section == "roaming_zones") { revertRoamingItem(target, ref, section == "roaming_channels", key); return }
         if (section !in SECTIONS) throw PlanError("this kind of change can't be undone one item at a time")
         val t = Diff.keyedSection(target, section)[key]

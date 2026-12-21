@@ -26,7 +26,7 @@ How to read the status column:
 | Option features | Display, power-on, GPS, audio and many other settings | Done for 38 settings; more exist |
 | Key function, one-key operation | What each programmable key does | Mostly. The side keys and P1/P2 (short and long press) are settings. One Touch Call (5 entries) and Fun+ (10 entries) are editable on all three platforms. Analog Call is not: the notes disagree about its field order. |
 | Transmit block | Making channels receive-only | Yes, on all three: sets the forbid-transmit flag only, so frequencies are kept. Per channel, per selection, per zone or for every channel at once, with manual allows afterwards. Each change is undoable, and blocked channels show a **No TX** flag in the list. |
-| APRS | Beacon timing and the fixed position | Not yet |
+| APRS | Beacon timing, the fixed position and the digital report settings | Yes, on all three: send interval, fixed beacon, latitude and longitude with hemispheres, repeater delay, call type, upload ID and the eight report channels. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio |
 | DMR ID | The radio's own DMR IDs | Done |
 | Talk groups | Transmit contacts | Done |
 | CSV contacts | The large contact database | Done |
@@ -62,8 +62,7 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **The APRS position.** The layout exists in the notes but is only derived, so it needs a read-only check against a real radio before any write.
-2. **DTMF and the other analog signalling tables.**
-3. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
+1. **DTMF and the other analog signalling tables.**
+2. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 
 Call recordings and the voice and font download are only worth attempting after capturing the vendor software's serial traffic for them. See [methodology](#/docs/methodology).

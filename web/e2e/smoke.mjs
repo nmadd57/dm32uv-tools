@@ -143,6 +143,19 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   check((await page.locator("details.grp:has-text('One-key operation')").innerText()).includes("321"), `${name}: the one-key entry shows its new value`);
   await page.click("button:has-text('Undo')");
   check(!(await page.locator("details.grp:has-text('One-key operation')").innerText()).includes("321"), `${name}: undo restores the one-key entry`);
+  // APRS: change the send interval and a report channel on the Settings tab, see it, then undo it
+  await page.locator("details.grp:has(summary .t:text-is('APRS')) > summary").click();
+  await page.click("button:has-text('Edit APRS')");
+  await page.locator(".dlg input[type=number]").first().fill("600");
+  await page.click(".dlg button:has-text('Save')");
+  await page.waitForSelector("text=APRS settings changed.");
+  check((await page.locator("details.grp:has(summary .t:text-is('APRS'))").innerText()).includes("every 600 s"), `${name}: APRS shows the new send interval`);
+  await page.click("button:has-text('Edit APRS')");
+  await page.locator(".dlg input[type=number]").first().fill("45");
+  check(await page.locator(".dlg button:has-text('Save')").isDisabled(), `${name}: APRS refuses a send interval that is not a multiple of 30`);
+  await page.click(".dlg button:has-text('Cancel')");
+  await page.click("button:has-text('Undo')");
+  check(!(await page.locator("details.grp:has(summary .t:text-is('APRS'))").innerText()).includes("every 600 s"), `${name}: undo restores the APRS send interval`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

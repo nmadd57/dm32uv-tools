@@ -2981,6 +2981,331 @@
      }
     }
    ]
+  },
+  {
+   "name": "aprs_vendor_example",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": 90,
+      "fixed_beacon": true,
+      "latitude": "12.345678",
+      "latitude_dir": "S",
+      "longitude": "123.45678",
+      "longitude_dir": "W",
+      "repeater_delay": 700,
+      "call_type": "group",
+      "upload_id": 1234567,
+      "report_channels": [
+       3,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_beacon_off",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "fixed_beacon": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_send_off",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_send_max",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": 7200
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_send_min",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": 30
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_delay_off",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "repeater_delay": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_delay_max",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "repeater_delay": 1000
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_call_private",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "call_type": "private"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_upload_zero",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "upload_id": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_upload_max",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "upload_id": 16777215
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_upload_le_check",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "upload_id": 65793
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_south",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": "45.5",
+      "latitude_dir": "S"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_max",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": "90",
+      "longitude": "180.00000"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_zero_pad",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": "00.000000",
+      "longitude": "00.000000",
+      "latitude_dir": "N",
+      "longitude_dir": "E"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lon_nine_chars",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "longitude": "123.45678"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_all_slots",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_last_channel",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       33,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_clear",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_remove_channel_renumbers",
+   "steps": [
+    {
+     "op": "remove_channels",
+     "args": {
+      "numbers": [
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_remove_reported_channel",
+   "steps": [
+    {
+     "op": "remove_channels",
+     "args": {
+      "numbers": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_remove_several_channels",
+   "steps": [
+    {
+     "op": "remove_channels",
+     "args": {
+      "numbers": [
+       1,
+       2,
+       5
+      ]
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -7713,6 +8038,655 @@
      "op": "add_roaming_zone",
      "args": {
       "name": "F62"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_send_not_30",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": 45
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_send_too_big",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": 7230
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_send_negative",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": -30
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_send_bool",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_send_text",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": "30"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_beacon_int",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "fixed_beacon": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_beacon_text",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "fixed_beacon": "on"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_empty",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_91",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": "91"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_90_point_1",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": "90.000001"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_seven_decimals",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": "12.3456789"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_negative",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": "-12.5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_number",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": 12.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lat_exponent",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude": "1e5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lon_181",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "longitude": "181"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lon_ten_chars",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "longitude": "123.456789"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lon_comma",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "longitude": "12,5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_lon_null",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "longitude": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_latdir_E",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude_dir": "E"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_latdir_null",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude_dir": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_latdir_lower",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "latitude_dir": "n"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_londir_N",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "longitude_dir": "N"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_londir_null",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "longitude_dir": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_delay_50",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "repeater_delay": 50
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_delay_1100",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "repeater_delay": 1100
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_delay_float",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "repeater_delay": 1000.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_delay_bool",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "repeater_delay": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_call_all",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "call_type": "all"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_call_int",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "call_type": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_call_null",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "call_type": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_upload_negative",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "upload_id": -1
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_upload_too_big",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "upload_id": 16777216
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_upload_bool",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "upload_id": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_upload_text",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "upload_id": "5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_upload_float",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "upload_id": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_short",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_long",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_text",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": "x"
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_missing_channel",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       999,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_negative",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       -1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_bool",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       true,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_text_item",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       "1",
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_report_float",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "report_channels": [
+       1.5,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "bogus": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "aprs_late_error_undoes_early_edit",
+   "steps": [
+    {
+     "update": [
+      "aprs"
+     ],
+     "values": {
+      "send_interval": 60,
+      "upload_id": -5
      }
     }
    ]

@@ -155,6 +155,14 @@ object Diff {
             out
         })
 
+        // APRS: one item with a line per differing setting
+        fun aprsItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["aprs"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { m["aprs"] = it.obj() } }
+        // report channels are channel numbers, so they are compared (and shown) by channel name, like zone members
+        fun aprsResolve(doc: Doc) = { k: String, v: Any? ->
+            if (k == "report_channels") (v as? List<*>)?.map { n -> if ((asInt(n) ?: 0) == 0) "current" else channelName(doc, n) } else v }
+        sections.add(compare("APRS", "aprs", aprsItem(left), aprsItem(right), { _, _ -> "APRS" }) { a, b -> fields(a, b, aprsResolve(left), aprsResolve(right)) })
+
         // talk groups, matched by ID and type
         sections.add(compare("Talk groups", "talk_groups", keyed(items(left, "talk_groups")) { "${it["id"]}/${it["type"]}" }, keyed(items(right, "talk_groups")) { "${it["id"]}/${it["type"]}" },
             { _, t -> "${t["name"]}  (${t["id"]})" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }, skip = setOf("index")) })

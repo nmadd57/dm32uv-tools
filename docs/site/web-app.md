@@ -47,6 +47,10 @@ The **One-key operation** group at the bottom of the Settings tab lists the five
 
 The collapsible **VFO A / VFO B** group at the top of the Channels tab lists the radio's two free-tuning channels. Tap one to change its mode (analog or digital), RX and TX frequency, tones, power and bandwidth. A VFO has no name, and the talk group of a digital VFO is set on the radio, not here. A blank TX frequency means no transmit. Switching a VFO to digital resets its color code to 1 and its time slot to TS1. VFO edits go through Review & write like any other edit, and the top-bar Undo reverts them.
 
+### APRS
+
+The collapsible **APRS** group at the bottom of the Settings tab shows the beacon and position settings. **Edit APRS…** opens a dialog with the send interval (0 turns scheduled reports off), the fixed beacon switch, the fixed latitude and longitude with their hemispheres, the repeater active delay, the call type, the upload ID and the eight report channels. A report channel is **Current channel** or one of the digital channels. The dialog refuses values the radio cannot hold, such as a send interval that is not a multiple of 30. Changes appear in **Review & write**, can be undone with the top-bar **Undo**, and show in compare. Removing a channel clears or renumbers the report channels that pointed at it.
+
 ### Roaming
 
 The collapsible **Roaming** group on the Channels tab holds the setup for roaming between repeaters. A switch turns **Auto roaming** on or off, **Timer** sets how often (1 to 255 minutes) the radio looks for a better repeater, and **Zone in use** picks the roaming zone. Below those are the **roaming channels** (a name, RX and TX frequency, colour code 0 to 15 and time slot) and the **roaming zones** (a name and up to 16 of those channels, tried in the order you tick them). Tap an item to edit it, or use **+ Roaming channel** and **+ Roaming zone**. Deleting asks for confirmation, removes a channel from every zone that listed it and renumbers the rest, and can be undone from the top bar until you write to the radio. Roaming edits show in Review & write and in compare.

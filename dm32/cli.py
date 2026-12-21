@@ -222,6 +222,40 @@ def cmd_vfo_show(a):
         print(_vfo_fmt(w, d))
 
 
+def _aprs_show(x):
+    print(f"send interval: {str(x['send_interval']) + ' s' if x['send_interval'] else 'off'}   fixed beacon: {'on' if x['fixed_beacon'] else 'off'}")
+    print(f"position: {x['latitude'] or '-'} {x['latitude_dir'] or '?'}, {x['longitude'] or '-'} {x['longitude_dir'] or '?'}")
+    print(f"digital: repeater delay {str(x['repeater_delay']) + ' ms' if x['repeater_delay'] else 'off'}   call type {x['call_type']}   upload ID {x['upload_id']}")
+    print("report channels: " + ", ".join(str(n) if n else "current" for n in x["report_channels"]))
+
+
+def cmd_aprs_show(a):
+    x = Codeplug(load(a.image)).decode_aprs()
+    if not x:
+        sys.exit("error: this image has no settings block")
+    _aprs_show(x)
+
+
+def cmd_aprs_set(a):
+    """APRS settings; position fields are text such as 12.345678."""
+    def go(d):
+        x = ops._aprs(d)
+        pairs = [("send_interval", a.send), ("fixed_beacon", None if a.beacon is None else a.beacon == "on"), ("latitude", a.lat), ("latitude_dir", a.lat_dir),
+                 ("longitude", a.lon), ("longitude_dir", a.lon_dir), ("repeater_delay", a.delay), ("call_type", a.call), ("upload_id", a.upload_id)]
+        if all(v is None for _, v in pairs) and not a.report:
+            sys.exit("error: nothing to change (see dm32 aprs set --help)")
+        for k, v in pairs:
+            if v is not None:
+                x[k] = v
+        for item in a.report or []:
+            slot, _, ch = item.partition("=")
+            if not (slot.isdigit() and ch.isdigit() and 1 <= int(slot) <= 8):
+                sys.exit(f"error: --report takes SLOT=CHANNEL with SLOT 1..8 and CHANNEL 0 for the current channel, not {item!r}")
+            x["report_channels"][int(slot) - 1] = int(ch)
+        return x
+    _aprs_show(edit(a, go))
+
+
 def _roam_show(r):
     print(f"auto roaming: {'on' if r['auto_roaming'] else 'off'}   timer: {r['timer']} min   selected zone: {r['zone']}")
     print(f"{len(r['zones'])} roaming zone(s):")
@@ -1031,6 +1065,17 @@ def main(argv=None):
     s.add_argument("--rx", type=float, metavar="MHZ"); s.add_argument("--tx", type=float, metavar="MHZ")
     s.add_argument("--mode", choices=["analog", "digital"]); s.add_argument("--power", choices=["low", "mid", "high"]); s.add_argument("--bandwidth", choices=["12.5k", "25k"])
     s.add_argument("--rx-tone", metavar="TONE|none"); s.add_argument("--tx-tone", metavar="TONE|none"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_vfo_set)
+    apr = sub.add_parser("aprs", help="APRS beacon, position and digital report settings").add_subparsers(dest="apcmd", required=True)
+    s = apr.add_parser("show", help="print the APRS settings"); s.add_argument("image"); s.set_defaults(f=cmd_aprs_show)
+    s = apr.add_parser("set", help="change APRS settings (dry run unless -o)"); s.add_argument("image")
+    s.add_argument("--send", type=int, metavar="SECONDS", help="send interval: 0 (off) or 30 to 7200 in steps of 30")
+    s.add_argument("--beacon", choices=["on", "off"], help="fixed beacon")
+    s.add_argument("--lat", metavar="DEG", help="latitude as text, e.g. 12.345678"); s.add_argument("--lat-dir", choices=["N", "S"])
+    s.add_argument("--lon", metavar="DEG", help="longitude as text, e.g. 123.45678"); s.add_argument("--lon-dir", choices=["E", "W"])
+    s.add_argument("--delay", type=int, metavar="MS", help="repeater active delay: 0 (off) or 100 to 1000 in steps of 100")
+    s.add_argument("--call", choices=["private", "group"]); s.add_argument("--upload-id", type=int, metavar="DMR_ID")
+    s.add_argument("--report", action="append", metavar="SLOT=CHANNEL", help="report channel slot 1..8 = channel number (0 = current channel); repeatable")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_aprs_set)
     rm = sub.add_parser("roam", help="roaming zones and channels").add_subparsers(dest="rcmd", required=True)
     s = rm.add_parser("show", help="print the roaming setup"); s.add_argument("image"); s.set_defaults(f=cmd_roam_show)
     s = rm.add_parser("set", help="auto roaming, timer and selected zone"); s.add_argument("image"); s.add_argument("--auto", choices=["on", "off"])

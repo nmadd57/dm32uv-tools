@@ -201,9 +201,17 @@ object PresetOps {
         val cp = Codeplug(img)
         val d = cp.export()
         for (k in PLAN) d[k] = ArrayList<Any?>()
+        setReportChannels(d, null)
         cp.apply(d)
         img.meta.remove("created")
         return img
+    }
+
+    /** APRS report channels are channel numbers, so they belong to the channel plan: they travel with it, and are cleared when it is. */
+    private fun setReportChannels(doc: Doc, from: Map<*, *>?) {
+        @Suppress("UNCHECKED_CAST")
+        val a = doc["aprs"] as? MutableMap<String, Any?> ?: return
+        a["report_channels"] = ArrayList<Any?>((from?.get("report_channels") as? List<*>) ?: List(Codeplug.AP_REPORTS) { 0 })
     }
 
     fun blankContacts(): ByteArray = ByteArray(Contacts.PAGE) { 0xFF.toByte() }
@@ -214,6 +222,7 @@ object PresetOps {
      */
     fun applyPlan(target: Doc, preset: Doc) {
         for (k in PLAN) target[k] = copy(preset[k] ?: ArrayList<Any?>())
+        setReportChannels(target, copy(preset["aprs"]) as? Map<*, *>)
         val ids = (target["radio_ids"] as? List<*>)?.size ?: 0
         for (c in target["channels"].arr()) {
             val m = c.obj()

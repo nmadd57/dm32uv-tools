@@ -25,6 +25,14 @@ export const RID_BLOCK = 0x67, QT_BLOCK = 0x0a, QT_MAX = 20, QT_MAXLEN = 127, SE
 // (name16, rx BCD4, tx BCD4, colour code, slot 0/1) from offset 0 and the channel count at 0xFF0.
 export const RZ_BLOCK = 0x65, RC_BLOCK = 0x66, RZ_HDR = 0x10, RZ_STRIDE = 33, RZ_MAX = 64, RZ_MEMBERS = 16;
 export const RC_STRIDE = 26, RC_MAX = 150, RC_COUNT_AT = 0xff0, ROAM_TIMER_MIN = 1, ROAM_TIMER_MAX = 255;
+// APRS (settings block 0x04, confirmed against the vendor software's saved files): send interval seconds/30 at 0x301
+// (0 = off), fixed beacon bit 0 of 0x302, latitude 9 ASCII chars at 0x306 + direction at 0x30F, longitude 9 chars at
+// 0x310 + direction at 0x319, eight uint16 LE report channels (1-based channel numbers, 0 = current channel) at 0x320,
+// repeater delay ms/100 at 0x330, call type bit 0 of 0x331, upload ID 24-bit little-endian at 0x332.
+// 0x303-0x305 and 0x31A-0x31F are unknown and never written.
+export const AP_SEND = 0x301, AP_BEACON = 0x302, AP_LAT = 0x306, AP_LAT_DIR = 0x30f, AP_LON = 0x310, AP_LON_DIR = 0x319, AP_REPORT = 0x320, AP_REPORTS = 8;
+export const AP_DELAY = 0x330, AP_CALL = 0x331, AP_UPLOAD = 0x332, AP_TEXT = 9;
+export const AP_KEYS = ["send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels"];
 
 const MODES = en(["analog", "digital", "fixed_analog", "fixed_digital"]);
 const POWER = en(["low", "mid", "high"]);
@@ -109,7 +117,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -139,7 +147,7 @@ export function settingRange(key: string): [number, number] | null {
 export const settingKeys = () => SET_FIELDS.map((f) => f.key);
 
 const family = (modeRaw: number) => (modeRaw === 0 || modeRaw === 2 ? "analog" : "digital");
-const isDigitalMode = (m: unknown) => m === "digital" || m === "fixed_digital";
+export const isDigitalMode = (m: unknown) => m === "digital" || m === "fixed_digital";
 
 /** name for idx if it is unique among `names`, else idx. */
 function uniqueRef(names: Map<number, string>, idx: number): string | number {
@@ -657,6 +665,99 @@ export class Codeplug {
     if (p.get(0) !== top && (top !== 0 || (p.get(0) !== 0 && p.get(0) !== 0xff))) p.set(0, top);
   }
 
+  // ================================================================ APRS
+  /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
+  decodeAprs(): Doc {
+    if (!this.img.has(SET_BLOCK)) return {};
+    const p = this.img.page(SET_BLOCK);
+    const text = (o: number) => {
+      const b = p.bytes(o, AP_TEXT);
+      const z = b.indexOf(0);
+      return Array.from(z < 0 ? b : b.subarray(0, z), (c) => (c >= 32 && c < 127 ? String.fromCharCode(c) : "?")).join("").trim();
+    };
+    const dir = (v: number, a: string, b: string) => (v === a.charCodeAt(0) ? a : v === b.charCodeAt(0) ? b : null);
+    return {
+      send_interval: p.get(AP_SEND) * 30,
+      fixed_beacon: (p.get(AP_BEACON) & 1) !== 0,
+      latitude: text(AP_LAT), latitude_dir: dir(p.get(AP_LAT_DIR), "N", "S"),
+      longitude: text(AP_LON), longitude_dir: dir(p.get(AP_LON_DIR), "E", "W"),
+      repeater_delay: p.get(AP_DELAY) * 100,
+      call_type: (p.get(AP_CALL) & 1) !== 0 ? "group" : "private",
+      upload_id: p.get(AP_UPLOAD) | (p.get(AP_UPLOAD + 1) << 8) | (p.get(AP_UPLOAD + 2) << 16),
+      report_channels: Array.from({ length: AP_REPORTS }, (_, i) => p.get(AP_REPORT + 2 * i) | (p.get(AP_REPORT + 2 * i + 1) << 8)),
+    };
+  }
+
+  private coordOk(t: string, maxDeg: number, intDigits: number): boolean {
+    if (!new RegExp(`^[0-9]{1,${intDigits}}(\\.[0-9]{1,6})?$`).test(t) || t.length > AP_TEXT) return false;
+    const [whole, frac = ""] = t.split(".");
+    return Number(whole) < maxDeg || (Number(whole) === maxDeg && frac.replace(/^0+|0+$/g, "") === "");
+  }
+
+  /** Make the APRS settings equal `aprs`; only changed fields are written, a refused edit changes nothing. */
+  applyAprs(aprs: Doc) {
+    const extra = Object.keys(aprs).filter((k) => !AP_KEYS.includes(k));
+    if (extra.length) throw new PlanError(`aprs: unknown field(s) ${JSON.stringify(extra.sort())}`);
+    if (Object.keys(aprs).length === 0) return;
+    if (!this.img.has(SET_BLOCK)) throw new PlanError(`this image has no settings block (0x${SET_BLOCK.toString(16).toUpperCase().padStart(2, "0")})`);
+    const cur = this.decodeAprs();
+    const nch = this.channelCount();
+    const src = this.img.page(SET_BLOCK);
+    const p = new Page(src.bytes(), 0, PAGE);
+    const whole = (v: unknown, lo: number, hi: number): number | null => (isInt(v) && v >= lo && v <= hi ? v : null);
+    for (const [key, v] of Object.entries(aprs)) {
+      if (key !== "report_channels" && same(v, cur[key])) continue;            // unchanged values are never re-validated or rewritten
+      switch (key) {
+        case "send_interval": {
+          const n = whole(v, 0, 7200);
+          if (n === null || n % 30 !== 0) throw new PlanError("aprs: send_interval must be 0 (off) or 30 to 7200 seconds in steps of 30");
+          p.set(AP_SEND, n / 30); break;
+        }
+        case "fixed_beacon":
+          if (typeof v !== "boolean") throw new PlanError("aprs: fixed_beacon must be true or false");
+          p.set(AP_BEACON, (p.get(AP_BEACON) & 0xfe) | (v ? 1 : 0)); break;
+        case "latitude": case "longitude": {
+          const lat = key === "latitude";
+          if (typeof v !== "string" || !this.coordOk(v, lat ? 90 : 180, lat ? 2 : 3))
+            throw new PlanError(`aprs: ${key} must be degrees as text, at most 9 characters (for example ${lat ? "12.345678" : "123.45678"}), 0 to ${lat ? 90 : 180}`);
+          const b = new Uint8Array(AP_TEXT); for (let i = 0; i < v.length; i++) b[i] = v.charCodeAt(i);
+          p.put(lat ? AP_LAT : AP_LON, b); break;
+        }
+        case "latitude_dir": case "longitude_dir": {
+          const lat = key === "latitude_dir";
+          const ok = lat ? ["N", "S"] : ["E", "W"];
+          if (typeof v !== "string" || !ok.includes(v)) throw new PlanError(`aprs: ${key} must be ${ok[0]} or ${ok[1]}`);
+          p.set(lat ? AP_LAT_DIR : AP_LON_DIR, v.charCodeAt(0)); break;
+        }
+        case "repeater_delay": {
+          const n = whole(v, 0, 1000);
+          if (n === null || n % 100 !== 0) throw new PlanError("aprs: repeater_delay must be 0 (off) or 100 to 1000 milliseconds in steps of 100");
+          p.set(AP_DELAY, n / 100); break;
+        }
+        case "call_type":
+          if (v !== "private" && v !== "group") throw new PlanError("aprs: call_type must be private or group");
+          p.set(AP_CALL, (p.get(AP_CALL) & 0xfe) | (v === "group" ? 1 : 0)); break;
+        case "upload_id": {
+          const n = whole(v, 0, 0xffffff);
+          if (n === null) throw new PlanError("aprs: upload_id must be a DMR ID from 0 to 16777215");
+          p.set(AP_UPLOAD, n & 0xff); p.set(AP_UPLOAD + 1, (n >> 8) & 0xff); p.set(AP_UPLOAD + 2, (n >> 16) & 0xff); break;
+        }
+        case "report_channels": {
+          if (!Array.isArray(v) || v.length !== AP_REPORTS) throw new PlanError(`aprs: report_channels needs exactly ${AP_REPORTS} entries`);
+          const curList = cur.report_channels as number[];
+          v.forEach((n, i) => {
+            if (same(n, curList[i])) return;
+            const c = whole(n, 0, 0xffff);
+            if (c === null || c > nch) throw new PlanError(`aprs: report channel ${i + 1} must be 0 (current channel) or a channel number 1..${nch}, got ${JSON.stringify(n)}`);
+            p.set(AP_REPORT + 2 * i, c & 0xff); p.set(AP_REPORT + 2 * i + 1, (c >> 8) & 0xff);
+          });
+          break;
+        }
+      }
+    }
+    if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
+  }
+
   // ================================================================ roaming zones and channels
   private roamFreq(b: Uint8Array): number | string | null {
     try { return decodeFreq(b); } catch (e) { if (e instanceof CodecError) return "raw:" + hex(b); throw e; }
@@ -1033,6 +1134,7 @@ export class Codeplug {
       vfo: this.decodeVfo(),
       one_key: this.decodeOneKey(),
       roaming: this.decodeRoaming(),
+      aprs: this.decodeAprs(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -1061,6 +1163,7 @@ export class Codeplug {
     for (const [k, v] of Object.entries(oldNames.tables)) names.tables[k + "_old"] = v;
     if (has(doc, "channels")) this.applyChannels(arr(doc.channels), names);
     if (has(doc, "zones")) this.applyZones(arr(doc.zones));
+    if (has(doc, "aprs")) this.applyAprs(obj(doc.aprs));   // last: report channels refer to channel numbers, so the channel list must be final
   }
 
   // ================================================================== checks
@@ -1079,6 +1182,9 @@ export class Codeplug {
       if (m < 1 || m > rch) probs.push(`roaming zone ${z.index} '${z.name}': channel ${m} does not exist (only ${rch} roaming channels)`);
     if (rzn.length > 0 && ((roam.zone as number) < 1 || (roam.zone as number) > rzn.length))
       probs.push(`roaming: the selected zone ${roam.zone} does not exist (only ${rzn.length} roaming zones)`);
+    (this.decodeAprs().report_channels as number[] | undefined)?.forEach((n, i) => {
+      if (n > nch) probs.push(`APRS report channel ${i + 1}: channel ${n} does not exist (only ${nch} channels)`);
+    });
     for (const sl of this.decodeScanLists()) for (const c of sl.channels as number[])
       if (c > nch) probs.push(`scan list ${sl.index} '${sl.name}': channel ${c} does not exist (only ${nch} channels)`);
     for (const d of this.decodeChannels()) {

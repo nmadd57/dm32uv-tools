@@ -8,6 +8,8 @@ untouched, and an unedited export -> apply cycle reproduces the image exactly.
 Layouts follow infamy/DM32-Protocol-Spec. Fields the spec marks DERIVED are
 labelled in SPEC_NOTES and surfaced by `dm32 check`.
 """
+import re
+
 from .codec import (shift_of, CodecError, decode_freq, encode_freq, decode_tone, encode_tone,
                     decode_str, encode_str, get_bits, set_bits, check_ascii)
 from .image import PAGE, ImageError
@@ -37,6 +39,14 @@ RZ_BLOCK, RC_BLOCK = 0x65, 0x66
 RZ_HDR, RZ_STRIDE, RZ_MAX, RZ_MEMBERS = 0x10, 33, 64, 16
 RC_STRIDE, RC_MAX, RC_COUNT_AT, ROAM_NAME = 26, 150, 0xFF0, 16
 ROAM_TIMER = (1, 255)
+# APRS (settings block 0x04, offsets confirmed from the vendor software's saved files): send interval seconds/30 at 0x301
+# (0 = off), fixed beacon bit 0 of 0x302, latitude 9 ASCII chars at 0x306 + direction ASCII at 0x30F, longitude 9 chars at
+# 0x310 + direction at 0x319, eight uint16 LE report channels (1-based channel numbers, 0 = current channel) at 0x320,
+# repeater delay ms/100 at 0x330, call type bit 0 of 0x331, upload ID 24-bit little-endian at 0x332. 0x303-0x305 and
+# 0x31A-0x31F are unknown and never written.
+AP_SEND, AP_BEACON, AP_LAT, AP_LAT_DIR, AP_LON, AP_LON_DIR = 0x301, 0x302, 0x306, 0x30F, 0x310, 0x319
+AP_REPORT, AP_REPORTS, AP_DELAY, AP_CALL, AP_UPLOAD, AP_TEXT = 0x320, 8, 0x330, 0x331, 0x332, 9
+AP_KEYS = ("send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels")
 # One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
 # the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
 CALL_WAY = {0: "off", 1: "analog", 2: "digital"}
@@ -482,6 +492,101 @@ class Codeplug:
                             p[o + off:o + off + size] = new
         except Exception:
             p[:] = saved                                       # a refused edit changes nothing, not even part of it
+            raise
+
+    # ================================================================ APRS
+    def decode_aprs(self):
+        """APRS settings; empty when the image has no settings block. Position fields are the text the radio stores."""
+        if not self.img.has(SET_BLOCK):
+            return {}
+        p = self.img.page(SET_BLOCK)
+
+        def text(o):
+            raw = bytes(p[o:o + AP_TEXT]).split(b"\0")[0]
+            return "".join(chr(c) if 32 <= c < 127 else "?" for c in raw).strip()
+        return {
+            "send_interval": p[AP_SEND] * 30,
+            "fixed_beacon": bool(p[AP_BEACON] & 1),
+            "latitude": text(AP_LAT), "latitude_dir": {0x4E: "N", 0x53: "S"}.get(p[AP_LAT_DIR]),
+            "longitude": text(AP_LON), "longitude_dir": {0x45: "E", 0x57: "W"}.get(p[AP_LON_DIR]),
+            "repeater_delay": p[AP_DELAY] * 100,
+            "call_type": "group" if p[AP_CALL] & 1 else "private",
+            "upload_id": int.from_bytes(bytes(p[AP_UPLOAD:AP_UPLOAD + 3]), "little"),
+            "report_channels": [int.from_bytes(bytes(p[AP_REPORT + 2 * i:AP_REPORT + 2 * i + 2]), "little") for i in range(AP_REPORTS)],
+        }
+
+    @staticmethod
+    def _coord_ok(t, max_deg, int_digits):
+        if not re.fullmatch(r"[0-9]{1,%d}(\.[0-9]{1,6})?" % int_digits, t) or len(t) > AP_TEXT:
+            return False
+        whole, _, frac = t.partition(".")
+        return int(whole) < max_deg or (int(whole) == max_deg and not frac.strip("0"))
+
+    def apply_aprs(self, doc):
+        """Make the APRS settings equal `doc`; only changed fields are written, a refused edit changes nothing."""
+        if not isinstance(doc, dict):
+            raise PlanError("aprs must be an object")
+        extra = set(doc) - set(AP_KEYS)
+        if extra:
+            raise PlanError(f"aprs: unknown field(s) {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(SET_BLOCK):
+            raise PlanError("this image has no settings block (0x04)")
+        cur = self.decode_aprs()
+        nch = self.channel_count()
+        p = self.img.page(SET_BLOCK)
+        saved = bytes(p)
+        try:
+            def whole(v, lo, hi):
+                return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
+
+            for key, v in doc.items():
+                if key != "report_channels" and _same(v, cur[key]):
+                    continue                                    # unchanged values are never re-validated or rewritten
+                if key == "send_interval":
+                    if not whole(v, 0, 7200) or v % 30:
+                        raise PlanError("aprs: send_interval must be 0 (off) or 30 to 7200 seconds in steps of 30")
+                    p[AP_SEND] = v // 30
+                elif key == "fixed_beacon":
+                    if not isinstance(v, bool):
+                        raise PlanError("aprs: fixed_beacon must be true or false")
+                    p[AP_BEACON] = (p[AP_BEACON] & 0xFE) | int(v)
+                elif key in ("latitude", "longitude"):
+                    lat = key == "latitude"
+                    if not isinstance(v, str) or not self._coord_ok(v, 90 if lat else 180, 2 if lat else 3):
+                        raise PlanError(f"aprs: {key} must be degrees as text, at most 9 characters (for example {'12.345678' if lat else '123.45678'}), 0 to {90 if lat else 180}")
+                    o = AP_LAT if lat else AP_LON
+                    p[o:o + AP_TEXT] = v.encode("ascii").ljust(AP_TEXT, b"\0")
+                elif key in ("latitude_dir", "longitude_dir"):
+                    lat = key == "latitude_dir"
+                    ok = ("N", "S") if lat else ("E", "W")
+                    if v not in ok:
+                        raise PlanError(f"aprs: {key} must be {ok[0]} or {ok[1]}")
+                    p[AP_LAT_DIR if lat else AP_LON_DIR] = ord(v)
+                elif key == "repeater_delay":
+                    if not whole(v, 0, 1000) or v % 100:
+                        raise PlanError("aprs: repeater_delay must be 0 (off) or 100 to 1000 milliseconds in steps of 100")
+                    p[AP_DELAY] = v // 100
+                elif key == "call_type":
+                    if v not in ("private", "group"):
+                        raise PlanError("aprs: call_type must be private or group")
+                    p[AP_CALL] = (p[AP_CALL] & 0xFE) | int(v == "group")
+                elif key == "upload_id":
+                    if not whole(v, 0, 0xFFFFFF):
+                        raise PlanError("aprs: upload_id must be a DMR ID from 0 to 16777215")
+                    p[AP_UPLOAD:AP_UPLOAD + 3] = v.to_bytes(3, "little")
+                elif key == "report_channels":
+                    if not isinstance(v, list) or len(v) != AP_REPORTS:
+                        raise PlanError(f"aprs: report_channels needs exactly {AP_REPORTS} entries")
+                    for i, n in enumerate(v):
+                        if _same(n, cur[key][i]):
+                            continue
+                        if not whole(n, 0, 0xFFFF) or n > nch:
+                            raise PlanError(f"aprs: report channel {i + 1} must be 0 (current channel) or a channel number 1..{nch}, got {n!r}")
+                        p[AP_REPORT + 2 * i:AP_REPORT + 2 * i + 2] = n.to_bytes(2, "little")
+        except Exception:
+            p[:] = saved
             raise
 
     def apply_channels(self, chans, names):
@@ -1151,6 +1256,7 @@ class Codeplug:
             "vfo": self.decode_vfo(),
             "one_key": self.decode_one_key(),
             "roaming": self.decode_roaming(),
+            "aprs": self.decode_aprs(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -1160,7 +1266,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "roaming", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -1192,6 +1298,8 @@ class Codeplug:
             self.apply_channels(doc["channels"], names)
         if "zones" in doc:
             self.apply_zones(doc["zones"])
+        if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
+            self.apply_aprs(doc["aprs"])
 
     # ================================================================== checks
     def check(self):
@@ -1212,6 +1320,10 @@ class Codeplug:
                     probs.append(f"roaming zone {z['index']} '{z['name']}': channel {m} does not exist (only {len(r['channels'])} roaming channels)")
         if r["zones"] and not 1 <= r["zone"] <= len(r["zones"]):
             probs.append(f"roaming: the selected zone {r['zone']} does not exist (only {len(r['zones'])} roaming zones)")
+        ap = self.decode_aprs()
+        for i, n in enumerate(ap.get("report_channels", []), 1):
+            if n > nch:
+                probs.append(f"APRS report channel {i}: channel {n} does not exist (only {nch} channels)")
         for sl in self.decode_scan_lists():
             for c in sl["channels"]:
                 if c > nch:
