@@ -199,7 +199,14 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.locator(ftGroup + " label.f:has-text('Call type') select").nth(3).selectOption("ani");
   check((await page.locator(ftGroup + " > summary").innerText()).includes("4 special calls"), `${name}: Five Tone counts the added special call`);
   for (let i = 0; i < 4; i++) await page.click("button:has-text('Undo')");
-  check((await ftSelf.inputValue()) === "24680" && (await page.locator(ftGroup + " > summary").innerText()).includes("3 special calls"), `${name}: undo restores Five Tone`);
+  // the field takes the restored value in an effect after the click returns, so wait for it instead of reading it at once
+  let ftBack = false, ftSeen = "";
+  for (let i = 0; i < 40 && !ftBack; i++) {
+    ftSeen = `${await ftSelf.inputValue()} / ${(await page.locator(ftGroup + " > summary").innerText()).replace(/\s+/g, " ")}`;
+    ftBack = ftSeen.startsWith("24680 /") && ftSeen.includes("3 special calls");
+    if (!ftBack) await page.waitForTimeout(100);
+  }
+  check(ftBack, `${name}: undo restores Five Tone (saw ${ftSeen})`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();
