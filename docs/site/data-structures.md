@@ -130,3 +130,27 @@ The DTMF block holds the sixteen stored codes, the timing and behaviour settings
 A code is one byte per character: `0` to `9` are `0x00` to `0x09`, `A` to `D` are `0x0A` to `0x0D`, `*` is `0x0E` and `#` is `0x0F`. It ends at the first byte above `0x0F`. The vendor software pads with `0xFF`; a radio may mark an unused entry as `0xFF` followed by zeros, which reads the same. A value outside the ranges above is shown as `raw:N` and left alone unless you change that field.
 
 The "Special Call" dialog's "other side code" is not in this block. Changing it changed bytes on a page of the vendor file that matches none of the radio blocks we read, so no radio location is known and the app does not edit it.
+
+## Two Tone (block 0x03)
+
+Mapped offline: every control of the vendor software's Two Tone window was set to a distinct value, then to its first and last option, and the saved files were compared. The block is not editable in the apps yet. A real radio's block matches this layout, including the header, the decode table and the encode entries.
+
+| Offset | Size | Meaning |
+|---|---|---|
+| `0x001` | 1 | Number of encode entries, 1 to 32 |
+| `0x030` | 1 | Pre-carrier time, 100 ms units, 0 to 50 (0.0 to 5.0 s) |
+| `0x031` | 1 | First tone duration, 100 ms units, 5 to 40 |
+| `0x032` | 1 | Second tone duration, 100 ms units, 5 to 40 |
+| `0x033` | 1 | Long tone duration, 100 ms units, 5 to 100 |
+| `0x034` | 1 | Interval time, 100 ms units, 0 to 20 |
+| `0x036` | 1 | Polite wait time, 100 ms units, 0 to 50 |
+| `0x037` | 4 x 2 | Tone frequencies A, B, C and D, little-endian, in tenths of a hertz, 2885 to 31068 (288.5 to 3106.8 Hz) |
+| `0x03F` | 1 | Bit 0: idle ack. Bit 1: side tone |
+| `0x040` | 1 | Auto reset time in seconds, 1 to 255 |
+| `0x041` | 4 x 4 | Decode table, four rows of four bytes: decode format, call type, reply, one unused byte |
+| `0x220` | 32 x 40 | Encode entries, 40 bytes each, up to 32 |
+
+A decode format is two letters packed into one byte: the first tone's letter in the high nibble and the second tone's in the low one, with A = 0 to D = 3. A-B is `0x01`, A-C `0x02`, B-C `0x12`, B-D `0x13` and C-A `0x20`. `0xFF` is "None" and `0x3F` is "Long D". The list in the vendor software has further "Long" options whose bytes were not seen. A call type is 0 = none, 1 = call alert, 2 = voice call alert, 3 = select call. A reply is 0 = no, 1 = yes; a radio may hold `0xFF` there for an unused row.
+
+An encode entry is a 16-character name in UTF-16LE (32 bytes), a type byte (0 = dual tone, 1 = single tone; a radio may hold `0xFE` for dual), a second byte that is not used, the first tone frequency and the second tone frequency as little-endian tenths of a hertz, and two unused bytes. A radio's entries hold the frequency itself rather than a letter, so an entry set to "A and B" holds the current A and B values. In single tone mode the vendor software greys out the second frequency but keeps its value. The entry frequencies accept the same range as A to D.
+
