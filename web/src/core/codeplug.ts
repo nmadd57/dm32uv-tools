@@ -32,6 +32,25 @@ export const RC_STRIDE = 26, RC_MAX = 150, RC_COUNT_AT = 0xff0, ROAM_TIMER_MIN =
 // 0x303-0x305 and 0x31A-0x31F are unknown and never written.
 export const AP_SEND = 0x301, AP_BEACON = 0x302, AP_LAT = 0x306, AP_LAT_DIR = 0x30f, AP_LON = 0x310, AP_LON_DIR = 0x319, AP_REPORT = 0x320, AP_REPORTS = 8;
 export const AP_DELAY = 0x330, AP_CALL = 0x331, AP_UPLOAD = 0x332, AP_TEXT = 9;
+// DTMF (block 0x06, offsets confirmed from the vendor software's saved files, which hold this block as file page 0xE):
+// sixteen 16-byte encode entries from 0x000; numeric settings at 0x100-0x104, 0x10C and 0x10E; side tone is bit 0 of 0x105;
+// the self ID is three digits at 0x106; group code, interval sign and auto answer at 0x109-0x10B; the PTT ID up, PTT ID
+// down, stun and kill codes are 16-byte strings at 0x110, 0x120, 0x130 and 0x140. A code is one byte per character
+// (0-9 = 0x00-0x09, A-D = 0x0A-0x0D, * = 0x0E, # = 0x0F) and ends at the first byte above 0x0F (0xFF padding).
+// 0x10D, 0x10F and the bytes after 0x150 are unknown and never written. The Special Call "other side code" is not in this
+// block: the vendor software keeps it outside the radio blocks we know, so it is not supported.
+export const DT_BLOCK = 0x06, DT_ENTRY = 16, DT_ENTRIES = 16, DT_CHARS = "0123456789ABCD*#";
+export const DT_SELF_ID = 0x106, DT_SIDE_TONE = 0x105, DT_PAUSE = 0x10c, DT_GROUP = 0x109, DT_SIGN = 0x10a, DT_ANSWER = 0x10b;
+export const DT_TEXT: [string, number][] = [["ptt_id_up", 0x110], ["ptt_id_down", 0x120], ["stun_code", 0x130], ["kill_code", 0x140]];
+// key, offset, value of byte 0, value per byte step, lowest byte, highest byte
+export const DT_NUM: [string, number, number, number, number, number][] = [["pre_carrier", 0x100, -450, 50, 15, 109], ["first_digit", 0x101, 100, 50, 0, 18],
+  ["send_duration", 0x102, 80, 10, 0, 192], ["send_interval", 0x103, 80, 10, 0, 192], ["auto_reset", 0x104, 0, 1, 1, 255], ["dial_min_duration", 0x10e, 25, 25, 0, 99]];
+const DT_GROUP_NAMES = new Map<number, string>([[0xff, "off"], ...Array.from("ABCD*#", (c, i): [number, string] => [0x0a + i, c])]);
+const DT_SIGN_NAMES = new Map<number, string>(Array.from("ABCD*#", (c, i): [number, string] => [0x0a + i, c]));
+const DT_ANSWER_NAMES = new Map<number, string>([[0, "off"], [1, "alert_tone"], [2, "alert_tone_and_ack"]]);
+const keyOf = (m: Map<number, string>, name: unknown): number | undefined => { for (const [b, n] of m) if (n === name) return b; return undefined; };
+export const DT_KEYS = ["side_tone", "pre_carrier", "first_digit", "send_duration", "send_interval", "auto_reset", "self_id", ...DT_TEXT.map((t) => t[0]),
+  "group_code", "interval_sign", "auto_answer", "ptt_id_pause", "dial_min_duration", "encode"];
 export const AP_KEYS = ["send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels"];
 
 const MODES = en(["analog", "digital", "fixed_analog", "fixed_digital"]);
@@ -117,7 +136,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -665,6 +684,86 @@ export class Codeplug {
     if (p.get(0) !== top && (top !== 0 || (p.get(0) !== 0 && p.get(0) !== 0xff))) p.set(0, top);
   }
 
+  // ================================================================ DTMF
+  private dtText(raw: Uint8Array): string {
+    let out = "";
+    for (const b of raw) { if (b > 0x0f) break; out += DT_CHARS[b]; }
+    return out;
+  }
+
+  /** DTMF settings and the sixteen encode entries; empty when the image has no block 0x06. Values the radio holds that
+   *  the vendor software cannot produce decode as "raw:N" so that nothing is lost or silently normalised. */
+  decodeDtmf(): Doc {
+    if (!this.img.has(DT_BLOCK)) return {};
+    const p = this.img.page(DT_BLOCK);
+    const out: Doc = { side_tone: (p.get(DT_SIDE_TONE) & 1) !== 0 };
+    for (const [key, off, base, step, lo, hi] of DT_NUM) { const b = p.get(off); out[key] = b >= lo && b <= hi ? base + step * b : `raw:${b}`; }
+    out.self_id = this.dtText(p.bytes(DT_SELF_ID, 3));
+    for (const [key, off] of DT_TEXT) out[key] = this.dtText(p.bytes(off, DT_ENTRY));
+    out.group_code = DT_GROUP_NAMES.get(p.get(DT_GROUP)) ?? `raw:${p.get(DT_GROUP)}`;
+    out.interval_sign = DT_SIGN_NAMES.get(p.get(DT_SIGN)) ?? `raw:${p.get(DT_SIGN)}`;
+    out.auto_answer = DT_ANSWER_NAMES.get(p.get(DT_ANSWER)) ?? `raw:${p.get(DT_ANSWER)}`;
+    const pause = p.get(DT_PAUSE);
+    out.ptt_id_pause = pause === 0 || (pause >= 5 && pause <= 75) ? pause : `raw:${pause}`;
+    out.encode = Array.from({ length: DT_ENTRIES }, (_, i) => this.dtText(p.bytes(i * DT_ENTRY, DT_ENTRY)));
+    return out;
+  }
+
+  private dtCode(v: unknown, maxLen: number, what: string): Uint8Array {
+    if (typeof v !== "string" || v.length > maxLen || Array.from(v).some((c) => !DT_CHARS.includes(c)))
+      throw new PlanError(`dtmf: ${what} must be up to ${maxLen} characters from 0-9, A-D, * and #`);
+    const b = new Uint8Array(maxLen).fill(0xff);
+    for (let i = 0; i < v.length; i++) b[i] = DT_CHARS.indexOf(v[i]);
+    return b;
+  }
+
+  /** Make the DTMF settings equal `dtmf`; only changed fields are written, a refused edit changes nothing. */
+  applyDtmf(dtmf: Doc) {
+    const extra = Object.keys(dtmf).filter((k) => !DT_KEYS.includes(k));
+    if (extra.length) throw new PlanError(`dtmf: unknown field(s) ${JSON.stringify(extra.sort())}`);
+    if (Object.keys(dtmf).length === 0) return;
+    if (!this.img.has(DT_BLOCK)) throw new PlanError("this image has no DTMF block (0x06)");
+    const cur = this.decodeDtmf();
+    const src = this.img.page(DT_BLOCK);
+    const p = new Page(src.bytes(), 0, PAGE);
+    const text = new Map(DT_TEXT);
+    for (const [key, v] of Object.entries(dtmf)) {
+      if (key !== "encode" && same(v, cur[key])) continue;                 // unchanged values are never re-validated or rewritten
+      const num = DT_NUM.find((n) => n[0] === key);
+      if (key === "side_tone") {
+        if (typeof v !== "boolean") throw new PlanError("dtmf: side_tone must be true or false");
+        p.set(DT_SIDE_TONE, (p.get(DT_SIDE_TONE) & 0xfe) | (v ? 1 : 0));
+      } else if (num) {
+        const [, off, base, step, lo, hi] = num;
+        if (!isInt(v) || (v - base) % step !== 0 || (v - base) / step < lo || (v - base) / step > hi)
+          throw new PlanError(`dtmf: ${key} must be ${base + step * lo} to ${base + step * hi} in steps of ${step}`);
+        p.set(off, (v - base) / step);
+      } else if (key === "self_id") {
+        if (typeof v !== "string" || v.length !== 3 || !/^[0-9]{3}$/.test(v)) throw new PlanError("dtmf: self_id must be exactly three digits");
+        p.put(DT_SELF_ID, Uint8Array.from(v, (c) => Number(c)));
+      } else if (text.has(key)) {
+        p.put(text.get(key)!, this.dtCode(v, DT_ENTRY, key));
+      } else if (key === "group_code") {
+        const b = keyOf(DT_GROUP_NAMES, v); if (b === undefined) throw new PlanError("dtmf: group_code must be off, A, B, C, D, * or #");
+        p.set(DT_GROUP, b);
+      } else if (key === "interval_sign") {
+        const b = keyOf(DT_SIGN_NAMES, v); if (b === undefined) throw new PlanError("dtmf: interval_sign must be A, B, C, D, * or #");
+        p.set(DT_SIGN, b);
+      } else if (key === "auto_answer") {
+        const b = keyOf(DT_ANSWER_NAMES, v); if (b === undefined) throw new PlanError("dtmf: auto_answer must be off, alert_tone or alert_tone_and_ack");
+        p.set(DT_ANSWER, b);
+      } else if (key === "ptt_id_pause") {
+        if (!isInt(v) || !(v === 0 || (v >= 5 && v <= 75))) throw new PlanError("dtmf: ptt_id_pause must be 0 (off) or 5 to 75 seconds");
+        p.set(DT_PAUSE, v);
+      } else if (key === "encode") {
+        if (!Array.isArray(v) || v.length !== DT_ENTRIES) throw new PlanError(`dtmf: encode needs exactly ${DT_ENTRIES} entries`);
+        const curList = cur.encode as string[];
+        v.forEach((e, i) => { if (same(e, curList[i])) return; p.put(i * DT_ENTRY, this.dtCode(e, DT_ENTRY, `encode entry ${i + 1}`)); });
+      }
+    }
+    if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
+  }
+
   // ================================================================ APRS
   /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
   decodeAprs(): Doc {
@@ -1135,6 +1234,7 @@ export class Codeplug {
       one_key: this.decodeOneKey(),
       roaming: this.decodeRoaming(),
       aprs: this.decodeAprs(),
+      dtmf: this.decodeDtmf(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -1163,6 +1263,7 @@ export class Codeplug {
     for (const [k, v] of Object.entries(oldNames.tables)) names.tables[k + "_old"] = v;
     if (has(doc, "channels")) this.applyChannels(arr(doc.channels), names);
     if (has(doc, "zones")) this.applyZones(arr(doc.zones));
+    if (has(doc, "dtmf")) this.applyDtmf(obj(doc.dtmf));
     if (has(doc, "aprs")) this.applyAprs(obj(doc.aprs));   // last: report channels refer to channel numbers, so the channel list must be final
   }
 

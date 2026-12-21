@@ -102,3 +102,31 @@ The APRS settings sit in block `0x04` after the ordinary settings. Offsets below
 | `0x332` | 3 | Upload DMR ID, 24-bit **little-endian** |
 
 Report channels are channel numbers, so removing a channel clears or renumbers them like zone and scan-list members. A radio fresh from the factory has a send interval of 0, the fixed beacon bit set, unset hemispheres and an upload ID of 456.
+
+## DTMF (block 0x06)
+
+The DTMF block holds the sixteen stored codes, the timing and behaviour settings, and four 16-character codes. Offsets were confirmed by changing every field of the vendor software's DTMF dialog and comparing its saved files, then checked against the lowest and highest option of every dropdown. The bytes at `0x10D`, `0x10F` and after `0x150`, and the analog contact names from `0x200`, are not touched.
+
+| Offset | Size | Meaning |
+|---|---|---|
+| `0x000` | 16 x 16 | The sixteen stored codes (encode entries), 16 bytes each |
+| `0x100` | 1 | Pre-carrier time: milliseconds = 50 x byte - 450 (byte 15 to 109, so 300 to 5000 ms) |
+| `0x101` | 1 | First digit time: 100 + 50 x byte ms (byte 0 to 18, so 100 to 1000 ms) |
+| `0x102` | 1 | Send duration: 80 + 10 x byte ms (byte 0 to 192, so 80 to 2000 ms) |
+| `0x103` | 1 | Send interval: 80 + 10 x byte ms (byte 0 to 192, so 80 to 2000 ms) |
+| `0x104` | 1 | Auto reset time in seconds (1 to 255) |
+| `0x105` | 1 | Bit 0: side tone. The other bits are kept as they are |
+| `0x106` | 3 | Self ID, three digits, one byte each |
+| `0x109` | 1 | Group code: `0xFF` = off, `0x0A` to `0x0F` = A, B, C, D, `*`, `#` |
+| `0x10A` | 1 | Interval sign: `0x0A` to `0x0F` = A, B, C, D, `*`, `#` |
+| `0x10B` | 1 | Auto answer: 0 = off, 1 = alert tone, 2 = alert tone and acknowledgement |
+| `0x10C` | 1 | PTT ID pause in seconds: 0 = off, otherwise 5 to 75 |
+| `0x10E` | 1 | Dial code minimum duration: 25 + 25 x byte ms (byte 0 to 99, so 25 to 2500 ms) |
+| `0x110` | 16 | PTT ID up code |
+| `0x120` | 16 | PTT ID down code |
+| `0x130` | 16 | Stun code |
+| `0x140` | 16 | Kill code |
+
+A code is one byte per character: `0` to `9` are `0x00` to `0x09`, `A` to `D` are `0x0A` to `0x0D`, `*` is `0x0E` and `#` is `0x0F`. It ends at the first byte above `0x0F`. The vendor software pads with `0xFF`; a radio may mark an unused entry as `0xFF` followed by zeros, which reads the same. A value outside the ranges above is shown as `raw:N` and left alone unless you change that field.
+
+The "Special Call" dialog's "other side code" is not in this block. Changing it changed bytes on a page of the vendor file that matches none of the radio blocks we read, so no radio location is known and the app does not edit it.

@@ -3306,6 +3306,574 @@
      }
     }
    ]
+  },
+  {
+   "name": "dtmf_vendor_example",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "side_tone": true,
+      "pre_carrier": 400,
+      "first_digit": 250,
+      "send_duration": 120,
+      "send_interval": 130,
+      "auto_reset": 16,
+      "self_id": "123",
+      "ptt_id_up": "4567",
+      "ptt_id_down": "89",
+      "stun_code": "0A",
+      "kill_code": "B",
+      "group_code": "C",
+      "interval_sign": "C",
+      "auto_answer": "alert_tone",
+      "ptt_id_pause": 8,
+      "dial_min_duration": 100,
+      "encode": [
+       "1",
+       "ABCD",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "*#0"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_maximum",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "side_tone": false,
+      "pre_carrier": 5000,
+      "first_digit": 1000,
+      "send_duration": 2000,
+      "send_interval": 2000,
+      "auto_reset": 255,
+      "self_id": "987",
+      "ptt_id_up": "0123456789ABCD*#",
+      "ptt_id_down": "0123456789ABCD*#",
+      "stun_code": "0123456789ABCD*#",
+      "kill_code": "0123456789ABCD*#",
+      "group_code": "#",
+      "interval_sign": "#",
+      "auto_answer": "alert_tone_and_ack",
+      "ptt_id_pause": 75,
+      "dial_min_duration": 2500
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_minimum",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "side_tone": false,
+      "pre_carrier": 300,
+      "first_digit": 100,
+      "send_duration": 80,
+      "send_interval": 80,
+      "auto_reset": 1,
+      "self_id": "000",
+      "ptt_id_up": "",
+      "ptt_id_down": "",
+      "stun_code": "",
+      "kill_code": "",
+      "group_code": "off",
+      "interval_sign": "A",
+      "auto_answer": "off",
+      "ptt_id_pause": 0,
+      "dial_min_duration": 25
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_side_tone_off",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "side_tone": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pre_carrier_step",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "pre_carrier": 400
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_send_duration_step",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "send_duration": 110
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_dial_min_step",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "dial_min_duration": 75
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pause_off",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_pause": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pause_five",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_pause": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_off",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "off"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_A",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "A"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_B",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "B"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_C",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "C"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_D",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "D"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_star",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "*"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_hash",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "#"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_A",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": "A"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_B",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": "B"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_C",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": "C"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_D",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": "D"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_star",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": "*"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_hash",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": "#"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_answer_off",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_answer": "off"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_answer_alert_tone",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_answer": "alert_tone"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_answer_alert_tone_and_ack",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_answer": "alert_tone_and_ack"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_self_id_zeros",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "self_id": "007"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_code_clear",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "stun_code": "",
+      "kill_code": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_code_full_length",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_up": "*#*#*#*#*#*#*#*#"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_edit_one",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       "1",
+       "ABCD",
+       "5551234",
+       "9*9",
+       "*0#",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "0123456789ABCD*#"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_clear_one",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       "1",
+       "",
+       "5551234",
+       "",
+       "*0#",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "0123456789ABCD*#"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_last_entry",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       "1",
+       "ABCD",
+       "5551234",
+       "",
+       "*0#",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "D"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_all_entries",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       "0",
+       "1",
+       "2",
+       "3",
+       "4",
+       "5",
+       "6",
+       "7",
+       "8",
+       "9",
+       "A",
+       "B",
+       "C",
+       "D",
+       "*",
+       "#"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_leaves_other_sections_alone",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_reset": 99
+     }
+    },
+    {
+     "set": [
+      "aprs",
+      "send_interval"
+     ],
+     "value": 60
+    }
+   ]
   }
  ],
  "errors": [
@@ -8687,6 +9255,859 @@
      "values": {
       "send_interval": 60,
       "upload_id": -5
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_side_tone_int",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "side_tone": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_side_tone_text",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "side_tone": "on"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pre_carrier_low",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "pre_carrier": 250
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pre_carrier_high",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "pre_carrier": 5050
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pre_carrier_step",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "pre_carrier": 310
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pre_carrier_bool",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "pre_carrier": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pre_carrier_text",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "pre_carrier": "300"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pre_carrier_float",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "pre_carrier": 400.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_first_digit_low",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "first_digit": 50
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_first_digit_high",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "first_digit": 1050
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_first_digit_step",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "first_digit": 125
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_send_duration_low",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "send_duration": 70
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_send_duration_high",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "send_duration": 2010
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_send_duration_step",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "send_duration": 85
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_send_interval_low",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "send_interval": 70
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_send_interval_high",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "send_interval": 2010
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_send_interval_step",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "send_interval": 85
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_auto_reset_zero",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_reset": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_auto_reset_high",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_reset": 256
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_auto_reset_negative",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_reset": -1
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_auto_reset_bool",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_reset": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_self_id_empty",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "self_id": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_self_id_two",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "self_id": "12"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_self_id_four",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "self_id": "1234"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_self_id_letter",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "self_id": "12A"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_self_id_number",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "self_id": 123
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_self_id_arabic_digits",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "self_id": "\u0661\u0662\u0663"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_ptt_up_too_long",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_up": "01234567890123456"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_ptt_up_bad_char",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_up": "12E"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_ptt_up_lower",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_up": "a"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_ptt_up_number",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_up": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_ptt_down_bad_char",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_down": "x"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_stun_space",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "stun_code": "1 2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_kill_null",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "kill_code": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_E",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "E"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_lower",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": "a"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_null",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_group_number",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "group_code": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_off",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": "off"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_E",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": "E"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_sign_null",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "interval_sign": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_answer_ack",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_answer": "ack"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_answer_number",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_answer": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_answer_label",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_answer": "Alert Tone"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pause_one",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_pause": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pause_four",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_pause": 4
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pause_76",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_pause": 76
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_pause_bool",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "ptt_id_pause": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_dial_min_zero",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "dial_min_duration": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_dial_min_step",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "dial_min_duration": 30
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_dial_min_high",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "dial_min_duration": 2525
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_short",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_long",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_text",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": "x"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_bad_char",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       "Z",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_entry_too_long",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       "0123456789ABCD*#0",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_encode_entry_number",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "encode": [
+       5,
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "bogus": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "dtmf_late_error_undoes_early_edit",
+   "steps": [
+    {
+     "update": [
+      "dtmf"
+     ],
+     "values": {
+      "auto_reset": 20,
+      "kill_code": "Q"
      }
     }
    ]

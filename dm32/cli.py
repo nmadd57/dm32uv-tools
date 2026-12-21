@@ -24,7 +24,7 @@ from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
 # not understood are never written.
-WRITABLE = (set(range(0x12, 0x45)) | {0x04, 0x0A, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x65, 0x66, 0x67})
+WRITABLE = (set(range(0x12, 0x45)) | {0x04, 0x06, 0x0A, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x65, 0x66, 0x67})
 PROTECTED = {0x02}
 
 
@@ -227,6 +227,46 @@ def _aprs_show(x):
     print(f"position: {x['latitude'] or '-'} {x['latitude_dir'] or '?'}, {x['longitude'] or '-'} {x['longitude_dir'] or '?'}")
     print(f"digital: repeater delay {str(x['repeater_delay']) + ' ms' if x['repeater_delay'] else 'off'}   call type {x['call_type']}   upload ID {x['upload_id']}")
     print("report channels: " + ", ".join(str(n) if n else "current" for n in x["report_channels"]))
+
+
+def _dtmf_show(x):
+    num = lambda k, unit: f"{x[k]} {unit}" if not isinstance(x[k], str) else x[k]
+    print(f"side tone: {'on' if x['side_tone'] else 'off'}   pre-carrier {num('pre_carrier', 'ms')}   first digit {num('first_digit', 'ms')}   "
+          f"duration {num('send_duration', 'ms')}   interval {num('send_interval', 'ms')}   auto reset {num('auto_reset', 's')}")
+    print(f"self ID: {x['self_id'] or '-'}   PTT ID up: {x['ptt_id_up'] or '-'}   down: {x['ptt_id_down'] or '-'}   stun: {x['stun_code'] or '-'}   kill: {x['kill_code'] or '-'}")
+    print(f"group code: {x['group_code']}   interval sign: {x['interval_sign']}   auto answer: {x['auto_answer']}   PTT ID pause: {x['ptt_id_pause']}   dial minimum: {num('dial_min_duration', 'ms')}")
+    for i, e in enumerate(x["encode"], 1):
+        if e:
+            print(f"  encode {i:2d}: {e}")
+
+
+def cmd_dtmf_show(a):
+    x = Codeplug(load(a.image)).decode_dtmf()
+    if not x:
+        sys.exit("error: this image has no DTMF block (0x06)")
+    _dtmf_show(x)
+
+
+def cmd_dtmf_set(a):
+    """DTMF settings and encode entries; codes use the characters 0-9, A-D, * and #."""
+    def go(d):
+        x = ops._dtmf(d)
+        pairs = [("side_tone", None if a.side_tone is None else a.side_tone == "on"), ("pre_carrier", a.pre_carrier), ("first_digit", a.first_digit),
+                 ("send_duration", a.send_duration), ("send_interval", a.send_interval), ("auto_reset", a.auto_reset), ("self_id", a.self_id),
+                 ("ptt_id_up", a.ptt_up), ("ptt_id_down", a.ptt_down), ("stun_code", a.stun), ("kill_code", a.kill), ("group_code", a.group),
+                 ("interval_sign", a.sign), ("auto_answer", a.answer), ("ptt_id_pause", a.pause), ("dial_min_duration", a.dial_min)]
+        if all(v is None for _, v in pairs) and not a.code:
+            sys.exit("error: nothing to change (see dm32 dtmf set --help)")
+        for k, v in pairs:
+            if v is not None:
+                x[k] = v
+        for item in a.code or []:
+            n, _, digits = item.partition("=")
+            if not (n.isdigit() and 1 <= int(n) <= 16 and "=" in item):
+                sys.exit(f"error: --code takes N=DIGITS with N 1..16 (leave DIGITS empty to clear), not {item!r}")
+            x["encode"][int(n) - 1] = digits
+        return x
+    _dtmf_show(edit(a, go))
 
 
 def cmd_aprs_show(a):
@@ -1065,6 +1105,23 @@ def main(argv=None):
     s.add_argument("--rx", type=float, metavar="MHZ"); s.add_argument("--tx", type=float, metavar="MHZ")
     s.add_argument("--mode", choices=["analog", "digital"]); s.add_argument("--power", choices=["low", "mid", "high"]); s.add_argument("--bandwidth", choices=["12.5k", "25k"])
     s.add_argument("--rx-tone", metavar="TONE|none"); s.add_argument("--tx-tone", metavar="TONE|none"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_vfo_set)
+    dt = sub.add_parser("dtmf", help="DTMF signalling settings and encode entries").add_subparsers(dest="dtcmd", required=True)
+    s = dt.add_parser("show", help="print the DTMF settings"); s.add_argument("image"); s.set_defaults(f=cmd_dtmf_show)
+    s = dt.add_parser("set", help="change DTMF settings (dry run unless -o)"); s.add_argument("image")
+    s.add_argument("--side-tone", choices=["on", "off"])
+    s.add_argument("--pre-carrier", type=int, metavar="MS", help="300 to 5000 in steps of 50")
+    s.add_argument("--first-digit", type=int, metavar="MS", help="100 to 1000 in steps of 50")
+    s.add_argument("--send-duration", type=int, metavar="MS", help="80 to 2000 in steps of 10")
+    s.add_argument("--send-interval", type=int, metavar="MS", help="80 to 2000 in steps of 10")
+    s.add_argument("--auto-reset", type=int, metavar="SECONDS", help="1 to 255")
+    s.add_argument("--self-id", metavar="DIGITS", help="exactly three digits")
+    for opt, h in (("--ptt-up", "PTT ID up code"), ("--ptt-down", "PTT ID down code"), ("--stun", "stun code"), ("--kill", "kill code")):
+        s.add_argument(opt, metavar="CODE", help=h + ", up to 16 characters from 0-9 A-D * #")
+    s.add_argument("--group", choices=["off", "A", "B", "C", "D", "*", "#"]); s.add_argument("--sign", choices=["A", "B", "C", "D", "*", "#"], help="interval sign")
+    s.add_argument("--answer", choices=["off", "alert_tone", "alert_tone_and_ack"]); s.add_argument("--pause", type=int, metavar="SECONDS", help="PTT ID pause: 0 (off) or 5 to 75")
+    s.add_argument("--dial-min", type=int, metavar="MS", help="dial code minimum duration: 25 to 2500 in steps of 25")
+    s.add_argument("--code", action="append", metavar="N=CODE", help="encode entry N (1..16); empty CODE clears it; repeatable")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_dtmf_set)
     apr = sub.add_parser("aprs", help="APRS beacon, position and digital report settings").add_subparsers(dest="apcmd", required=True)
     s = apr.add_parser("show", help="print the APRS settings"); s.add_argument("image"); s.set_defaults(f=cmd_aprs_show)
     s = apr.add_parser("set", help="change APRS settings (dry run unless -o)"); s.add_argument("image")

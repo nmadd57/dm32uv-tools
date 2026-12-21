@@ -155,6 +155,15 @@ object Diff {
             out
         })
 
+        // DTMF: one item with a line per differing setting; the sixteen encode entries are compared one by one
+        fun dtmfItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["dtmf"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { d ->
+                val flat = LinkedHashMap<String, Any?>()
+                for ((k, v) in d) if (k != "encode") flat[k as String] = v
+                ((d["encode"] as? List<*>) ?: emptyList<Any?>()).forEachIndexed { i, e -> flat["code ${i + 1}"] = e }
+                m["dtmf"] = flat
+            } }
+        sections.add(compare("DTMF", "dtmf", dtmfItem(left), dtmfItem(right), { _, _ -> "DTMF" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
         // APRS: one item with a line per differing setting
         fun aprsItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
             (doc["aprs"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { m["aprs"] = it.obj() } }

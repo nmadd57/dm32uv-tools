@@ -47,6 +47,10 @@ The **One-key operation** group at the bottom of the Settings tab lists the five
 
 The collapsible **VFO A / VFO B** group at the top of the Channels tab lists the radio's two free-tuning channels. Tap one to change its mode (analog or digital), RX and TX frequency, tones, power and bandwidth. A VFO has no name, and the talk group of a digital VFO is set on the radio, not here. A blank TX frequency means no transmit. Switching a VFO to digital resets its color code to 1 and its time slot to TS1. VFO edits go through Review & write like any other edit, and the top-bar Undo reverts them.
 
+### DTMF
+
+The collapsible **DTMF** group on the Settings tab shows the analog DTMF timing, IDs and codes, and how many of the sixteen stored codes are in use. **Edit DTMF…** opens a dialog with the side tone, the timing dropdowns, the three-digit self ID, the PTT ID up and down, stun and kill codes, the group code, interval sign, auto answer, PTT ID pause and dial minimum. **Edit stored codes…** opens the sixteen stored codes. Codes accept only `0-9`, `A-D`, `*` and `#`, at most 16 characters. A value the radio holds that the dialog's lists do not offer is shown as "(radio value N)" and kept unless you change it. Changes appear in **Review & write**, can be undone with the top-bar **Undo**, and show in compare. The vendor software's "Special Call" code is not supported.
+
 ### APRS
 
 The collapsible **APRS** group at the bottom of the Settings tab shows the beacon and position settings. **Edit APRS…** opens a dialog with the send interval (0 turns scheduled reports off), the fixed beacon switch, the fixed latitude and longitude with their hemispheres, the repeater active delay, the call type, the upload ID and the eight report channels. A report channel is **Current channel** or one of the digital channels. The dialog refuses values the radio cannot hold, such as a send interval that is not a multiple of 30. Changes appear in **Review & write**, can be undone with the top-bar **Undo**, and show in compare. Removing a channel clears or renumbers the report channels that pointed at it.

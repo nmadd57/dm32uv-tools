@@ -4,6 +4,7 @@ import { SETTING_HELP, SETTING_SECTIONS, SETTING_TITLES } from "../help";
 import { edit, useStore } from "../store";
 import { useState } from "preact/hooks";
 import { AprsGroup } from "./aprs";
+import { DtmfGroup } from "./dtmf";
 import { Card, Dialog, Field, Group, Info, Select, Switch, TextInput } from "./kit";
 
 const title = (k: string) => SETTING_TITLES[k] ?? k.replace(/_/g, " ");
@@ -28,6 +29,7 @@ export function Settings() {
       {SETTING_SECTIONS.map(([name, sub, keys]) => <Group key={name} title={name} sub={sub}>{keys.filter((k) => k in s).map(control)}</Group>)}
       {loaded.doc.one_key && Object.keys(loaded.doc.one_key).length > 0 && <OneKey doc={loaded.doc} />}
       <AprsGroup />
+      <DtmfGroup />
       {other.length > 0 && <Group title="Other" sub="settings this app does not group yet">{other.map(control)}</Group>}
     </div>
   );

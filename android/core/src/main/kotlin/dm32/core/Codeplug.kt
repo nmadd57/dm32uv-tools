@@ -73,6 +73,25 @@ class Codeplug(val img: Image) {
         const val AP_SEND = 0x301; const val AP_BEACON = 0x302; const val AP_LAT = 0x306; const val AP_LAT_DIR = 0x30F
         const val AP_LON = 0x310; const val AP_LON_DIR = 0x319; const val AP_REPORT = 0x320; const val AP_REPORTS = 8
         const val AP_DELAY = 0x330; const val AP_CALL = 0x331; const val AP_UPLOAD = 0x332; const val AP_TEXT = 9
+        // DTMF (block 0x06, offsets confirmed from the vendor software's saved files, which hold this block as file page 0xE):
+        // sixteen 16-byte encode entries from 0x000; numeric settings at 0x100-0x104, 0x10C and 0x10E; side tone is bit 0 of 0x105;
+        // the self ID is three digits at 0x106; group code, interval sign and auto answer at 0x109-0x10B; the PTT ID up, PTT ID
+        // down, stun and kill codes are 16-byte strings at 0x110, 0x120, 0x130 and 0x140. A code is one byte per character
+        // (0-9 = 0x00-0x09, A-D = 0x0A-0x0D, * = 0x0E, # = 0x0F) and ends at the first byte above 0x0F (0xFF padding).
+        // 0x10D, 0x10F and the bytes after 0x150 are unknown and never written. The Special Call "other side code" is not in
+        // this block: the vendor software keeps it outside the radio blocks we know, so it is not supported.
+        const val DT_BLOCK = 0x06; const val DT_ENTRY = 16; const val DT_ENTRIES = 16; const val DT_CHARS = "0123456789ABCD*#"
+        const val DT_SELF_ID = 0x106; const val DT_SIDE_TONE = 0x105; const val DT_PAUSE = 0x10C
+        const val DT_GROUP = 0x109; const val DT_SIGN = 0x10A; const val DT_ANSWER = 0x10B
+        val DT_TEXT = listOf("ptt_id_up" to 0x110, "ptt_id_down" to 0x120, "stun_code" to 0x130, "kill_code" to 0x140)
+        class DtNum(val key: String, val off: Int, val base: Int, val step: Int, val lo: Int, val hi: Int)
+        val DT_NUM = listOf(DtNum("pre_carrier", 0x100, -450, 50, 15, 109), DtNum("first_digit", 0x101, 100, 50, 0, 18), DtNum("send_duration", 0x102, 80, 10, 0, 192),
+            DtNum("send_interval", 0x103, 80, 10, 0, 192), DtNum("auto_reset", 0x104, 0, 1, 1, 255), DtNum("dial_min_duration", 0x10E, 25, 25, 0, 99))
+        val DT_GROUP_NAMES: Map<Int, String> = mapOf(0xFF to "off") + "ABCD*#".withIndex().associate { (i, c) -> 0x0A + i to c.toString() }
+        val DT_SIGN_NAMES: Map<Int, String> = "ABCD*#".withIndex().associate { (i, c) -> 0x0A + i to c.toString() }
+        val DT_ANSWER_NAMES: Map<Int, String> = mapOf(0 to "off", 1 to "alert_tone", 2 to "alert_tone_and_ack")
+        val DT_KEYS = listOf("side_tone", "pre_carrier", "first_digit", "send_duration", "send_interval", "auto_reset", "self_id") + DT_TEXT.map { it.first } +
+            listOf("group_code", "interval_sign", "auto_answer", "ptt_id_pause", "dial_min_duration", "encode")
         val AP_KEYS = listOf("send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels")
 
         // One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
@@ -202,7 +221,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -896,6 +915,99 @@ class Codeplug(val img: Image) {
         }
     }
 
+    // ================================================================ DTMF
+    private fun dtText(raw: ByteArray): String {
+        val sb = StringBuilder()
+        for (b in raw) { val v = b.toInt() and 0xFF; if (v > 0x0F) break; sb.append(DT_CHARS[v]) }
+        return sb.toString()
+    }
+
+    /**
+     * DTMF settings and the sixteen encode entries; empty when the image has no block 0x06. Values the radio holds that the
+     * vendor software cannot produce decode as "raw:N" so that nothing is lost or silently normalised.
+     */
+    fun decodeDtmf(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(DT_BLOCK)) return out
+        val p = img.page(DT_BLOCK)
+        out["side_tone"] = (p[DT_SIDE_TONE] and 1) != 0
+        for (n in DT_NUM) out[n.key] = if (p[n.off] in n.lo..n.hi) n.base + n.step * p[n.off] else "raw:${p[n.off]}"
+        out["self_id"] = dtText(p.bytes(DT_SELF_ID, 3))
+        for ((k, off) in DT_TEXT) out[k] = dtText(p.bytes(off, DT_ENTRY))
+        out["group_code"] = DT_GROUP_NAMES[p[DT_GROUP]] ?: "raw:${p[DT_GROUP]}"
+        out["interval_sign"] = DT_SIGN_NAMES[p[DT_SIGN]] ?: "raw:${p[DT_SIGN]}"
+        out["auto_answer"] = DT_ANSWER_NAMES[p[DT_ANSWER]] ?: "raw:${p[DT_ANSWER]}"
+        out["ptt_id_pause"] = if (p[DT_PAUSE] == 0 || p[DT_PAUSE] in 5..75) p[DT_PAUSE] else "raw:${p[DT_PAUSE]}"
+        out["encode"] = ArrayList<Any?>((0 until DT_ENTRIES).map { dtText(p.bytes(it * DT_ENTRY, DT_ENTRY)) })
+        return out
+    }
+
+    private fun dtCode(v: Any?, maxLen: Int, what: String): ByteArray {
+        if (v !is String || v.length > maxLen || v.any { it !in DT_CHARS }) throw PlanError("dtmf: $what must be up to $maxLen characters from 0-9, A-D, * and #")
+        return ByteArray(maxLen) { if (it < v.length) DT_CHARS.indexOf(v[it]).toByte() else 0xFF.toByte() }
+    }
+
+    /** Make the DTMF settings equal `dtmf`; only changed fields are written, a refused edit changes nothing. */
+    fun applyDtmf(dtmf: Map<String, Any?>) {
+        val extra = dtmf.keys - DT_KEYS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("dtmf: unknown field(s) ${extra.sorted()}")
+        if (dtmf.isEmpty()) return
+        if (!img.has(DT_BLOCK)) throw PlanError("this image has no DTMF block (0x06)")
+        val cur = decodeDtmf()
+        val src = img.page(DT_BLOCK)
+        val p = Page(src.bytes(), 0, Image.PAGE)
+        val nums = DT_NUM.associateBy { it.key }
+        val text = DT_TEXT.toMap()
+        for ((key, v) in dtmf) {
+            if (key != "encode" && roamSame(v, cur[key])) continue          // unchanged values are never re-validated or rewritten
+            when {
+                key == "side_tone" -> {
+                    if (v !is Boolean) throw PlanError("dtmf: side_tone must be true or false")
+                    p[DT_SIDE_TONE] = (p[DT_SIDE_TONE] and 0xFE) or (if (v) 1 else 0)
+                }
+                key in nums -> {
+                    val n = nums.getValue(key)
+                    val x = if (isInt(v)) asInt(v) else null
+                    if (x == null || (x - n.base) % n.step != 0 || (x - n.base) / n.step !in n.lo..n.hi)
+                        throw PlanError("dtmf: $key must be ${n.base + n.step * n.lo} to ${n.base + n.step * n.hi} in steps of ${n.step}")
+                    p[n.off] = (x - n.base) / n.step
+                }
+                key == "self_id" -> {
+                    if (v !is String || v.length != 3 || v.any { it !in '0'..'9' }) throw PlanError("dtmf: self_id must be exactly three digits")
+                    p.put(DT_SELF_ID, ByteArray(3) { (v[it] - '0').toByte() })
+                }
+                key in text -> p.put(text.getValue(key), dtCode(v, DT_ENTRY, key))
+                key == "group_code" -> {
+                    val b = DT_GROUP_NAMES.entries.firstOrNull { it.value == v }?.key ?: throw PlanError("dtmf: group_code must be off, A, B, C, D, * or #")
+                    p[DT_GROUP] = b
+                }
+                key == "interval_sign" -> {
+                    val b = DT_SIGN_NAMES.entries.firstOrNull { it.value == v }?.key ?: throw PlanError("dtmf: interval_sign must be A, B, C, D, * or #")
+                    p[DT_SIGN] = b
+                }
+                key == "auto_answer" -> {
+                    val b = DT_ANSWER_NAMES.entries.firstOrNull { it.value == v }?.key ?: throw PlanError("dtmf: auto_answer must be off, alert_tone or alert_tone_and_ack")
+                    p[DT_ANSWER] = b
+                }
+                key == "ptt_id_pause" -> {
+                    val x = if (isInt(v)) asInt(v) else null
+                    if (x == null || !(x == 0 || x in 5..75)) throw PlanError("dtmf: ptt_id_pause must be 0 (off) or 5 to 75 seconds")
+                    p[DT_PAUSE] = x
+                }
+                key == "encode" -> {
+                    val list = v as? List<*>
+                    if (list == null || list.size != DT_ENTRIES) throw PlanError("dtmf: encode needs exactly $DT_ENTRIES entries")
+                    val curList = cur["encode"].arr()
+                    for ((i, e) in list.withIndex()) {
+                        if (roamSame(e, curList[i])) continue
+                        p.put(i * DT_ENTRY, dtCode(e, DT_ENTRY, "encode entry ${i + 1}"))
+                    }
+                }
+            }
+        }
+        if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
+    }
+
     // ================================================================ APRS
     /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
     fun decodeAprs(): Doc {
@@ -1266,6 +1378,7 @@ class Codeplug(val img: Image) {
         doc["one_key"] = decodeOneKey()
         doc["roaming"] = decodeRoaming()
         doc["aprs"] = decodeAprs()
+        doc["dtmf"] = decodeDtmf()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -1294,6 +1407,7 @@ class Codeplug(val img: Image) {
         for ((k, v) in oldNames.tables) names.tables[k + "_old"] = v
         if ("channels" in doc) applyChannels(doc["channels"].arr(), names)
         if ("zones" in doc) applyZones(doc["zones"].arr())
+        if ("dtmf" in doc) applyDtmf(doc["dtmf"].obj())
         if ("aprs" in doc) applyAprs(doc["aprs"].obj())      // last: report channels refer to channel numbers, so the channel list must be final
     }
 

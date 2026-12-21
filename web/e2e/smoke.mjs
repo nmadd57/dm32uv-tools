@@ -156,6 +156,22 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.click(".dlg button:has-text('Cancel')");
   await page.click("button:has-text('Undo')");
   check(!(await page.locator("details.grp:has(summary .t:text-is('APRS'))").innerText()).includes("every 600 s"), `${name}: undo restores the APRS send interval`);
+  // DTMF: change a code and the auto reset time on the Settings tab, see it, then undo it
+  const dtmfGroup = "details.grp:has(summary .t:text-is('DTMF'))";
+  await page.locator(dtmfGroup + " > summary").click();
+  await page.click("button:has-text('Edit DTMF')");
+  await page.locator(".dlg input[inputmode='numeric']").first().fill("135");
+  await page.click(".dlg button:has-text('Save')");
+  await page.waitForSelector("text=DTMF settings changed.");
+  check((await page.locator(dtmfGroup).innerText()).includes("self 135"), `${name}: DTMF shows the new self ID`);
+  await page.click("button:has-text('Edit stored codes')");
+  await page.locator(".dlg input").nth(2).fill("9*9");
+  await page.click(".dlg button:has-text('Save')");
+  await page.waitForSelector("text=DTMF stored codes changed.");
+  check((await page.locator(dtmfGroup + " summary").innerText()).includes("codes"), `${name}: DTMF counts its stored codes`);
+  await page.click("button:has-text('Undo')");
+  await page.click("button:has-text('Undo')");
+  check(!(await page.locator(dtmfGroup).innerText()).includes("self 135"), `${name}: undo restores the DTMF settings`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

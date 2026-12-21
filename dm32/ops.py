@@ -70,6 +70,14 @@ def remove_quick_message(doc, slot):
     doc["quick_messages"] = [{"index": i, "text": m["text"]} for i, m in enumerate(keep, 1)]
 
 
+# ------------------------------------------------------------------ DTMF
+def _dtmf(doc):
+    d = doc.get("dtmf")
+    if not d:
+        raise PlanError("this image has no DTMF block (0x06)")
+    return d
+
+
 # ------------------------------------------------------------------ APRS
 def _aprs(doc):
     a = doc.get("aprs")

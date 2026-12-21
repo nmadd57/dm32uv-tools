@@ -47,6 +47,26 @@ ROAM_TIMER = (1, 255)
 AP_SEND, AP_BEACON, AP_LAT, AP_LAT_DIR, AP_LON, AP_LON_DIR = 0x301, 0x302, 0x306, 0x30F, 0x310, 0x319
 AP_REPORT, AP_REPORTS, AP_DELAY, AP_CALL, AP_UPLOAD, AP_TEXT = 0x320, 8, 0x330, 0x331, 0x332, 9
 AP_KEYS = ("send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels")
+# DTMF (block 0x06, offsets confirmed from the vendor software's saved files, which hold this block as file page 0xE):
+# sixteen 16-byte encode entries from 0x000; numeric settings at 0x100-0x104, 0x10C and 0x10E; side tone is bit 0 of 0x105;
+# the self ID is three digits at 0x106; group code, interval sign and auto answer at 0x109-0x10B; the PTT ID up, PTT ID
+# down, stun and kill codes are 16-byte strings at 0x110, 0x120, 0x130 and 0x140. A code is one byte per character
+# (0-9 = 0x00-0x09, A-D = 0x0A-0x0D, * = 0x0E, # = 0x0F) and ends at the first byte above 0x0F (0xFF padding).
+# 0x10D, 0x10F and the bytes after 0x150 are unknown and never written. The Special Call "other side code" is not in this
+# block: the vendor software keeps it outside the radio blocks we know, so it is not supported.
+DT_BLOCK, DT_ENTRY, DT_ENTRIES, DT_CHARS = 0x06, 16, 16, "0123456789ABCD*#"
+DT_TEXT = (("ptt_id_up", 0x110), ("ptt_id_down", 0x120), ("stun_code", 0x130), ("kill_code", 0x140))
+DT_SELF_ID, DT_SIDE_TONE = 0x106, 0x105
+# key, offset, value of byte 0, value per byte step, lowest byte, highest byte
+DT_NUM = (("pre_carrier", 0x100, -450, 50, 15, 109), ("first_digit", 0x101, 100, 50, 0, 18), ("send_duration", 0x102, 80, 10, 0, 192),
+          ("send_interval", 0x103, 80, 10, 0, 192), ("auto_reset", 0x104, 0, 1, 1, 255), ("dial_min_duration", 0x10E, 25, 25, 0, 99))
+DT_PAUSE = 0x10C                                         # PTT ID pause, seconds: 0 = off, else 5 to 75
+DT_GROUP, DT_SIGN, DT_ANSWER = 0x109, 0x10A, 0x10B
+DT_GROUP_NAMES = {0xFF: "off", **{0x0A + i: c for i, c in enumerate("ABCD*#")}}
+DT_SIGN_NAMES = {0x0A + i: c for i, c in enumerate("ABCD*#")}
+DT_ANSWER_NAMES = {0: "off", 1: "alert_tone", 2: "alert_tone_and_ack"}
+DT_KEYS = (("side_tone", "pre_carrier", "first_digit", "send_duration", "send_interval", "auto_reset", "self_id") + tuple(k for k, _ in DT_TEXT)
+           + ("group_code", "interval_sign", "auto_answer", "ptt_id_pause", "dial_min_duration", "encode"))
 # One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
 # the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
 CALL_WAY = {0: "off", 1: "analog", 2: "digital"}
@@ -492,6 +512,106 @@ class Codeplug:
                             p[o + off:o + off + size] = new
         except Exception:
             p[:] = saved                                       # a refused edit changes nothing, not even part of it
+            raise
+
+    # ================================================================ DTMF
+    @staticmethod
+    def _dt_text(raw):
+        out = ""
+        for b in raw:
+            if b > 0x0F:
+                break
+            out += DT_CHARS[b]
+        return out
+
+    def decode_dtmf(self):
+        """DTMF settings and the sixteen encode entries; empty when the image has no block 0x06. Values the radio holds that
+        the vendor software cannot produce decode as 'raw:N' so that nothing is lost or silently normalised."""
+        if not self.img.has(DT_BLOCK):
+            return {}
+        p = bytes(self.img.page(DT_BLOCK))
+        out = {"side_tone": bool(p[DT_SIDE_TONE] & 1)}
+        for key, off, base, step, lo, hi in DT_NUM:
+            out[key] = base + step * p[off] if lo <= p[off] <= hi else f"raw:{p[off]}"
+        out["self_id"] = self._dt_text(p[DT_SELF_ID:DT_SELF_ID + 3])
+        for key, off in DT_TEXT:
+            out[key] = self._dt_text(p[off:off + DT_ENTRY])
+        out["group_code"] = DT_GROUP_NAMES.get(p[DT_GROUP], f"raw:{p[DT_GROUP]}")
+        out["interval_sign"] = DT_SIGN_NAMES.get(p[DT_SIGN], f"raw:{p[DT_SIGN]}")
+        out["auto_answer"] = DT_ANSWER_NAMES.get(p[DT_ANSWER], f"raw:{p[DT_ANSWER]}")
+        out["ptt_id_pause"] = p[DT_PAUSE] if p[DT_PAUSE] == 0 or 5 <= p[DT_PAUSE] <= 75 else f"raw:{p[DT_PAUSE]}"
+        out["encode"] = [self._dt_text(p[i * DT_ENTRY:(i + 1) * DT_ENTRY]) for i in range(DT_ENTRIES)]
+        return out
+
+    @staticmethod
+    def _dt_code(v, maxlen, what):
+        if not isinstance(v, str) or len(v) > maxlen or any(c not in DT_CHARS for c in v):
+            raise PlanError(f"dtmf: {what} must be up to {maxlen} characters from 0-9, A-D, * and #")
+        return bytes(DT_CHARS.index(c) for c in v).ljust(maxlen, b"\xff")
+
+    def apply_dtmf(self, doc):
+        """Make the DTMF settings equal `doc`; only changed fields are written, a refused edit changes nothing."""
+        if not isinstance(doc, dict):
+            raise PlanError("dtmf must be an object")
+        extra = set(doc) - set(DT_KEYS)
+        if extra:
+            raise PlanError(f"dtmf: unknown field(s) {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(DT_BLOCK):
+            raise PlanError("this image has no DTMF block (0x06)")
+        cur = self.decode_dtmf()
+        p = self.img.page(DT_BLOCK)
+        saved = bytes(p)
+        num = {k: (off, base, step, lo, hi) for k, off, base, step, lo, hi in DT_NUM}
+        text = dict(DT_TEXT)
+        try:
+            for key, v in doc.items():
+                if key != "encode" and _same(v, cur[key]):
+                    continue                                    # unchanged values are never re-validated or rewritten
+                if key == "side_tone":
+                    if not isinstance(v, bool):
+                        raise PlanError("dtmf: side_tone must be true or false")
+                    p[DT_SIDE_TONE] = (p[DT_SIDE_TONE] & 0xFE) | int(v)
+                elif key in num:
+                    off, base, step, lo, hi = num[key]
+                    if isinstance(v, bool) or not isinstance(v, int) or (v - base) % step or not lo <= (v - base) // step <= hi:
+                        raise PlanError(f"dtmf: {key} must be {base + step * lo} to {base + step * hi} in steps of {step}")
+                    p[off] = (v - base) // step
+                elif key == "self_id":
+                    if not isinstance(v, str) or len(v) != 3 or not v.isascii() or not v.isdigit():
+                        raise PlanError("dtmf: self_id must be exactly three digits")
+                    p[DT_SELF_ID:DT_SELF_ID + 3] = bytes(int(c) for c in v)
+                elif key in text:
+                    p[text[key]:text[key] + DT_ENTRY] = self._dt_code(v, DT_ENTRY, key)
+                elif key == "group_code":
+                    names = {n: b for b, n in DT_GROUP_NAMES.items()}
+                    if not isinstance(v, str) or v not in names:
+                        raise PlanError("dtmf: group_code must be off, A, B, C, D, * or #")
+                    p[DT_GROUP] = names[v]
+                elif key == "interval_sign":
+                    names = {n: b for b, n in DT_SIGN_NAMES.items()}
+                    if not isinstance(v, str) or v not in names:
+                        raise PlanError("dtmf: interval_sign must be A, B, C, D, * or #")
+                    p[DT_SIGN] = names[v]
+                elif key == "auto_answer":
+                    names = {n: b for b, n in DT_ANSWER_NAMES.items()}
+                    if not isinstance(v, str) or v not in names:
+                        raise PlanError("dtmf: auto_answer must be off, alert_tone or alert_tone_and_ack")
+                    p[DT_ANSWER] = names[v]
+                elif key == "ptt_id_pause":
+                    if isinstance(v, bool) or not isinstance(v, int) or not (v == 0 or 5 <= v <= 75):
+                        raise PlanError("dtmf: ptt_id_pause must be 0 (off) or 5 to 75 seconds")
+                    p[DT_PAUSE] = v
+                elif key == "encode":
+                    if not isinstance(v, list) or len(v) != DT_ENTRIES:
+                        raise PlanError(f"dtmf: encode needs exactly {DT_ENTRIES} entries")
+                    for i, e in enumerate(v):
+                        if _same(e, cur["encode"][i]):
+                            continue
+                        p[i * DT_ENTRY:(i + 1) * DT_ENTRY] = self._dt_code(e, DT_ENTRY, f"encode entry {i + 1}")
+        except Exception:
+            p[:] = saved
             raise
 
     # ================================================================ APRS
@@ -1257,6 +1377,7 @@ class Codeplug:
             "one_key": self.decode_one_key(),
             "roaming": self.decode_roaming(),
             "aprs": self.decode_aprs(),
+            "dtmf": self.decode_dtmf(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -1266,7 +1387,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -1298,6 +1419,8 @@ class Codeplug:
             self.apply_channels(doc["channels"], names)
         if "zones" in doc:
             self.apply_zones(doc["zones"])
+        if "dtmf" in doc:
+            self.apply_dtmf(doc["dtmf"])
         if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
             self.apply_aprs(doc["aprs"])
 

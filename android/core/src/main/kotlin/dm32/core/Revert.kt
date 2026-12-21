@@ -6,7 +6,7 @@ package dm32.core
  * `key` of a [ItemChange] is all that is needed. Works on the document only; nothing touches a radio.
  */
 object Revert {
-    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones", "aprs")
+    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones", "aprs", "dtmf")
     fun supported(section: String) = section in SECTIONS || section == "contacts"
 
     private fun copy(v: Any?): Any? = when (v) {
@@ -156,6 +156,12 @@ object Revert {
         }
         if (section == "roaming") { revertRoamingSetup(target, ref); return }
         if (section == "aprs") { revertAprs(target, ref); return }
+        if (section == "dtmf") {                                  // the DTMF settings and encode entries go back as they were
+            val r = ref["dtmf"] as? Map<*, *> ?: return
+            @Suppress("UNCHECKED_CAST") val t = target["dtmf"] as? MutableMap<String, Any?> ?: return
+            t.clear(); t.putAll(copy(r) as Map<String, Any?>)
+            return
+        }
         if (section == "roaming_channels" || section == "roaming_zones") { revertRoamingItem(target, ref, section == "roaming_channels", key); return }
         if (section !in SECTIONS) throw PlanError("this kind of change can't be undone one item at a time")
         val t = Diff.keyedSection(target, section)[key]

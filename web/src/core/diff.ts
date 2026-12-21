@@ -114,6 +114,18 @@ export function docs(left: Doc, right: Doc): DiffResult {
   };
   const okLabel = (k: string) => `${k.startsWith("one_touch_call") ? "One touch call" : "Fun+"} ${k.slice(k.indexOf(":") + 1)}`;
   sections.push(compare("One-key operation", "one_key", oneKey(left), oneKey(right), (k) => okLabel(k), (a, b) => fields(a, b, id, id, ["index"])));
+  // DTMF: one item with a line per differing setting; the sixteen encode entries are compared one by one
+  const dtmfItem = (doc: Doc) => {
+    const m = new Map<string, Rec>(); const d = doc.dtmf as Rec | undefined;
+    if (d && Object.keys(d).length) {
+      const flat: Rec = {};
+      for (const [k, v] of Object.entries(d)) if (k !== "encode") flat[k] = v;
+      (Array.isArray(d.encode) ? d.encode : []).forEach((e: unknown, i: number) => { flat[`code ${i + 1}`] = e; });
+      m.set("dtmf", flat);
+    }
+    return m;
+  };
+  sections.push(compare("DTMF", "dtmf", dtmfItem(left), dtmfItem(right), () => "DTMF", (a, b) => fields(a, b, id, id)));
   // APRS: one item with a line per differing setting; report channels are shown by channel name, like zone members
   const aprsItem = (doc: Doc) => { const m = new Map<string, Rec>(); const a = doc.aprs as Rec | undefined; if (a && Object.keys(a).length) m.set("aprs", a); return m; };
   const aprsResolve = (doc: Doc) => (k: string, v: unknown) => (k === "report_channels" && Array.isArray(v) ? v.map((n) => ((asInt(n) ?? 0) === 0 ? "current" : channelName(doc, n))) : v);

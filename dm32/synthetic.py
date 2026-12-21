@@ -11,7 +11,7 @@ RADIO_ID = 3100001
 TG_LOCAL, TG_WORLD = "TG LOCAL", "TG WORLD"
 FIRMWARE = "DM32.NRF.01.049"
 
-BLOCKS = ([0x02, 0x04, 0x0A, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67, 0x65, 0x66])
+BLOCKS = ([0x02, 0x04, 0x0A, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67, 0x65, 0x66, 0x06])
 
 
 def _blank(raw):
@@ -23,6 +23,11 @@ def _blank(raw):
         fill = 0xFF if (0x42 <= pid <= 0x43 or 0x5C <= pid <= 0x64) else 0x00
         raw[o:o + PAGE] = bytes([fill]) * PAGE
         raw[o + 0xFFF] = pid
+        if pid == 0x06:                                   # DTMF block as the vendor software creates it: all unset, default header
+            raw[o:o + PAGE - 1] = b"\xff" * (PAGE - 1)
+            raw[o] = 1
+            raw[o + 0x100:o + 0x110] = bytes.fromhex("0f000000 0afe0000 00ff0a00 00ff00ff")
+            raw[o + 0x1FF] = 1
         if pid == 0x02:                                   # fake calibration
             raw[o:o + 0xFFF] = bytes(rnd.randrange(256) for _ in range(0xFFF))
 
@@ -83,6 +88,10 @@ def _document():
                                  {"index": 3, "name": "Site East", "rx": 438.2, "tx": 433.2, "color_code": 7, "slot": 1}],
                     "zones": [{"index": 1, "name": "Region A", "channels": [1, 2]},
                               {"index": 2, "name": "Region B", "channels": [3, 2, 1]}]},
+        "dtmf": {"side_tone": True, "pre_carrier": 350, "first_digit": 150, "send_duration": 100, "send_interval": 90, "auto_reset": 12,
+                 "self_id": "246", "ptt_id_up": "135*", "ptt_id_down": "79#", "stun_code": "A1B2", "kill_code": "0D",
+                 "group_code": "B", "interval_sign": "#", "auto_answer": "alert_tone", "ptt_id_pause": 10, "dial_min_duration": 50,
+                 "encode": ["1", "ABCD", "5551234", "", "*0#", "", "", "", "", "", "", "", "", "", "", "0123456789ABCD*#"]},
         "aprs": {"send_interval": 120, "fixed_beacon": True, "latitude": "10.500000", "latitude_dir": "N", "longitude": "20.250000", "longitude_dir": "E",
                  "repeater_delay": 300, "call_type": "group", "upload_id": 2400001, "report_channels": [2, 5, 0, 0, 0, 0, 0, 0]},
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],
