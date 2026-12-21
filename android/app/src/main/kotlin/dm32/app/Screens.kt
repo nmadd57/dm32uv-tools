@@ -1432,59 +1432,32 @@ private val OK_HELP = mapOf(
 
 @Composable
 private fun OneKeyGroup(m: AppModel) {
-    var dlg by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val one = m.doc!!["one_key"].obj()
-    val base = m.baseDoc()?.get("one_key") as? Map<*, *>
     Group("One-key operation", "One Touch Call and Fun+ keys") {
         Text("One Touch Call places a call with one key; Fun+ opens a menu or places a call from the keypad. Only the fields of an entry are edited: the radio's other bytes are left alone. The Analog Call table is not editable because the notes are unclear about its layout.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         one.keys.forEach { t ->
-            Text(okTitle(t), style = MaterialTheme.typography.titleSmall)
-            one[t].arr().forEachIndexed { i, r ->
-                val row = r.obj()
-                val was = ((base?.get(t) as? List<*>)?.getOrNull(i))?.obj()
-                val edited = was != null && Json.write(was, sortKeys = true) != Json.write(row, sortKeys = true)
-                Row(Modifier.fillMaxWidth().clickable { dlg = t to i }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${okTitle(t)} ${i + 1}")
-                        Text(row.filterKeys { it != "index" }.values.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                        MarkLabel(if (edited) Mark.EDITED else Mark.NONE)
+            val info = Codeplug.oneKeyFieldInfo(t)
+            Group(okTitle(t), "${one[t].arr().size} entries") {
+                one[t].arr().forEachIndexed { i, r ->
+                    val row = r.obj()
+                    Group("${okTitle(t)} ${i + 1}", row.filterKeys { it != "index" }.values.joinToString(" · ")) {
+                        info.forEach { f ->
+                            val label = f.key.replace('_', ' ')
+                            val choices = f.choices
+                            val set = { v: Any? -> m.edit { d -> val l = ArrayList<Any?>(d["one_key"].obj()[t].arr()); l[i] = LinkedHashMap<String, Any?>(l[i].obj()).also { it[f.key] = v }; d["one_key"].obj()[t] = l }; Unit }
+                            if (choices != null) InlineChoice(label, OK_HELP[f.key], row[f.key].toString(), choices.map { it to it.replace('_', ' ') }) { set(it) }
+                            else {
+                                val max = f.max ?: 0
+                                InlineText(m, "$label (0-$max)", OK_HELP[f.key], row[f.key].toString(), KeyboardType.Number,
+                                    check = { v -> val n = v.trim().toIntOrNull(); if (n != null && n in 0..max) null else "$label must be a whole number from 0 to $max." }) { set(it.trim().toInt()) }
+                            }
+                        }
                     }
-                    if (edited) TextButton(onClick = { m.undoPending("one_key", "$t:${i + 1}") }) { Text("Undo") }
                 }
-                HorizontalDivider()
             }
         }
     }
-    dlg?.let { (t, i) -> OneKeyDialog(m, t, i) { dlg = null } }
-}
-
-@Composable
-private fun OneKeyDialog(m: AppModel, t: String, at: Int, close: () -> Unit) {
-    val row = m.doc!!["one_key"].obj()[t].arr().getOrNull(at)?.obj() ?: run { close(); return }
-    val info = Codeplug.oneKeyFieldInfo(t)
-    val values = remember(t, at) { mutableStateMapOf<String, String>().also { mm -> info.forEach { f -> mm[f.key] = row[f.key].toString() } } }
-    AlertDialog(onDismissRequest = close, title = { Text("${okTitle(t)} ${at + 1}") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            info.forEach { f ->
-                val label = f.key.replace('_', ' ')
-                val choices = f.choices
-                if (choices != null) Choice(label, values.getValue(f.key), choices, info = OK_HELP[f.key]) { values[f.key] = it }
-                else Field("$label (0-${f.max})", values.getValue(f.key), { values[f.key] = it }, KeyboardType.Number, info = OK_HELP[f.key])
-            }
-        }
-    }, confirmButton = {
-        TextButton(onClick = {
-            val out = LinkedHashMap<String, Any?>()
-            for (f in info) {
-                val v = values.getValue(f.key)
-                val max = f.max
-                if (max == null) out[f.key] = v
-                else { val n = v.trim().toIntOrNull(); if (n == null || n < 0 || n > max) { m.notice = "${f.key.replace('_', ' ')} must be a whole number from 0 to $max."; return@TextButton }; out[f.key] = n }
-            }
-            if (m.edit { d -> d["one_key"].obj()[t].arr()[at].obj().putAll(out) }) close()
-        }) { Text("Save") }
-    }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
 }
 
 // ============================================================================ share

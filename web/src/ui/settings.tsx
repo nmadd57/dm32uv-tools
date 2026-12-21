@@ -2,11 +2,11 @@ import { oneKeyFieldInfo, settingChoices, settingKind, settingRange } from "../c
 import { Doc } from "../core/util";
 import { SETTING_HELP, SETTING_SECTIONS, SETTING_TITLES } from "../help";
 import { edit, useStore } from "../store";
-import { useState } from "preact/hooks";
 import { AprsGroup } from "./aprs";
 import { DtmfGroup } from "./dtmf";
 import { TwoToneGroup } from "./twotone";
-import { Card, Dialog, Field, Group, Info, Select, Switch, TextInput } from "./kit";
+import { Draft, numNorm, whole } from "./inline";
+import { Card, Field, Group, Info, Select, Switch, TextInput } from "./kit";
 
 const title = (k: string) => SETTING_TITLES[k] ?? k.replace(/_/g, " ");
 
@@ -49,46 +49,28 @@ const OK_HELP: Record<string, string> = {
 const okLabel = (k: string) => k.replace(/_/g, " ");
 
 function OneKey({ doc }: { doc: Doc }) {
-  const [dlg, setDlg] = useState<[string, number] | null>(null);
   const one = doc.one_key as Record<string, Doc[]>;
   const summary = (r: Doc) => Object.entries(r).filter(([k]) => k !== "index").map(([, v]) => String(v)).join(" · ");
+  const set = (t: string, i: number, k: string, v: unknown) => edit((d) => { ((d.one_key as Record<string, Doc[]>)[t])[i][k] = v; });
   return (
     <Group title="One-key operation" sub="One Touch Call and Fun+ keys">
       <p class="small muted">One Touch Call places a call with one key; Fun+ opens a menu or places a call from the keypad. Only the fields of an entry are edited: the radio's other bytes are left alone. The Analog Call table is not editable because the notes are unclear about its layout.</p>
-      {Object.keys(one).map((t) => (
-        <div key={t}>
-          <h4 style="margin:.5rem 0 .25rem">{OK_TITLES[t] ?? t}</h4>
-          <ul class="list">{one[t].map((r, i) => (
-            <li class="btnrow" key={i} onClick={() => setDlg([t, i])}>
-              <span class="n">{i + 1}</span><span class="main"><div class="l1">{OK_TITLES[t]} {i + 1}</div><div class="l2">{summary(r)}</div></span>
-            </li>))}
-          </ul>
-        </div>
-      ))}
-      {dlg && <OneKeyDialog table={dlg[0]} at={dlg[1]} onClose={() => setDlg(null)} />}
+      {Object.keys(one).map((t) => {
+        const info = oneKeyFieldInfo(t);
+        return (
+          <Group key={t} title={OK_TITLES[t] ?? t} sub={`${one[t].length} entries`}>
+            {one[t].map((r, i) => (
+              <Group key={i} title={`${OK_TITLES[t]} ${i + 1}`} sub={summary(r)}>
+                {info.map((f) => f.choices
+                  ? <Field key={f.key} label={okLabel(f.key)} info={OK_HELP[f.key]}><Select value={String(r[f.key])} options={f.choices.map((c) => [c, c])} onChange={(x) => set(t, i, f.key, x)} /></Field>
+                  : <Draft key={f.key} label={`${okLabel(f.key)} (0-${f.max})`} info={OK_HELP[f.key]} inputMode="numeric" norm={numNorm} value={String(r[f.key])}
+                      check={(x) => (whole(x, 0, f.max!) ? null : "A whole number in range.")} commit={(x) => set(t, i, f.key, Number(x))} />)}
+              </Group>
+            ))}
+          </Group>
+        );
+      })}
     </Group>
-  );
-}
-
-function OneKeyDialog({ table, at, onClose }: { table: string; at: number; onClose: () => void }) {
-  const { loaded } = useStore();
-  const cur = ((loaded!.doc.one_key as Record<string, Doc[]>)[table])[at];
-  const info = oneKeyFieldInfo(table);
-  const [v, setV] = useState<Doc>({ ...cur });
-  const bad = info.some((f) => f.max !== undefined && !(Number.isInteger(Number(v[f.key])) && Number(v[f.key]) >= 0 && Number(v[f.key]) <= f.max));
-  const save = () => {
-    const out: Doc = {};
-    for (const f of info) out[f.key] = f.max !== undefined ? Number(v[f.key]) : v[f.key];
-    if (edit((d) => { Object.assign(((d.one_key as Record<string, Doc[]>)[table])[at], out); }, `${OK_TITLES[table]} ${at + 1} changed.`)) onClose();
-  };
-  return (
-    <Dialog title={`${OK_TITLES[table]} ${at + 1}`} onClose={onClose} actions={<><span class="grow" /><button class="btn plain" onClick={onClose}>Cancel</button><button class="btn" disabled={bad} onClick={save}>Save</button></>}>
-      <div class="grid">{info.map((f) => f.choices
-        ? <Field key={f.key} label={okLabel(f.key)} info={OK_HELP[f.key]}><Select value={String(v[f.key])} options={f.choices.map((c) => [c, c])} onChange={(x) => setV((o) => ({ ...o, [f.key]: x }))} /></Field>
-        : <Field key={f.key} label={`${okLabel(f.key)} (0-${f.max})`} info={OK_HELP[f.key]} error={bad && !(Number(v[f.key]) >= 0 && Number(v[f.key]) <= f.max! && Number.isInteger(Number(v[f.key]))) ? "A whole number in range." : undefined}>
-            <TextInput type="number" inputMode="numeric" value={String(v[f.key])} onInput={(x) => setV((o) => ({ ...o, [f.key]: x }))} /></Field>)}
-      </div>
-    </Dialog>
   );
 }
 

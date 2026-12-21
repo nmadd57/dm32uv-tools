@@ -1,8 +1,8 @@
-import { useState } from "preact/hooks";
 import { DT_CHARS, DT_NUM } from "../core/codeplug";
 import { Doc } from "../core/util";
 import { edit, useStore } from "../store";
-import { Dialog, Field, Group, Select, Switch, TextInput } from "./kit";
+import { Draft, withCurrent } from "./inline";
+import { Field, Group, Select, Switch } from "./kit";
 
 const INFO: Record<string, string> = {
   side_tone: "Plays the DTMF tones in the radio's own speaker while it sends them.",
@@ -35,7 +35,6 @@ const PAUSES = [0, ...Array.from({ length: 71 }, (_, i) => i + 5)];
 const GROUPS: [string, string][] = [["off", "Off"], ...["A", "B", "C", "D", "*", "#"].map((c): [string, string] => [c, c])];
 const SIGNS: [string, string][] = ["A", "B", "C", "D", "*", "#"].map((c): [string, string] => [c, c]);
 const ANSWERS: [string, string][] = [["off", "Off"], ["alert_tone", "Alert tone"], ["alert_tone_and_ack", "Alert tone and ack"]];
-const withCurrent = (opts: [string, string][], cur: string): [string, string][] => (opts.some(([v]) => v === cur) ? opts : [...opts, [cur, `(radio value ${cur.replace("raw:", "")})`]]);
 const numSelect = (key: string, cur: unknown, all: number[]): [string, string][] => {
   const o = all.map((n): [string, string] => [String(n), key === "ptt_id_pause" && n === 0 ? "Off" : String(n)]);
   return withCurrent(o, String(cur));
@@ -44,71 +43,31 @@ const numSelect = (key: string, cur: unknown, all: number[]): [string, string][]
 /** DTMF signalling: timing, the self ID and the PTT ID, stun and kill codes, group code and sixteen stored encode entries (block 0x06). */
 export function DtmfGroup() {
   const { loaded } = useStore();
-  const [dlg, setDlg] = useState<"settings" | "encode" | null>(null);
   if (!loaded || !loaded.doc.dtmf || Object.keys(loaded.doc.dtmf as Doc).length === 0) return null;
   const d = dt(loaded.doc);
   const entries = (d.encode as string[]).filter((e) => e !== "").length;
+  const set = (k: string, v: unknown) => edit((x) => { dt(x)[k] = v; });
+  const setNum = (k: string) => (v: string) => set(k, v.startsWith("raw:") ? v : Number(v));
+  const num = (k: string, all: number[]) => <Field key={k} label={LABEL[k]} info={INFO[k]}><Select value={String(d[k])} options={numSelect(k, d[k], all)} onChange={setNum(k)} /></Field>;
+  const code = (k: string, label: string) => <Draft key={k} label={label} info={INFO[k]} maxLength={16} value={String(d[k])} clean={clean} check={() => null} commit={(t) => set(k, t)} />;
+  const sel = (k: string, label: string, opts: [string, string][]) => <Field label={label} info={INFO[k]}><Select value={String(d[k])} options={withCurrent(opts, String(d[k]))} onChange={(v) => set(k, v)} /></Field>;
   return (
     <Group title="DTMF" sub={`${entries} stored code${entries === 1 ? "" : "s"}`}>
       <p class="small muted">DTMF signalling for analog channels: the tone timing, this radio's own ID, the PTT ID, stun and kill codes, and sixteen stored codes you can send. Bytes this app does not know about are left alone. The vendor software's "Special Call" code is not supported, because it is not stored in the radio's blocks we know.</p>
-      <ul class="list">
-        <li><span class="main"><div class="l1">Timing</div><div class="l2">pre-carrier {String(d.pre_carrier)} ms · first digit {String(d.first_digit)} ms · digit {String(d.send_duration)} ms · gap {String(d.send_interval)} ms · reset {String(d.auto_reset)} s · side tone {d.side_tone ? "on" : "off"}</div></span></li>
-        <li><span class="main"><div class="l1">IDs and codes</div><div class="l2">self {String(d.self_id) || "-"} · PTT up {String(d.ptt_id_up) || "-"} · PTT down {String(d.ptt_id_down) || "-"} · stun {String(d.stun_code) || "-"} · kill {String(d.kill_code) || "-"}</div></span></li>
-        <li><span class="main"><div class="l1">Behaviour</div><div class="l2">group code {String(d.group_code)} · interval sign {String(d.interval_sign)} · auto answer {String(d.auto_answer).replace(/_/g, " ")} · PTT ID pause {String(d.ptt_id_pause)} · dial minimum {String(d.dial_min_duration)} ms</div></span></li>
-      </ul>
-      <div class="row"><button class="btn sm alt" onClick={() => setDlg("settings")}>Edit DTMF…</button><button class="btn sm alt" onClick={() => setDlg("encode")}>Edit stored codes…</button></div>
-      {dlg === "settings" && <SettingsDialog onClose={() => setDlg(null)} />}
-      {dlg === "encode" && <EncodeDialog onClose={() => setDlg(null)} />}
+      <Switch label="Side tone" info={INFO.side_tone} checked={d.side_tone === true} onChange={(v) => set("side_tone", v)} />
+      {num("pre_carrier", numOptions("pre_carrier"))}{num("first_digit", numOptions("first_digit"))}{num("send_duration", numOptions("send_duration"))}{num("send_interval", numOptions("send_interval"))}
+      {num("auto_reset", numOptions("auto_reset"))}{num("dial_min_duration", numOptions("dial_min_duration"))}{num("ptt_id_pause", PAUSES)}
+      <Draft label="Self ID (3 digits)" info={INFO.self_id} inputMode="numeric" maxLength={3} value={String(d.self_id)} clean={(x) => x.replace(/[^0-9]/g, "").slice(0, 3)}
+        check={(t) => (/^[0-9]{3}$/.test(t) ? null : "Exactly three digits, 0 to 9.")} commit={(t) => set("self_id", t)} />
+      {code("ptt_id_up", "PTT ID up code")}{code("ptt_id_down", "PTT ID down code")}{code("stun_code", "Stun code")}{code("kill_code", "Kill code")}
+      {sel("group_code", "Group code", GROUPS)}{sel("interval_sign", "Interval sign", SIGNS)}{sel("auto_answer", "Auto answer", ANSWERS)}
+      <Group title="Stored codes" sub="16 entries">
+        <p class="small muted">{INFO.encode} Leave an entry empty to clear it. Allowed characters: {DT_CHARS}</p>
+        {(d.encode as string[]).map((r, i) => (
+          <Draft key={i} label={`Code ${i + 1}`} info={INFO.encode} maxLength={16} value={r} clean={clean} check={() => null}
+            commit={(t) => edit((x) => { (dt(x).encode as string[])[i] = t; })} />
+        ))}
+      </Group>
     </Group>
-  );
-}
-
-function SettingsDialog({ onClose }: { onClose: () => void }) {
-  const { loaded } = useStore();
-  const cur = dt(loaded!.doc);
-  const [v, setV] = useState<Record<string, string>>(() => ({
-    pre_carrier: String(cur.pre_carrier), first_digit: String(cur.first_digit), send_duration: String(cur.send_duration), send_interval: String(cur.send_interval),
-    auto_reset: String(cur.auto_reset), dial_min_duration: String(cur.dial_min_duration), ptt_id_pause: String(cur.ptt_id_pause), self_id: String(cur.self_id),
-    ptt_id_up: String(cur.ptt_id_up), ptt_id_down: String(cur.ptt_id_down), stun_code: String(cur.stun_code), kill_code: String(cur.kill_code),
-    group_code: String(cur.group_code), interval_sign: String(cur.interval_sign), auto_answer: String(cur.auto_answer),
-  }));
-  const [tone, setTone] = useState(cur.side_tone === true);
-  const set = (k: string) => (x: string) => setV((o) => ({ ...o, [k]: x }));
-  const okSelf = /^[0-9]{3}$/.test(v.self_id) || v.self_id === String(cur.self_id);
-  const save = () => {
-    const out: Doc = { side_tone: tone, self_id: v.self_id };
-    for (const k of ["pre_carrier", "first_digit", "send_duration", "send_interval", "auto_reset", "dial_min_duration", "ptt_id_pause"]) out[k] = v[k].startsWith("raw:") ? v[k] : Number(v[k]);
-    for (const k of ["ptt_id_up", "ptt_id_down", "stun_code", "kill_code", "group_code", "interval_sign", "auto_answer"]) out[k] = v[k];
-    if (edit((d) => { Object.assign(dt(d), out); }, "DTMF settings changed.")) onClose();
-  };
-  const num = (k: string, all: number[]) => <Field key={k} label={LABEL[k]} info={INFO[k]}><Select value={v[k]} options={numSelect(k, cur[k], all)} onChange={set(k)} /></Field>;
-  const code = (k: string, label: string) => <Field key={k} label={label} info={INFO[k]}><TextInput value={v[k]} maxLength={16} onInput={(x) => set(k)(clean(x))} /></Field>;
-  return (
-    <Dialog title="DTMF" onClose={onClose} actions={<><span class="grow" /><button class="btn plain" onClick={onClose}>Cancel</button><button class="btn" disabled={!okSelf} onClick={save}>Save</button></>}>
-      <div class="grid">
-        <Switch label="Side tone" info={INFO.side_tone} checked={tone} onChange={setTone} />
-        {num("pre_carrier", numOptions("pre_carrier"))}{num("first_digit", numOptions("first_digit"))}{num("send_duration", numOptions("send_duration"))}{num("send_interval", numOptions("send_interval"))}
-        {num("auto_reset", numOptions("auto_reset"))}{num("dial_min_duration", numOptions("dial_min_duration"))}{num("ptt_id_pause", PAUSES)}
-        <Field label="Self ID (3 digits)" info={INFO.self_id} error={okSelf ? null : "Exactly three digits, 0 to 9."}><TextInput inputMode="numeric" maxLength={3} value={v.self_id} onInput={(x) => set("self_id")(x.replace(/[^0-9]/g, "").slice(0, 3))} /></Field>
-        {code("ptt_id_up", "PTT ID up code")}{code("ptt_id_down", "PTT ID down code")}{code("stun_code", "Stun code")}{code("kill_code", "Kill code")}
-        <Field label="Group code" info={INFO.group_code}><Select value={v.group_code} options={withCurrent(GROUPS, v.group_code)} onChange={set("group_code")} /></Field>
-        <Field label="Interval sign" info={INFO.interval_sign}><Select value={v.interval_sign} options={withCurrent(SIGNS, v.interval_sign)} onChange={set("interval_sign")} /></Field>
-        <Field label="Auto answer" info={INFO.auto_answer}><Select value={v.auto_answer} options={withCurrent(ANSWERS, v.auto_answer)} onChange={set("auto_answer")} /></Field>
-      </div>
-    </Dialog>
-  );
-}
-
-function EncodeDialog({ onClose }: { onClose: () => void }) {
-  const { loaded } = useStore();
-  const [rows, setRows] = useState<string[]>(() => [...(dt(loaded!.doc).encode as string[])]);
-  const save = () => { if (edit((d) => { dt(d).encode = rows.slice(); }, "DTMF stored codes changed.")) onClose(); };
-  return (
-    <Dialog title="DTMF stored codes" onClose={onClose} actions={<><span class="grow" /><button class="btn plain" onClick={onClose}>Cancel</button><button class="btn" onClick={save}>Save</button></>}>
-      <p class="small muted">{INFO.encode} Leave an entry empty to clear it. Allowed characters: {DT_CHARS}</p>
-      <div class="grid">{rows.map((r, i) => (
-        <Field key={i} label={`Code ${i + 1}`} info={INFO.encode}><TextInput value={r} maxLength={16} onInput={(x) => setRows((o) => o.map((y, j) => (j === i ? clean(x) : y)))} /></Field>
-      ))}</div>
-    </Dialog>
   );
 }
