@@ -156,6 +156,14 @@ class Codeplug(val img: Image) {
         private val APRS = mapOf(0 to "off", 1 to "digital", 2 to "analog")
         private val RXSQL = mapOf(0 to "carrier/ctc", 1 to "optional", 2 to "ctc&optional", 3 to "ctc|optional")
         private val STEP = mapOf(0 to "2.5k", 1 to "5k", 2 to "6.25k", 3 to "10k", 4 to "12.5k", 5 to "25k", 6 to "50k", 7 to "100k")
+        // MDC1200 (called BDC1200 in the vendor menu): settings and contact table in block 0x06, next to DTMF
+        const val MD_BLOCK = 0x06; const val MD_PERSONAL = 0xA20; const val MD_GROUP = 0xA22; const val MD_PRE = 0xA24; const val MD_FLAGS = 0xA25
+        const val MD_SYNC = 0xA26; const val MD_RESET = 0xA27; const val MD_PAUSE = 0xA28
+        const val MD_COUNT = 0xA90; const val MD_CONTACTS = 0xAA0; const val MD_CSIZE = 20; const val MD_CMAX = 64
+        const val MD_PERSONAL_MAX = 0xDEEE; const val MD_GROUP_MAX = 0xEEE
+        val MD_TYPES: Map<Int, String> = mapOf(0 to "private", 1 to "group", 2 to "all")
+        val MD_KEYS = listOf("personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts")
+
         private val SIGNALING = mapOf(0 to "none", 1 to "dtmf", 2 to "two_tone", 3 to "five_tone", 4 to "mdc1200")
         private val PTTID = mapOf(0 to "off", 1 to "bot", 2 to "eot", 3 to "both")
         private val SLOT = mapOf(0 to "TS1", 1 to "TS2")
@@ -258,7 +266,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -1330,6 +1338,128 @@ class Codeplug(val img: Image) {
         if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
     }
 
+    // ================================================================ MDC1200
+    private fun mdName(p: Page, o: Int): String {
+        val sb = StringBuilder()
+        for (i in 0 until 16) {
+            val c = p[o + i]
+            if (c == 0x00 || c == 0xFF) break
+            sb.append(if (c in 0x20..0x7E) c.toChar() else '?')
+        }
+        return sb.toString()
+    }
+
+    /**
+     * MDC1200 settings and contact table; empty when the image has no block 0x06. Values the vendor software cannot
+     * produce decode as "raw:N" so that nothing is lost or silently normalised.
+     */
+    fun decodeMdc1200(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(MD_BLOCK)) return out
+        val p = img.page(MD_BLOCK)
+        val v = p[MD_PERSONAL] or (p[MD_PERSONAL + 1] shl 8)
+        out["personal_id"] = if (v in 1..MD_PERSONAL_MAX) "%04X".format(v) else "raw:$v"
+        val g = p[MD_GROUP] or ((p[MD_GROUP + 1] and 0x0F) shl 8)
+        out["group_id"] = if (g <= MD_GROUP_MAX) "%03X".format(g) else "raw:$g"
+        out["ptt_beep_tone"] = (p[MD_FLAGS] and 1) != 0
+        out["ptt_id_decode"] = (p[MD_FLAGS] and 2) != 0
+        var b = p[MD_PRE]
+        out["pre_carrier"] = if (b in 15..109) (b - 9) * 50 else "raw:$b"
+        b = p[MD_SYNC]
+        out["bit_sync_length"] = if (b <= 96) b else "raw:$b"
+        b = p[MD_RESET]
+        out["auto_reset"] = if (b >= 1) b else "raw:$b"
+        b = p[MD_PAUSE]
+        out["ptt_id_pause"] = if (b == 0 || b in 5..75) b else "raw:$b"
+        val n = if (p[MD_COUNT] != 0xFF) p[MD_COUNT] else 0
+        val contacts = ArrayList<Any?>()
+        for (i in 0 until minOf(n, MD_CMAX)) {
+            val o = MD_CONTACTS + i * MD_CSIZE
+            contacts.add(linkedMapOf<String, Any?>("name" to mdName(p, o), "type" to (MD_TYPES[p[o + 19]] ?: "raw:${p[o + 19]}"),
+                "id" to "%04X".format(p[o + 16] or (p[o + 17] shl 8))))
+        }
+        out["contacts"] = contacts
+        return out
+    }
+
+    private fun mdHex(v: Any?, digits: Int, hi: Int, what: String, lo: Int = 0): Int {
+        if (v !is String || v.length != digits || v.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) throw PlanError("mdc1200: $what must be $digits hexadecimal digits")
+        val n = v.toInt(16)
+        if (n < lo || n > hi) throw PlanError("mdc1200: $what must be ${"%0${digits}X".format(lo)} to ${"%0${digits}X".format(hi)}")
+        return n
+    }
+
+    /** Make the MDC1200 settings equal [md]; only changed fields are written, a refused edit changes nothing. */
+    fun applyMdc1200(md: Map<String, Any?>) {
+        val extra = md.keys - MD_KEYS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("mdc1200: unknown field(s) ${extra.sorted()}")
+        if (md.isEmpty()) return
+        if (!img.has(MD_BLOCK)) throw PlanError("this image has no MDC1200 block (0x06)")
+        val cur = decodeMdc1200()
+        val src = img.page(MD_BLOCK)
+        val p = Page(src.bytes(), 0, Image.PAGE)
+        fun num(v: Any?, what: String, text: String, ok: (Int) -> Boolean): Int {
+            val x = if (isInt(v)) asInt(v) else null
+            if (x == null || !ok(x)) throw PlanError("mdc1200: $what must be $text")
+            return x
+        }
+        for ((key, v) in md) {
+            if (key != "contacts" && roamSame(v, cur[key])) continue
+            when (key) {
+                "personal_id" -> {
+                    val n = mdHex(v, 4, MD_PERSONAL_MAX, "personal_id", 1)
+                    p[MD_PERSONAL] = n and 0xFF; p[MD_PERSONAL + 1] = n shr 8
+                }
+                "group_id" -> {
+                    val g = mdHex(v, 3, MD_GROUP_MAX, "group_id")
+                    p[MD_GROUP] = g and 0xFF; p[MD_GROUP + 1] = (p[MD_GROUP + 1] and 0xF0) or (g shr 8)
+                }
+                "ptt_beep_tone", "ptt_id_decode" -> {
+                    if (v !is Boolean) throw PlanError("mdc1200: $key must be true or false")
+                    val bit = if (key == "ptt_beep_tone") 1 else 2
+                    p[MD_FLAGS] = (p[MD_FLAGS] and bit.inv() and 0xFF) or (if (v) bit else 0)
+                }
+                "pre_carrier" -> p[MD_PRE] = num(v, key, "300 to 5000 ms in steps of 50") { it % 50 == 0 && it in 300..5000 } / 50 + 9
+                "bit_sync_length" -> p[MD_SYNC] = num(v, key, "0 to 96") { it in 0..96 }
+                "auto_reset" -> p[MD_RESET] = num(v, key, "1 to 255 seconds") { it in 1..255 }
+                "ptt_id_pause" -> p[MD_PAUSE] = num(v, key, "0 (off) or 5 to 75 seconds") { it == 0 || it in 5..75 }
+                "contacts" -> {
+                    val list = v as? List<*>
+                    if (list == null || list.size !in 1..MD_CMAX) throw PlanError("mdc1200: contacts needs 1 to $MD_CMAX entries")
+                    val old = cur["contacts"].arr()
+                    for ((i, e) in list.withIndex()) {
+                        if (e !is Map<*, *> || e.keys != setOf("name", "type", "id")) throw PlanError("mdc1200: contact ${i + 1} needs name, type and id")
+                        val was = if (i < old.size) old[i].obj() else null
+                        if (was != null && e["name"] == was["name"] && e["type"] == was["type"] && e["id"] == was["id"]) continue
+                        val o = MD_CONTACTS + i * MD_CSIZE
+                        if (was == null || e["name"] != was["name"]) {
+                            val n = e["name"]
+                            if (n !is String || n.length !in 1..16 || n.any { it.code !in 0x20..0x7E }) throw PlanError("mdc1200: contact ${i + 1} name must be 1 to 16 printable ASCII characters")
+                            val nb = ByteArray(16)
+                            for ((j, ch) in n.withIndex()) nb[j] = ch.code.toByte()
+                            p.put(o, nb)
+                        }
+                        if (was == null || e["type"] != was["type"] || e["id"] != was["id"]) {
+                            val ty = e["type"] as? String
+                            val t = MD_TYPES.entries.firstOrNull { it.value == ty }?.key ?: throw PlanError("mdc1200: contact ${i + 1} type must be one of private, group, all")
+                            val cid = mdHex(e["id"], 4, 0xFFFF, "contact ${i + 1} id")
+                            if (t == 0 && cid !in 1..MD_PERSONAL_MAX) throw PlanError("mdc1200: contact ${i + 1} is private, so its id must be 0001 to DEEE")
+                            if (t == 1 && cid !in 0xE000..0xEFFF) throw PlanError("mdc1200: contact ${i + 1} is a group, so its id must be E000 to EFFF")
+                            if (t == 2 && cid != 0xEFFF) throw PlanError("mdc1200: contact ${i + 1} calls everyone, so its id must be EFFF")
+                            p[o + 16] = cid and 0xFF; p[o + 17] = cid shr 8; p[o + 19] = t
+                        }
+                    }
+                    if (list.size < old.size) {                      // blank the vacated slots like a never-used one
+                        val pad = if (old.size < MD_CMAX) p.bytes(MD_CONTACTS + (MD_CMAX - 1) * MD_CSIZE, MD_CSIZE) else ByteArray(MD_CSIZE)
+                        for (i in list.size until old.size) p.put(MD_CONTACTS + i * MD_CSIZE, pad)
+                    }
+                    if (list.size != old.size) p[MD_COUNT] = list.size
+                }
+            }
+        }
+        if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
+    }
+
     // ================================================================ APRS
     /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
     fun decodeAprs(): Doc {
@@ -1703,6 +1833,7 @@ class Codeplug(val img: Image) {
         doc["dtmf"] = decodeDtmf()
         doc["two_tone"] = decodeTwoTone()
         doc["five_tone"] = decodeFiveTone()
+        doc["mdc1200"] = decodeMdc1200()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -1734,6 +1865,7 @@ class Codeplug(val img: Image) {
         if ("dtmf" in doc) applyDtmf(doc["dtmf"].obj())
         if ("two_tone" in doc) applyTwoTone(doc["two_tone"].obj())
         if ("five_tone" in doc) applyFiveTone(doc["five_tone"].obj())
+        if ("mdc1200" in doc) applyMdc1200(doc["mdc1200"].obj())
         if ("aprs" in doc) applyAprs(doc["aprs"].obj())      // last: report channels refer to channel numbers, so the channel list must be final
     }
 

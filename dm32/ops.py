@@ -94,6 +94,14 @@ def _five_tone(doc):
     return d
 
 
+# ------------------------------------------------------------------ MDC1200
+def _mdc1200(doc):
+    d = doc.get("mdc1200")
+    if not d:
+        raise PlanError("this image has no MDC1200 block (0x06)")
+    return d
+
+
 # ------------------------------------------------------------------ APRS
 def _aprs(doc):
     a = doc.get("aprs")

@@ -180,3 +180,23 @@ A **message code** entry is a function byte (0 squelch, 1 all call, 2 emergency 
 A **special call** entry is a call type byte (`0xFF` off, 0 ANI, 1 data transmission), the other side code in the next five bytes (up to five symbols, `0xFF` padded), the middle delimiter (0 none, 1 to 6 for A to F), the encode standard (0 to 7), the tone length (ms / 10, 3 to 10), seven unused bytes, the data transmission code in 16 bytes at offset `0x10` (up to 16 symbols, `0xFF` padded) and a 16-character ASCII name in the last 16 bytes. The vendor software pads a short name with `0x00`; a radio can hold `0xFF`.
 
 **Not settled.** The side tone checkbox and the First Delay Time list both write byte `0x73E` in the vendor software: the last one changed wins. Setting First Delay Time alone gives `ms / 10`, and ticking Side Tone alone gives 2 where the default is 1, so one of them is probably misplaced by the vendor software, and which one is not known without testing a radio. A real radio holds `0xFF` at `0x73F`, and the response bytes (`0x736` and each message code's second byte) read `0xF1` where the software writes 1, so a value can carry bits the vendor software never produces. Any value outside the lists above should be shown as it is and kept unless changed. The self ID takes only five digits. A real radio's special calls can be unprogrammed, with every byte `0xFF` including the name.
+
+## MDC1200 (block 0x06, from 0xA20)
+
+MDC1200 shares block `0x06` with DTMF. The vendor software calls it "BDC1200" in its menus. Mapped offline: every control of its BDC1200 window was set to distinct values, then to the first and last option of each list, then each ID was bisected to its limit, and the contact table was added to, edited and deleted from, comparing the saved files page by page. The radio baseline holds the same layout, with ten default contacts.
+
+| Offset | Size | Meaning |
+|---|---|---|
+| `0xA20` | 2 | Personal ID, little-endian. The vendor software accepts 0001 to DEEE and refuses 0000 and anything above DEEE |
+| `0xA22` | 2 | Group ID: the low byte at `0xA22` and the low nibble of `0xA23`, so 12 bits, 000 to EEE. The high nibble of `0xA23` is `E` in files the vendor software writes (the group travels as `Exxx`) and `0` on the radio baseline; we change only the low 12 bits |
+| `0xA24` | 1 | Pre-carrier time: `ms / 50 + 9`, so 300 to 5000 ms is 15 to 109 |
+| `0xA25` | 1 | Bit 0 PTT beep tone, bit 1 PTT ID decode. The other six bits are not used by the vendor software (`1` in its files, `0` on the baseline) and are never written |
+| `0xA26` | 1 | Bit sync length, 0 to 96 |
+| `0xA27` | 1 | Auto reset time in seconds, 1 to 255 |
+| `0xA28` | 1 | PTT ID pause time in seconds: 0 is off, otherwise 5 to 75 |
+| `0xA90` | 1 | Contact count, 1 to 64 (the vendor software will not delete the last contact). `0xA91` to `0xA93` always hold `00 01 00` and are never written |
+| `0xAA0` | 20 each | Contact entries |
+
+A **contact** entry is a 16-byte ASCII name (zero-terminated when shorter than 16, with no terminator when exactly 16), the ID as a little-endian 16-bit value, one padding byte and a type byte (0 private, 1 group, 2 all). A private ID is 0001 to DEEE (typed as four hex digits; the vendor software resets it to 0001 when a contact changes to private). A group ID is `Exxx`, so E000 to EFFF: the first digit is fixed, and typing `F123` gives `E123`. An all-call is always `EFFF` and its ID cannot be edited. The vendor software leaves stale bytes after a short name's terminator and writes `00 E0 FF 00` into the entry it vacates when a contact is deleted; we zero-fill a name and blank vacated entries the way we do for the other lists.
+
+**Not settled.** The settings group ID accepts up to EEE while a group contact's ID accepts up to EFFF; the cause is not known. The upper bits of `0xA25` and the padding byte of a contact entry are not understood and are left alone.

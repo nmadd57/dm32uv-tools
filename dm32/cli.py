@@ -385,6 +385,53 @@ def cmd_ft_set(a):
     _ft_show(edit(a, go))
 
 
+def _md_show(x):
+    num = lambda k, unit: f"{x[k]} {unit}" if not isinstance(x[k], str) else x[k]
+    flag = lambda k: "on" if x[k] else "off"
+    print(f"personal id {x['personal_id']}   group id {x['group_id']}   PTT beep tone {flag('ptt_beep_tone')}   PTT ID decode {flag('ptt_id_decode')}")
+    print(f"pre-carrier {num('pre_carrier', 'ms')}   bit sync length {x['bit_sync_length']}   auto reset {num('auto_reset', 's')}   "
+          f"PTT ID pause {num('ptt_id_pause', 's')}")
+    for i, c in enumerate(x["contacts"], 1):
+        print(f"  contact {i:2d}: {c['name'] or '-':16s} {c['type']:8s} {c['id']}")
+
+
+def cmd_md_show(a):
+    x = Codeplug(load(a.image)).decode_mdc1200()
+    if not x:
+        sys.exit("error: this image has no MDC1200 block (0x06)")
+    _md_show(x)
+
+
+def cmd_md_set(a):
+    """MDC1200 IDs, timing and contact table."""
+    def go(d):
+        x = ops._mdc1200(d)
+        onoff = lambda v: None if v is None else v == "on"
+        pairs = [("personal_id", a.personal_id), ("group_id", a.group_id), ("ptt_beep_tone", onoff(a.beep)), ("ptt_id_decode", onoff(a.id_decode)),
+                 ("pre_carrier", a.pre_carrier), ("bit_sync_length", a.bit_sync), ("auto_reset", a.auto_reset), ("ptt_id_pause", a.ptt_id_pause)]
+        if all(v is None for _, v in pairs) and not (a.contact or a.contact_rm):
+            sys.exit("error: nothing to change (see dm32 mdc1200 set --help)")
+        for k, v in pairs:
+            if v is not None:
+                x[k] = v
+        for item in a.contact or []:
+            n, _, rest = item.partition("=")
+            parts = rest.split(",")
+            if not (n.isdigit() and "=" in item and len(parts) == 3 and 1 <= int(n) <= len(x["contacts"]) + 1):
+                sys.exit(f"error: --contact takes N=NAME,TYPE,ID with N 1..{len(x['contacts']) + 1}, not {item!r}")
+            e = {"name": parts[0], "type": parts[1], "id": parts[2]}
+            if int(n) == len(x["contacts"]) + 1:
+                x["contacts"].append(e)
+            else:
+                x["contacts"][int(n) - 1] = e
+        for n in sorted(set(a.contact_rm or []), reverse=True):
+            if not 1 <= n <= len(x["contacts"]):
+                sys.exit(f"error: there is no contact {n}")
+            del x["contacts"][n - 1]
+        return x
+    _md_show(edit(a, go))
+
+
 def cmd_aprs_show(a):
     x = Codeplug(load(a.image)).decode_aprs()
     if not x:
@@ -1267,6 +1314,19 @@ def main(argv=None):
     s.add_argument("--eot", metavar="ID,STANDARD,TONE_MS", help="PTT ID end, same format")
     s.add_argument("--special", action="append", metavar="N=TYPE,OTHER,DELIMITER,STANDARD,TONE_MS,DATA,NAME", help="special call N (1..32); TYPE off, ani or data; DELIMITER none or A..F; repeatable")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ft_set)
+    md = sub.add_parser("mdc1200", help="MDC1200 IDs, timing and contacts (called BDC1200 in the vendor software)").add_subparsers(dest="mdcmd", required=True)
+    s = md.add_parser("show", help="print the MDC1200 settings and contacts"); s.add_argument("image"); s.set_defaults(f=cmd_md_show)
+    s = md.add_parser("set", help="change MDC1200 settings (dry run unless -o)"); s.add_argument("image")
+    s.add_argument("--personal-id", metavar="HEX4", help="four hex digits, 0001 to DEEE")
+    s.add_argument("--group-id", metavar="HEX3", help="three hex digits, 000 to EEE")
+    s.add_argument("--beep", choices=["on", "off"], help="PTT beep tone"); s.add_argument("--id-decode", choices=["on", "off"], help="PTT ID decode")
+    s.add_argument("--pre-carrier", type=int, metavar="MS", help="300 to 5000 in steps of 50")
+    s.add_argument("--bit-sync", type=int, metavar="N", help="bit sync length, 0 to 96")
+    s.add_argument("--auto-reset", type=int, metavar="SECONDS", help="1 to 255")
+    s.add_argument("--ptt-id-pause", type=int, metavar="SECONDS", help="0 (off) or 5 to 75")
+    s.add_argument("--contact", action="append", metavar="N=NAME,TYPE,ID", help="set contact N (1..64, the next free number adds one); TYPE private (ID 0001-DEEE), group (E000-EFFF) or all (EFFF); repeatable")
+    s.add_argument("--contact-rm", action="append", type=int, metavar="N", help="remove contact N (at least one must remain); repeatable")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_md_set)
     apr = sub.add_parser("aprs", help="APRS beacon, position and digital report settings").add_subparsers(dest="apcmd", required=True)
     s = apr.add_parser("show", help="print the APRS settings"); s.add_argument("image"); s.set_defaults(f=cmd_aprs_show)
     s = apr.add_parser("set", help="change APRS settings (dry run unless -o)"); s.add_argument("image")

@@ -51,6 +51,11 @@ const DT_ANSWER_NAMES = new Map<number, string>([[0, "off"], [1, "alert_tone"], 
 const keyOf = (m: Map<number, string>, name: unknown): number | undefined => { for (const [b, n] of m) if (n === name) return b; return undefined; };
 export const DT_KEYS = ["side_tone", "pre_carrier", "first_digit", "send_duration", "send_interval", "auto_reset", "self_id", ...DT_TEXT.map((t) => t[0]),
   "group_code", "interval_sign", "auto_answer", "ptt_id_pause", "dial_min_duration", "encode"];
+// MDC1200 (called BDC1200 in the vendor menu): settings and contact table in block 0x06, next to DTMF
+export const MD_BLOCK = 0x06, MD_PERSONAL = 0xa20, MD_GROUP = 0xa22, MD_PRE = 0xa24, MD_FLAGS = 0xa25, MD_SYNC = 0xa26, MD_RESET = 0xa27, MD_PAUSE = 0xa28;
+export const MD_COUNT = 0xa90, MD_CONTACTS = 0xaa0, MD_CSIZE = 20, MD_CMAX = 64, MD_PERSONAL_MAX = 0xdeee, MD_GROUP_MAX = 0xeee;
+export const MD_TYPES = new Map<number, string>([[0, "private"], [1, "group"], [2, "all"]]);
+export const MD_KEYS = ["personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts"];
 // Two Tone (block 0x03; layout mapped offline against the vendor software, see docs/site/data-structures.md)
 export const TT_BLOCK = 0x03, TT_COUNT = 0x001, TT_FLAGS = 0x03f, TT_RESET = 0x040, TT_DEC = 0x041, TT_ENC = 0x220, TT_ENC_SIZE = 40, TT_ENC_MAX = 32;
 export const TT_FREQ_LO = 2885, TT_FREQ_HI = 31068;
@@ -170,7 +175,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -1038,6 +1043,123 @@ export class Codeplug {
     if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
   }
 
+  // ================================================================ MDC1200
+  private mdName(p: Page, o: number): string {
+    let out = "";
+    for (let i = 0; i < 16; i++) {
+      const c = p.get(o + i);
+      if (c === 0x00 || c === 0xff) break;
+      out += c >= 0x20 && c <= 0x7e ? String.fromCharCode(c) : "?";
+    }
+    return out;
+  }
+
+  /** MDC1200 settings and contact table; empty when the image has no block 0x06. Values the vendor software cannot produce
+   *  decode as "raw:N" so that nothing is lost or silently normalised. */
+  decodeMdc1200(): Doc {
+    if (!this.img.has(MD_BLOCK)) return {};
+    const p = this.img.page(MD_BLOCK);
+    const out: Doc = {};
+    const v = p.get(MD_PERSONAL) | (p.get(MD_PERSONAL + 1) << 8);
+    out.personal_id = v >= 1 && v <= MD_PERSONAL_MAX ? v.toString(16).toUpperCase().padStart(4, "0") : `raw:${v}`;
+    const g = p.get(MD_GROUP) | ((p.get(MD_GROUP + 1) & 0x0f) << 8);
+    out.group_id = g <= MD_GROUP_MAX ? g.toString(16).toUpperCase().padStart(3, "0") : `raw:${g}`;
+    out.ptt_beep_tone = (p.get(MD_FLAGS) & 1) !== 0;
+    out.ptt_id_decode = (p.get(MD_FLAGS) & 2) !== 0;
+    let b = p.get(MD_PRE);
+    out.pre_carrier = b >= 15 && b <= 109 ? (b - 9) * 50 : `raw:${b}`;
+    b = p.get(MD_SYNC);
+    out.bit_sync_length = b <= 96 ? b : `raw:${b}`;
+    b = p.get(MD_RESET);
+    out.auto_reset = b >= 1 ? b : `raw:${b}`;
+    b = p.get(MD_PAUSE);
+    out.ptt_id_pause = b === 0 || (b >= 5 && b <= 75) ? b : `raw:${b}`;
+    const n = p.get(MD_COUNT) !== 0xff ? p.get(MD_COUNT) : 0;
+    out.contacts = Array.from({ length: Math.min(n, MD_CMAX) }, (_, i) => {
+      const o = MD_CONTACTS + i * MD_CSIZE;
+      return { name: this.mdName(p, o), type: MD_TYPES.get(p.get(o + 19)) ?? `raw:${p.get(o + 19)}`,
+               id: (p.get(o + 16) | (p.get(o + 17) << 8)).toString(16).toUpperCase().padStart(4, "0") };
+    });
+    return out;
+  }
+
+  private mdHex(v: unknown, digits: number, hi: number, what: string, lo = 0): number {
+    if (typeof v !== "string" || v.length !== digits || !/^[0-9a-fA-F]+$/.test(v)) throw new PlanError(`mdc1200: ${what} must be ${digits} hexadecimal digits`);
+    const n = parseInt(v, 16), f = (x: number) => x.toString(16).toUpperCase().padStart(digits, "0");
+    if (n < lo || n > hi) throw new PlanError(`mdc1200: ${what} must be ${f(lo)} to ${f(hi)}`);
+    return n;
+  }
+
+  /** Make the MDC1200 settings equal `md`; only changed fields are written, a refused edit changes nothing. */
+  applyMdc1200(md: Doc) {
+    const extra = Object.keys(md).filter((k) => !MD_KEYS.includes(k));
+    if (extra.length) throw new PlanError(`mdc1200: unknown field(s) ${JSON.stringify(extra.sort())}`);
+    if (Object.keys(md).length === 0) return;
+    if (!this.img.has(MD_BLOCK)) throw new PlanError("this image has no MDC1200 block (0x06)");
+    const cur = this.decodeMdc1200();
+    const src = this.img.page(MD_BLOCK);
+    const p = new Page(src.bytes(), 0, PAGE);
+    const num = (v: unknown, what: string, text: string, ok: (n: number) => boolean): number => {
+      if (!isInt(v) || !ok(v as number)) throw new PlanError(`mdc1200: ${what} must be ${text}`);
+      return v as number;
+    };
+    const keys = (o: Doc, want: string[]) => Object.keys(o).length === want.length && want.every((k) => has(o, k));
+    for (const [key, v] of Object.entries(md)) {
+      if (key !== "contacts" && same(v, cur[key])) continue;                       // unchanged values are never re-validated or rewritten
+      if (key === "personal_id") {
+        const n = this.mdHex(v, 4, MD_PERSONAL_MAX, "personal_id", 1);
+        p.set(MD_PERSONAL, n & 0xff); p.set(MD_PERSONAL + 1, n >> 8);
+      } else if (key === "group_id") {
+        const g = this.mdHex(v, 3, MD_GROUP_MAX, "group_id");
+        p.set(MD_GROUP, g & 0xff); p.set(MD_GROUP + 1, (p.get(MD_GROUP + 1) & 0xf0) | (g >> 8));
+      } else if (key === "ptt_beep_tone" || key === "ptt_id_decode") {
+        if (typeof v !== "boolean") throw new PlanError(`mdc1200: ${key} must be true or false`);
+        const bit = key === "ptt_beep_tone" ? 1 : 2;
+        p.set(MD_FLAGS, (p.get(MD_FLAGS) & ~bit & 0xff) | (v ? bit : 0));
+      } else if (key === "pre_carrier") {
+        p.set(MD_PRE, num(v, key, "300 to 5000 ms in steps of 50", (n) => n % 50 === 0 && n >= 300 && n <= 5000) / 50 + 9);
+      } else if (key === "bit_sync_length") {
+        p.set(MD_SYNC, num(v, key, "0 to 96", (n) => n >= 0 && n <= 96));
+      } else if (key === "auto_reset") {
+        p.set(MD_RESET, num(v, key, "1 to 255 seconds", (n) => n >= 1 && n <= 255));
+      } else if (key === "ptt_id_pause") {
+        p.set(MD_PAUSE, num(v, key, "0 (off) or 5 to 75 seconds", (n) => n === 0 || (n >= 5 && n <= 75)));
+      } else if (key === "contacts") {
+        if (!Array.isArray(v) || v.length < 1 || v.length > MD_CMAX) throw new PlanError(`mdc1200: contacts needs 1 to ${MD_CMAX} entries`);
+        const old = cur.contacts as Doc[];
+        v.forEach((e, i) => {
+          if (e === null || typeof e !== "object" || Array.isArray(e) || !keys(e, ["name", "type", "id"])) throw new PlanError(`mdc1200: contact ${i + 1} needs name, type and id`);
+          const was = i < old.length ? old[i] : null;
+          if (was && e.name === was.name && e.type === was.type && e.id === was.id) return;
+          const o = MD_CONTACTS + i * MD_CSIZE;
+          if (!was || e.name !== was.name) {
+            const n = e.name;
+            if (typeof n !== "string" || n.length < 1 || n.length > 16 || Array.from(n).some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) > 0x7e || ch.length !== 1))
+              throw new PlanError(`mdc1200: contact ${i + 1} name must be 1 to 16 printable ASCII characters`);
+            const nb = new Uint8Array(16);
+            for (let j = 0; j < n.length; j++) nb[j] = n.charCodeAt(j);
+            p.put(o, nb);
+          }
+          if (!was || e.type !== was.type || e.id !== was.id) {
+            const t = typeof e.type === "string" ? Array.from(MD_TYPES).find(([, name]) => name === e.type)?.[0] : undefined;
+            if (t === undefined) throw new PlanError(`mdc1200: contact ${i + 1} type must be one of private, group, all`);
+            const cid = this.mdHex(e.id, 4, 0xffff, `contact ${i + 1} id`);
+            if (t === 0 && (cid < 1 || cid > MD_PERSONAL_MAX)) throw new PlanError(`mdc1200: contact ${i + 1} is private, so its id must be 0001 to DEEE`);
+            if (t === 1 && (cid < 0xe000 || cid > 0xefff)) throw new PlanError(`mdc1200: contact ${i + 1} is a group, so its id must be E000 to EFFF`);
+            if (t === 2 && cid !== 0xefff) throw new PlanError(`mdc1200: contact ${i + 1} calls everyone, so its id must be EFFF`);
+            p.set(o + 16, cid & 0xff); p.set(o + 17, cid >> 8); p.set(o + 19, t);
+          }
+        });
+        if (v.length < old.length) {                                    // blank the vacated slots like a never-used one
+          const pad = old.length < MD_CMAX ? p.bytes(MD_CONTACTS + (MD_CMAX - 1) * MD_CSIZE, MD_CSIZE) : new Uint8Array(MD_CSIZE);
+          for (let i = v.length; i < old.length; i++) p.put(MD_CONTACTS + i * MD_CSIZE, pad);
+        }
+        if (v.length !== old.length) p.set(MD_COUNT, v.length);
+      }
+    }
+    if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
+  }
+
   // ================================================================ APRS
   /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
   decodeAprs(): Doc {
@@ -1511,6 +1633,7 @@ export class Codeplug {
       dtmf: this.decodeDtmf(),
       two_tone: this.decodeTwoTone(),
       five_tone: this.decodeFiveTone(),
+      mdc1200: this.decodeMdc1200(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -1542,6 +1665,7 @@ export class Codeplug {
     if (has(doc, "dtmf")) this.applyDtmf(obj(doc.dtmf));
     if (has(doc, "two_tone")) this.applyTwoTone(obj(doc.two_tone));
     if (has(doc, "five_tone")) this.applyFiveTone(obj(doc.five_tone));
+    if (has(doc, "mdc1200")) this.applyMdc1200(obj(doc.mdc1200));
     if (has(doc, "aprs")) this.applyAprs(obj(doc.aprs));   // last: report channels refer to channel numbers, so the channel list must be final
   }
 

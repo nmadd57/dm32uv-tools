@@ -207,6 +207,32 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
     if (!ftBack) await page.waitForTimeout(100);
   }
   check(ftBack, `${name}: undo restores Five Tone (saw ${ftSeen})`);
+  // MDC1200: edit both IDs inline (capitals, refusals), change a contact's type, add a contact, then undo
+  const mdGroup = "details.grp:has(> summary .t:text-is('MDC1200'))";
+  await page.locator(mdGroup + " > summary").click();
+  const mdPersonal = page.locator(mdGroup + " label.f:has-text('Personal ID') input");
+  await mdPersonal.fill("1b2c");
+  check((await mdPersonal.inputValue()) === "1B2C" && (await page.locator(mdGroup + " .err-text").count()) === 0, `${name}: MDC1200 shows the new personal ID in capitals`);
+  await mdPersonal.fill("deef");
+  check((await page.locator(mdGroup + " .err-text").count()) > 0, `${name}: MDC1200 refuses a personal ID above DEEE`);
+  await mdPersonal.fill("1b2c");
+  await page.locator(mdGroup + " label.f:has-text('Group ID') input").fill("abc");
+  await page.locator(mdGroup + " label.f:has-text('Pre-carrier') select").selectOption("600");
+  await page.locator(mdGroup + " summary:has(.t:text-is('Contacts'))").click();
+  await page.locator(mdGroup + " summary:has(.t:text-is('Contact 2'))").click();
+  const mdTwo = mdGroup + " details.grp:has(> summary .t:text-is('Contact 2'))";
+  await page.locator(mdTwo + " label.f:has-text('Type') select").selectOption("group");
+  check((await page.locator(mdTwo + " label.f:has-text('ID') input").inputValue()) === "E001", `${name}: MDC1200 gives a contact that becomes a group the usual group ID`);
+  await page.locator(mdGroup + " button:has-text('Add contact')").click();
+  check((await page.locator(mdGroup + " > summary").innerText()).includes("5 contacts"), `${name}: MDC1200 counts the added contact`);
+  for (let i = 0; i < 5; i++) await page.click("button:has-text('Undo')");
+  let mdBack = false, mdSeen = "";
+  for (let i = 0; i < 40 && !mdBack; i++) {
+    mdSeen = `${await mdPersonal.inputValue()} / ${(await page.locator(mdGroup + " > summary").innerText()).replace(/\s+/g, " ")}`;
+    mdBack = mdSeen.startsWith("1A2B /") && mdSeen.includes("4 contacts");
+    if (!mdBack) await page.waitForTimeout(100);
+  }
+  check(mdBack, `${name}: undo restores MDC1200 (saw ${mdSeen})`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

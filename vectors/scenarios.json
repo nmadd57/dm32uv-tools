@@ -12462,6 +12462,2203 @@
      }
     }
    ]
+  },
+  {
+   "name": "md_vendor_example",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": true,
+      "ptt_id_decode": true,
+      "pre_carrier": 450,
+      "bit_sync_length": 3,
+      "auto_reset": 5,
+      "ptt_id_pause": 6
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_maximum",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "9999",
+      "group_id": "999",
+      "pre_carrier": 5000,
+      "bit_sync_length": 96,
+      "auto_reset": 255,
+      "ptt_id_pause": 75
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_minimum",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "0001",
+      "group_id": "000",
+      "ptt_beep_tone": false,
+      "ptt_id_decode": false,
+      "pre_carrier": 300,
+      "bit_sync_length": 0,
+      "auto_reset": 1,
+      "ptt_id_pause": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_0001",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "0001"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_0010",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "0010"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_1234",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "1234"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_8000",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "8000"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_9999",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "9999"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_A000",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "A000"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_BFFF",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "BFFF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_CFFF",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "CFFF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_D000",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "D000"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_DEEE",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "DEEE"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_dead",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "dead"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_personal_1A2B",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "1A2B"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_000",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "000"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_001",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "001"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_123",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "123"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_9FF",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "9FF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_A00",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "A00"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_C00",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "C00"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_DFF",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "DFF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_E00",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "E00"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_EEE",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "EEE"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_eee",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "eee"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_group_abc",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "abc"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_flags_00",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": false,
+      "ptt_id_decode": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_flags_01",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": false,
+      "ptt_id_decode": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_flags_10",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": true,
+      "ptt_id_decode": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_flags_11",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": true,
+      "ptt_id_decode": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_pre_carrier_300",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 300
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_pre_carrier_350",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 350
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_pre_carrier_450",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 450
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_pre_carrier_1000",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 1000
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_pre_carrier_4950",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 4950
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_pre_carrier_5000",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 5000
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bit_sync_length_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bit_sync_length_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bit_sync_length_12",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": 12
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bit_sync_length_96",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": 96
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_auto_reset_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_auto_reset_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_auto_reset_255",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": 255
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_ptt_id_pause_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_ptt_id_pause_5",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_ptt_id_pause_6",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": 6
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_ptt_id_pause_75",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": 75
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_add_group",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       },
+       {
+        "name": "Added",
+        "type": "group",
+        "id": "E002"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_add_private",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       },
+       {
+        "name": "Added",
+        "type": "private",
+        "id": "0042"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_add_all",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       },
+       {
+        "name": "Added",
+        "type": "all",
+        "id": "EFFF"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_rename",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Renamed",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_name_sixteen",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "ABCDEFGHIJKLMNOP",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_name_one",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Z",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_name_punct",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "A B,-z_/#~",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_type_0_private",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_type_1_private",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "private",
+        "id": "DEEE"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_type_2_private",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "private",
+        "id": "1234"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_type_3_group",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E000"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_type_4_group",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "EFFF"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_type_5_group",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "e123"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_type_6_all",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_type_7_private",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "private",
+        "id": "dead"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_remove_first",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_remove_middle",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_remove_last",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_keep_one",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_replace_all",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "New 1",
+        "type": "group",
+        "id": "E100"
+       },
+       {
+        "name": "New 2",
+        "type": "private",
+        "id": "0100"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_sixty_four",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "C1",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C2",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C3",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C4",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C5",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C6",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C7",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C8",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C9",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C10",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C11",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C12",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C13",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C14",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C15",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C16",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C17",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C18",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C19",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C20",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C21",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C22",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C23",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C24",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C25",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C26",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C27",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C28",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C29",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C30",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C31",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C32",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C33",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C34",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C35",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C36",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C37",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C38",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C39",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C40",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C41",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C42",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C43",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C44",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C45",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C46",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C47",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C48",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C49",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C50",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C51",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C52",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C53",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C54",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C55",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C56",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C57",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C58",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C59",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C60",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C61",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C62",
+        "type": "private",
+        "id": "0001"
+       },
+       {
+        "name": "C63",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "C64",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_sixty_three_then_one_more",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "C1",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C2",
+        "type": "group",
+        "id": "E002"
+       },
+       {
+        "name": "C3",
+        "type": "group",
+        "id": "E003"
+       },
+       {
+        "name": "C4",
+        "type": "group",
+        "id": "E004"
+       },
+       {
+        "name": "C5",
+        "type": "group",
+        "id": "E005"
+       },
+       {
+        "name": "C6",
+        "type": "group",
+        "id": "E006"
+       },
+       {
+        "name": "C7",
+        "type": "group",
+        "id": "E007"
+       },
+       {
+        "name": "C8",
+        "type": "group",
+        "id": "E008"
+       },
+       {
+        "name": "C9",
+        "type": "group",
+        "id": "E009"
+       },
+       {
+        "name": "C10",
+        "type": "group",
+        "id": "E00A"
+       },
+       {
+        "name": "C11",
+        "type": "group",
+        "id": "E00B"
+       },
+       {
+        "name": "C12",
+        "type": "group",
+        "id": "E00C"
+       },
+       {
+        "name": "C13",
+        "type": "group",
+        "id": "E00D"
+       },
+       {
+        "name": "C14",
+        "type": "group",
+        "id": "E00E"
+       },
+       {
+        "name": "C15",
+        "type": "group",
+        "id": "E00F"
+       },
+       {
+        "name": "C16",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "C17",
+        "type": "group",
+        "id": "E011"
+       },
+       {
+        "name": "C18",
+        "type": "group",
+        "id": "E012"
+       },
+       {
+        "name": "C19",
+        "type": "group",
+        "id": "E013"
+       },
+       {
+        "name": "C20",
+        "type": "group",
+        "id": "E014"
+       },
+       {
+        "name": "C21",
+        "type": "group",
+        "id": "E015"
+       },
+       {
+        "name": "C22",
+        "type": "group",
+        "id": "E016"
+       },
+       {
+        "name": "C23",
+        "type": "group",
+        "id": "E017"
+       },
+       {
+        "name": "C24",
+        "type": "group",
+        "id": "E018"
+       },
+       {
+        "name": "C25",
+        "type": "group",
+        "id": "E019"
+       },
+       {
+        "name": "C26",
+        "type": "group",
+        "id": "E01A"
+       },
+       {
+        "name": "C27",
+        "type": "group",
+        "id": "E01B"
+       },
+       {
+        "name": "C28",
+        "type": "group",
+        "id": "E01C"
+       },
+       {
+        "name": "C29",
+        "type": "group",
+        "id": "E01D"
+       },
+       {
+        "name": "C30",
+        "type": "group",
+        "id": "E01E"
+       },
+       {
+        "name": "C31",
+        "type": "group",
+        "id": "E01F"
+       },
+       {
+        "name": "C32",
+        "type": "group",
+        "id": "E020"
+       },
+       {
+        "name": "C33",
+        "type": "group",
+        "id": "E021"
+       },
+       {
+        "name": "C34",
+        "type": "group",
+        "id": "E022"
+       },
+       {
+        "name": "C35",
+        "type": "group",
+        "id": "E023"
+       },
+       {
+        "name": "C36",
+        "type": "group",
+        "id": "E024"
+       },
+       {
+        "name": "C37",
+        "type": "group",
+        "id": "E025"
+       },
+       {
+        "name": "C38",
+        "type": "group",
+        "id": "E026"
+       },
+       {
+        "name": "C39",
+        "type": "group",
+        "id": "E027"
+       },
+       {
+        "name": "C40",
+        "type": "group",
+        "id": "E028"
+       },
+       {
+        "name": "C41",
+        "type": "group",
+        "id": "E029"
+       },
+       {
+        "name": "C42",
+        "type": "group",
+        "id": "E02A"
+       },
+       {
+        "name": "C43",
+        "type": "group",
+        "id": "E02B"
+       },
+       {
+        "name": "C44",
+        "type": "group",
+        "id": "E02C"
+       },
+       {
+        "name": "C45",
+        "type": "group",
+        "id": "E02D"
+       },
+       {
+        "name": "C46",
+        "type": "group",
+        "id": "E02E"
+       },
+       {
+        "name": "C47",
+        "type": "group",
+        "id": "E02F"
+       },
+       {
+        "name": "C48",
+        "type": "group",
+        "id": "E030"
+       },
+       {
+        "name": "C49",
+        "type": "group",
+        "id": "E031"
+       },
+       {
+        "name": "C50",
+        "type": "group",
+        "id": "E032"
+       },
+       {
+        "name": "C51",
+        "type": "group",
+        "id": "E033"
+       },
+       {
+        "name": "C52",
+        "type": "group",
+        "id": "E034"
+       },
+       {
+        "name": "C53",
+        "type": "group",
+        "id": "E035"
+       },
+       {
+        "name": "C54",
+        "type": "group",
+        "id": "E036"
+       },
+       {
+        "name": "C55",
+        "type": "group",
+        "id": "E037"
+       },
+       {
+        "name": "C56",
+        "type": "group",
+        "id": "E038"
+       },
+       {
+        "name": "C57",
+        "type": "group",
+        "id": "E039"
+       },
+       {
+        "name": "C58",
+        "type": "group",
+        "id": "E03A"
+       },
+       {
+        "name": "C59",
+        "type": "group",
+        "id": "E03B"
+       },
+       {
+        "name": "C60",
+        "type": "group",
+        "id": "E03C"
+       },
+       {
+        "name": "C61",
+        "type": "group",
+        "id": "E03D"
+       },
+       {
+        "name": "C62",
+        "type": "group",
+        "id": "E03E"
+       },
+       {
+        "name": "C63",
+        "type": "group",
+        "id": "E03F"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_contact_reorder",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_noop",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "1A2B",
+      "group_id": "3C4",
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "Unit 7",
+        "type": "private",
+        "id": "0007"
+       },
+       {
+        "name": "Everyone",
+        "type": "all",
+        "id": "EFFF"
+       },
+       {
+        "name": "Night shift",
+        "type": "group",
+        "id": "E123"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_shrink_after_grow",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "C1",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C2",
+        "type": "group",
+        "id": "E002"
+       },
+       {
+        "name": "C3",
+        "type": "group",
+        "id": "E003"
+       },
+       {
+        "name": "C4",
+        "type": "group",
+        "id": "E004"
+       },
+       {
+        "name": "C5",
+        "type": "group",
+        "id": "E005"
+       },
+       {
+        "name": "C6",
+        "type": "group",
+        "id": "E006"
+       },
+       {
+        "name": "C7",
+        "type": "group",
+        "id": "E007"
+       },
+       {
+        "name": "C8",
+        "type": "group",
+        "id": "E008"
+       },
+       {
+        "name": "C9",
+        "type": "group",
+        "id": "E009"
+       },
+       {
+        "name": "C10",
+        "type": "group",
+        "id": "E00A"
+       },
+       {
+        "name": "C11",
+        "type": "group",
+        "id": "E00B"
+       },
+       {
+        "name": "C12",
+        "type": "group",
+        "id": "E00C"
+       },
+       {
+        "name": "C13",
+        "type": "group",
+        "id": "E00D"
+       },
+       {
+        "name": "C14",
+        "type": "group",
+        "id": "E00E"
+       },
+       {
+        "name": "C15",
+        "type": "group",
+        "id": "E00F"
+       },
+       {
+        "name": "C16",
+        "type": "group",
+        "id": "E010"
+       },
+       {
+        "name": "C17",
+        "type": "group",
+        "id": "E011"
+       },
+       {
+        "name": "C18",
+        "type": "group",
+        "id": "E012"
+       },
+       {
+        "name": "C19",
+        "type": "group",
+        "id": "E013"
+       },
+       {
+        "name": "C20",
+        "type": "group",
+        "id": "E014"
+       }
+      ]
+     }
+    },
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Only",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_leaves_other_sections_alone",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": 99
+     }
+    },
+    {
+     "update": [
+      "five_tone"
+     ],
+     "values": {
+      "auto_reset": 7
+     }
+    },
+    {
+     "set": [
+      "dtmf",
+      "auto_reset"
+     ],
+     "value": 11
+    }
+   ]
+  },
+  {
+   "name": "md_two_edits_in_a_row",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "ABC"
+     }
+    },
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 600
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -25908,6 +28105,1481 @@
         "code": "1111111111111"
        }
       ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "0000"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "DEEF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_3",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "E000"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_4",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "FFFF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_5",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "123"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_6",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "12345"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_7",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "12G4"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_8",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": 1234
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_9",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_personal_id_10",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "EEF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "F00"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_3",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "FFF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_4",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "12"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_5",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "1234"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_6",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": "G00"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_7",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": 123
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_group_id_8",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "group_id": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_beep_tone_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_beep_tone_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": "on"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_beep_tone_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_beep_tone_3",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_beep_tone": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_id_decode_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_decode": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_id_decode_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_decode": "off"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_id_decode_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_decode": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_pre_carrier_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 250
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_pre_carrier_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 299
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_pre_carrier_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 5050
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_pre_carrier_3",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 310
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_pre_carrier_4",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_pre_carrier_5",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": 450.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_pre_carrier_6",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "pre_carrier": "450"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_bit_sync_length_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": 97
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_bit_sync_length_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": -1
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_bit_sync_length_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_bit_sync_length_3",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": "5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_bit_sync_length_4",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "bit_sync_length": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_auto_reset_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_auto_reset_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": 256
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_auto_reset_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_auto_reset_3",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": "5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_auto_reset_4",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_id_pause_0",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": 4
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_id_pause_1",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": 76
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_id_pause_2",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": -1
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_id_pause_3",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": 5.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_ptt_id_pause_4",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "ptt_id_pause": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_empty",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_count65",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "C",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_not_list",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": "no"
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_none",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_name_empty",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_name_long",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "AAAAAAAAAAAAAAAAA",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_name_unicode",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "caf\u00e9",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_name_control",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "a\tb",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_name_number",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": 5,
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_type",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "everyone",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_type_number",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": 1,
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_private_group_id",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "private",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_private_zero",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "private",
+        "id": "0000"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_private_high",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "private",
+        "id": "DEEF"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_group_low_id",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "group",
+        "id": "0001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_group_high_id",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "group",
+        "id": "F000"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_all_id",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "all",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_id_short",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "group",
+        "id": "E00"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_id_long",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "group",
+        "id": "E0011"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_id_number",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "group",
+        "id": 57345
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_id_symbol",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "group",
+        "id": "E0G1"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_extra_key",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "group",
+        "id": "E001",
+        "x": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_missing_key",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "type": "group"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_not_object",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       "X"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_contacts_second_bad",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "OK",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "BBBBBBBBBBBBBBBBB",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "auto_reset": 33,
+      "side_tone": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_late_contact_undoes_early_edit",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "personal_id": "2222",
+      "pre_carrier": 900,
+      "contacts": [
+       {
+        "name": "OK",
+        "type": "group",
+        "id": "E001"
+       },
+       {
+        "name": "BBBBBBBBBBBBBBBBB",
+        "type": "group",
+        "id": "E001"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "md_bad_late_field_undoes_contacts",
+   "steps": [
+    {
+     "update": [
+      "mdc1200"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "New",
+        "type": "group",
+        "id": "E123"
+       }
+      ],
+      "ptt_id_pause": 76
      }
     }
    ]

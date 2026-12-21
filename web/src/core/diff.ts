@@ -159,6 +159,19 @@ export function docs(left: Doc, right: Doc): DiffResult {
     return m;
   };
   sections.push(compare("Five Tone", "five_tone", ftItem(left), ftItem(right), () => "Five Tone", (a, b) => fields(a, b, id, id)));
+  // MDC1200: one item with a line per differing setting; the contacts are compared one by one
+  const mdItem = (doc: Doc) => {
+    const m = new Map<string, Rec>(); const d = doc.mdc1200 as Rec | undefined;
+    if (d && Object.keys(d).length) {
+      const flat: Rec = {};
+      for (const [k, v] of Object.entries(d)) if (k !== "contacts") flat[k] = v;
+      const t = (x: unknown) => (x === undefined || x === null ? "-" : String(x));
+      (Array.isArray(d.contacts) ? d.contacts : []).forEach((e: Rec, i: number) => { flat[`contact ${i + 1}`] = `${t(e.name)}: ${t(e.type)} ${t(e.id)}`; });
+      m.set("mdc1200", flat);
+    }
+    return m;
+  };
+  sections.push(compare("MDC1200", "mdc1200", mdItem(left), mdItem(right), () => "MDC1200", (a, b) => fields(a, b, id, id)));
   // APRS: one item with a line per differing setting; report channels are shown by channel name, like zone members
   const aprsItem = (doc: Doc) => { const m = new Map<string, Rec>(); const a = doc.aprs as Rec | undefined; if (a && Object.keys(a).length) m.set("aprs", a); return m; };
   const aprsResolve = (doc: Doc) => (k: string, v: unknown) => (k === "report_channels" && Array.isArray(v) ? v.map((n) => ((asInt(n) ?? 0) === 0 ? "current" : channelName(doc, n))) : v);

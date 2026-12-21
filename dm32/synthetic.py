@@ -28,6 +28,10 @@ def _blank(raw):
             raw[o] = 1
             raw[o + 0x100:o + 0x110] = bytes.fromhex("0f000000 0afe0000 00ff0a00 00ff00ff")
             raw[o + 0x1FF] = 1
+            # MDC1200 as the vendor software creates it: IDs, timing, one default contact
+            raw[o + 0xA20:o + 0xA29] = bytes.fromhex("010001e00ffc000100")
+            raw[o + 0xA90:o + 0xA94] = bytes.fromhex("01000100")
+            raw[o + 0xAA0:o + 0xAB4] = b"BDC Cotnacts 1\x00\xff" + bytes.fromhex("01e0ff01")
         if pid == 0x03:                                   # Two Tone block as the vendor software creates it
             raw[o + 1] = 1
             raw[o + 0x30:o + 0x37] = bytes.fromhex("05050505 000000")
@@ -50,6 +54,14 @@ def _blank(raw):
                 raw[c:c + 0x30] = bytes.fromhex("ff 01ffffffff 00 00 03") + bytes(7) + b"\x01" + b"\xff" * 15 + b"1" + bytes(15)
         if pid == 0x02:                                   # fake calibration
             raw[o:o + 0xFFF] = bytes(rnd.randrange(256) for _ in range(0xFFF))
+
+
+def _mdc1200():
+    """A fictional MDC1200 setup: both IDs, every timing field and four contacts (one of each kind)."""
+    return {"personal_id": "1A2B", "group_id": "3C4", "ptt_beep_tone": False, "ptt_id_decode": True, "pre_carrier": 450, "bit_sync_length": 12,
+            "auto_reset": 20, "ptt_id_pause": 15,
+            "contacts": [{"name": "Dispatch", "type": "group", "id": "E010"}, {"name": "Unit 7", "type": "private", "id": "0007"},
+                         {"name": "Everyone", "type": "all", "id": "EFFF"}, {"name": "Night shift", "type": "group", "id": "E123"}]}
 
 
 def _five_tone():
@@ -137,6 +149,7 @@ def _document():
                                 {"name": "Beta", "type": "single", "first": 888.8, "second": 1000.0},
                                 {"name": "Gamma", "type": "dual", "first": 321.7, "second": 928.1}]},
         "five_tone": _five_tone(),
+        "mdc1200": _mdc1200(),
         "aprs": {"send_interval": 120, "fixed_beacon": True, "latitude": "10.500000", "latitude_dir": "N", "longitude": "20.250000", "longitude_dir": "E",
                  "repeater_delay": 300, "call_type": "group", "upload_id": 2400001, "report_channels": [2, 5, 0, 0, 0, 0, 0, 0]},
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],

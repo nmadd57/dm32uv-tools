@@ -124,6 +124,13 @@ FT_KEYS = ("self_id", "decode_standard", "decode_response", *FT_NUMS, "messages"
 FT_MSG_KEYS, FT_PTT_KEYS = {"function", "response", "code"}, {"id", "standard", "tone_long"}
 FT_SC_KEYS = {"call_type", "other_side_code", "delimiter", "standard", "tone_long", "data_code", "name"}
 
+# MDC1200 (called BDC1200 in the vendor menu): settings and contact table in block 0x06, next to DTMF
+MD_BLOCK, MD_PERSONAL, MD_GROUP, MD_PRE, MD_FLAGS, MD_SYNC, MD_RESET, MD_PAUSE = 0x06, 0xA20, 0xA22, 0xA24, 0xA25, 0xA26, 0xA27, 0xA28
+MD_COUNT, MD_CONTACTS, MD_CSIZE, MD_CMAX = 0xA90, 0xAA0, 20, 64
+MD_PERSONAL_MAX, MD_GROUP_MAX = 0xDEEE, 0xEEE
+MD_TYPES = {0: "private", 1: "group", 2: "all"}
+MD_KEYS = ("personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts")
+
 SIGNALING = {0: "none", 1: "dtmf", 2: "two_tone", 3: "five_tone", 4: "mdc1200"}
 PTTID = {0: "off", 1: "bot", 2: "eot", 3: "both"}
 SLOT = {0: "TS1", 1: "TS2"}
@@ -931,6 +938,135 @@ class Codeplug:
             p[:] = saved
             raise
 
+    # ================================================================ MDC1200
+    @staticmethod
+    def _md_name(b):
+        out = []
+        for c in b:
+            if c in (0x00, 0xFF):
+                break
+            out.append(chr(c) if 0x20 <= c <= 0x7E else "?")
+        return "".join(out)
+
+    def decode_mdc1200(self):
+        """MDC1200 settings and contact table; empty when the image has no block 0x06.
+        Values the vendor software cannot produce decode as 'raw:N' so that nothing is lost or silently normalised."""
+        if not self.img.has(MD_BLOCK):
+            return {}
+        p = bytes(self.img.page(MD_BLOCK))
+        out = {}
+        v = p[MD_PERSONAL] | p[MD_PERSONAL + 1] << 8
+        out["personal_id"] = f"{v:04X}" if 1 <= v <= MD_PERSONAL_MAX else f"raw:{v}"
+        g = p[MD_GROUP] | (p[MD_GROUP + 1] & 0x0F) << 8
+        out["group_id"] = f"{g:03X}" if g <= MD_GROUP_MAX else f"raw:{g}"
+        out["ptt_beep_tone"] = bool(p[MD_FLAGS] & 1)
+        out["ptt_id_decode"] = bool(p[MD_FLAGS] & 2)
+        b = p[MD_PRE]
+        out["pre_carrier"] = (b - 9) * 50 if 15 <= b <= 109 else f"raw:{b}"
+        b = p[MD_SYNC]
+        out["bit_sync_length"] = b if b <= 96 else f"raw:{b}"
+        b = p[MD_RESET]
+        out["auto_reset"] = b if b >= 1 else f"raw:{b}"
+        b = p[MD_PAUSE]
+        out["ptt_id_pause"] = b if b == 0 or 5 <= b <= 75 else f"raw:{b}"
+        n = p[MD_COUNT] if p[MD_COUNT] != 0xFF else 0
+        out["contacts"] = []
+        for i in range(min(n, MD_CMAX)):
+            o = MD_CONTACTS + i * MD_CSIZE
+            out["contacts"].append({"name": self._md_name(p[o:o + 16]), "type": MD_TYPES.get(p[o + 19], f"raw:{p[o + 19]}"),
+                                    "id": f"{p[o + 16] | p[o + 17] << 8:04X}"})
+        return out
+
+    @staticmethod
+    def _md_hex(v, digits, hi, what, lo=0):
+        if not isinstance(v, str) or len(v) != digits or any(c not in "0123456789abcdefABCDEF" for c in v):
+            raise PlanError(f"mdc1200: {what} must be {digits} hexadecimal digits")
+        n = int(v, 16)
+        if not lo <= n <= hi:
+            raise PlanError(f"mdc1200: {what} must be {lo:0{digits}X} to {hi:0{digits}X}")
+        return n
+
+    def apply_mdc1200(self, doc):
+        """Make the MDC1200 settings equal `doc`; only changed fields are written, a refused edit changes nothing."""
+        if not isinstance(doc, dict):
+            raise PlanError("mdc1200 must be an object")
+        extra = set(doc) - set(MD_KEYS)
+        if extra:
+            raise PlanError(f"mdc1200: unknown field(s) {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(MD_BLOCK):
+            raise PlanError("this image has no MDC1200 block (0x06)")
+        cur = self.decode_mdc1200()
+        p = self.img.page(MD_BLOCK)
+        saved = bytes(p)
+
+        def num(v, what, ok, text):
+            if isinstance(v, bool) or not isinstance(v, int) or not ok(v):
+                raise PlanError(f"mdc1200: {what} must be {text}")
+            return v
+        try:
+            for key, v in doc.items():
+                if key != "contacts" and _same(v, cur[key]):
+                    continue                                    # unchanged values are never re-validated or rewritten
+                if key == "personal_id":
+                    p[MD_PERSONAL:MD_PERSONAL + 2] = self._md_hex(v, 4, MD_PERSONAL_MAX, "personal_id", 1).to_bytes(2, "little")
+                elif key == "group_id":
+                    g = self._md_hex(v, 3, MD_GROUP_MAX, "group_id")
+                    p[MD_GROUP] = g & 0xFF
+                    p[MD_GROUP + 1] = (p[MD_GROUP + 1] & 0xF0) | (g >> 8)
+                elif key in ("ptt_beep_tone", "ptt_id_decode"):
+                    if not isinstance(v, bool):
+                        raise PlanError(f"mdc1200: {key} must be true or false")
+                    bit = 1 if key == "ptt_beep_tone" else 2
+                    p[MD_FLAGS] = (p[MD_FLAGS] & ~bit & 0xFF) | (bit if v else 0)
+                elif key == "pre_carrier":
+                    p[MD_PRE] = num(v, key, lambda n: n % 50 == 0 and 300 <= n <= 5000, "300 to 5000 ms in steps of 50") // 50 + 9
+                elif key == "bit_sync_length":
+                    p[MD_SYNC] = num(v, key, lambda n: 0 <= n <= 96, "0 to 96")
+                elif key == "auto_reset":
+                    p[MD_RESET] = num(v, key, lambda n: 1 <= n <= 255, "1 to 255 seconds")
+                elif key == "ptt_id_pause":
+                    p[MD_PAUSE] = num(v, key, lambda n: n == 0 or 5 <= n <= 75, "0 (off) or 5 to 75 seconds")
+                elif key == "contacts":
+                    if not isinstance(v, list) or not 1 <= len(v) <= MD_CMAX:
+                        raise PlanError(f"mdc1200: contacts needs 1 to {MD_CMAX} entries")
+                    old = cur["contacts"]
+                    for i, e in enumerate(v):
+                        if not isinstance(e, dict) or set(e) != {"name", "type", "id"}:
+                            raise PlanError(f"mdc1200: contact {i + 1} needs name, type and id")
+                        was = old[i] if i < len(old) else None
+                        if was is not None and _same(e, was):
+                            continue
+                        o = MD_CONTACTS + i * MD_CSIZE
+                        if was is None or e["name"] != was["name"]:
+                            n = e["name"]
+                            if not isinstance(n, str) or not 1 <= len(n) <= 16 or not all(0x20 <= ord(c) <= 0x7E for c in n):
+                                raise PlanError(f"mdc1200: contact {i + 1} name must be 1 to 16 printable ASCII characters")
+                            p[o:o + 16] = n.encode("ascii").ljust(16, b"\x00")
+                        if was is None or e["type"] != was["type"] or e["id"] != was["id"]:
+                            t = {name: b for b, name in MD_TYPES.items()}.get(e["type"]) if isinstance(e["type"], str) else None
+                            if t is None:
+                                raise PlanError(f"mdc1200: contact {i + 1} type must be one of private, group, all")
+                            cid = self._md_hex(e["id"], 4, 0xFFFF, f"contact {i + 1} id")
+                            if t == 0 and not 1 <= cid <= MD_PERSONAL_MAX:
+                                raise PlanError(f"mdc1200: contact {i + 1} is private, so its id must be 0001 to DEEE")
+                            if t == 1 and not 0xE000 <= cid <= 0xEFFF:
+                                raise PlanError(f"mdc1200: contact {i + 1} is a group, so its id must be E000 to EFFF")
+                            if t == 2 and cid != 0xEFFF:
+                                raise PlanError(f"mdc1200: contact {i + 1} calls everyone, so its id must be EFFF")
+                            p[o + 16:o + 18] = cid.to_bytes(2, "little")
+                            p[o + 19] = t
+                    if len(v) < len(old):                          # blank the vacated slots like a never-used one
+                        pad = bytes(p[MD_CONTACTS + (MD_CMAX - 1) * MD_CSIZE:MD_CONTACTS + MD_CMAX * MD_CSIZE]) if len(old) < MD_CMAX else bytes(MD_CSIZE)
+                        for i in range(len(v), len(old)):
+                            p[MD_CONTACTS + i * MD_CSIZE:MD_CONTACTS + (i + 1) * MD_CSIZE] = pad
+                    if len(v) != len(old):
+                        p[MD_COUNT] = len(v)
+        except Exception:
+            p[:] = saved
+            raise
+
     # ================================================================ APRS
     def decode_aprs(self):
         """APRS settings; empty when the image has no settings block. Position fields are the text the radio stores."""
@@ -1697,6 +1833,7 @@ class Codeplug:
             "dtmf": self.decode_dtmf(),
             "two_tone": self.decode_two_tone(),
             "five_tone": self.decode_five_tone(),
+            "mdc1200": self.decode_mdc1200(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -1706,7 +1843,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -1744,6 +1881,8 @@ class Codeplug:
             self.apply_two_tone(doc["two_tone"])
         if "five_tone" in doc:
             self.apply_five_tone(doc["five_tone"])
+        if "mdc1200" in doc:
+            self.apply_mdc1200(doc["mdc1200"])
         if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
             self.apply_aprs(doc["aprs"])
 
