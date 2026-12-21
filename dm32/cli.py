@@ -24,7 +24,7 @@ from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
 # not understood are never written.
-WRITABLE = (set(range(0x12, 0x45)) | {0x04, 0x06, 0x0A, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x65, 0x66, 0x67})
+WRITABLE = (set(range(0x12, 0x45)) | {0x03, 0x04, 0x06, 0x0A, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x65, 0x66, 0x67})
 PROTECTED = {0x02}
 
 
@@ -267,6 +267,65 @@ def cmd_dtmf_set(a):
             x["encode"][int(n) - 1] = digits
         return x
     _dtmf_show(edit(a, go))
+
+
+def _tt_show(x):
+    num = lambda k, unit: f"{x[k]} {unit}" if not isinstance(x[k], str) else x[k]
+    print(f"pre-carrier {num('pre_carrier', 'ms')}   first tone {num('first_tone', 'ms')}   second tone {num('second_tone', 'ms')}   long tone {num('long_tone', 'ms')}   "
+          f"interval {num('interval', 'ms')}   polite wait {num('polite_wait', 'ms')}")
+    print("tones: " + "   ".join(f"{k[-1].upper()} {x[k]} Hz" for k in ("freq_a", "freq_b", "freq_c", "freq_d")) +
+          f"   idle ack {'on' if x['idle_ack'] else 'off'}   side tone {'on' if x['side_tone'] else 'off'}   auto reset {num('auto_reset', 's')}")
+    for i, r in enumerate(x["decode"], 1):
+        print(f"  decode {i}: {r['format']:7s} {r['call_type']:17s} reply {r['reply']}")
+    for i, e in enumerate(x["encode"], 1):
+        print(f"  encode {i:2d}: {e['name']:16s} {e['type']:6s} {e['first']} Hz" + (f" + {e['second']} Hz" if e["type"] == "dual" else ""))
+
+
+def cmd_tt_show(a):
+    x = Codeplug(load(a.image)).decode_two_tone()
+    if not x:
+        sys.exit("error: this image has no Two Tone block (0x03)")
+    _tt_show(x)
+
+
+def cmd_tt_set(a):
+    """Two Tone timing, tone frequencies, decode table rows and encode entries."""
+    def go(d):
+        x = ops._two_tone(d)
+        pairs = [("pre_carrier", a.pre_carrier), ("first_tone", a.first_tone), ("second_tone", a.second_tone), ("long_tone", a.long_tone),
+                 ("interval", a.interval), ("polite_wait", a.polite_wait), ("freq_a", a.freq_a), ("freq_b", a.freq_b), ("freq_c", a.freq_c),
+                 ("freq_d", a.freq_d), ("auto_reset", a.auto_reset), ("idle_ack", None if a.idle_ack is None else a.idle_ack == "on"),
+                 ("side_tone", None if a.side_tone is None else a.side_tone == "on")]
+        if all(v is None for _, v in pairs) and not (a.decode or a.encode or a.encode_rm):
+            sys.exit("error: nothing to change (see dm32 two-tone set --help)")
+        for k, v in pairs:
+            if v is not None:
+                x[k] = v
+        for item in a.decode or []:
+            n, _, rest = item.partition("=")
+            parts = rest.split(",")
+            if not (n.isdigit() and 1 <= int(n) <= 4 and "=" in item and len(parts) == 3):
+                sys.exit(f"error: --decode takes N=FORMAT,CALLTYPE,REPLY with N 1..4, not {item!r}")
+            x["decode"][int(n) - 1] = {"format": parts[0], "call_type": parts[1], "reply": parts[2]}
+        for item in a.encode or []:
+            n, _, rest = item.partition("=")
+            parts = rest.split(",")
+            try:
+                if not (n.isdigit() and 1 <= int(n) <= len(x["encode"]) + 1 and "=" in item and len(parts) == 4):
+                    raise ValueError
+                e = {"name": parts[0], "type": parts[1], "first": float(parts[2]), "second": float(parts[3])}
+            except ValueError:
+                sys.exit(f"error: --encode takes N=NAME,TYPE,FIRST,SECOND with N 1..{len(x['encode']) + 1} (the next free entry adds one), not {item!r}")
+            if int(n) == len(x["encode"]) + 1:
+                x["encode"].append(e)
+            else:
+                x["encode"][int(n) - 1] = e
+        for n in sorted(set(a.encode_rm or []), reverse=True):
+            if not 1 <= n <= len(x["encode"]):
+                sys.exit(f"error: --encode-rm {n}: there are {len(x['encode'])} entries")
+            del x["encode"][n - 1]
+        return x
+    _tt_show(edit(a, go))
 
 
 def cmd_aprs_show(a):
@@ -1122,6 +1181,20 @@ def main(argv=None):
     s.add_argument("--dial-min", type=int, metavar="MS", help="dial code minimum duration: 25 to 2500 in steps of 25")
     s.add_argument("--code", action="append", metavar="N=CODE", help="encode entry N (1..16); empty CODE clears it; repeatable")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_dtmf_set)
+    tt = sub.add_parser("two-tone", help="Two Tone signalling settings, decode table and encode entries").add_subparsers(dest="ttcmd", required=True)
+    s = tt.add_parser("show", help="print the Two Tone settings"); s.add_argument("image"); s.set_defaults(f=cmd_tt_show)
+    s = tt.add_parser("set", help="change Two Tone settings (dry run unless -o)"); s.add_argument("image")
+    for opt, h in (("--pre-carrier", "0 to 5000"), ("--first-tone", "500 to 4000"), ("--second-tone", "500 to 4000"), ("--long-tone", "500 to 10000"),
+                   ("--interval", "0 to 2000"), ("--polite-wait", "0 to 5000")):
+        s.add_argument(opt, type=int, metavar="MS", help=h + " in steps of 100")
+    for opt in ("--freq-a", "--freq-b", "--freq-c", "--freq-d"):
+        s.add_argument(opt, type=float, metavar="HZ", help="288.5 to 3106.8 in steps of 0.1")
+    s.add_argument("--auto-reset", type=int, metavar="SECONDS", help="1 to 255")
+    s.add_argument("--idle-ack", choices=["on", "off"]); s.add_argument("--side-tone", choices=["on", "off"])
+    s.add_argument("--decode", action="append", metavar="N=FORMAT,CALLTYPE,REPLY", help="decode row N (1..4); FORMAT none, A-B .. D-C or long_d; CALLTYPE none, call_alert, voice_call_alert, select_call; REPLY no or yes; repeatable")
+    s.add_argument("--encode", action="append", metavar="N=NAME,TYPE,FIRST,SECOND", help="set encode entry N (1..32, the next free number adds one); TYPE dual or single; repeatable")
+    s.add_argument("--encode-rm", action="append", type=int, metavar="N", help="remove encode entry N; repeatable")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_tt_set)
     apr = sub.add_parser("aprs", help="APRS beacon, position and digital report settings").add_subparsers(dest="apcmd", required=True)
     s = apr.add_parser("show", help="print the APRS settings"); s.add_argument("image"); s.set_defaults(f=cmd_aprs_show)
     s = apr.add_parser("set", help="change APRS settings (dry run unless -o)"); s.add_argument("image")

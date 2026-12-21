@@ -11,7 +11,7 @@ RADIO_ID = 3100001
 TG_LOCAL, TG_WORLD = "TG LOCAL", "TG WORLD"
 FIRMWARE = "DM32.NRF.01.049"
 
-BLOCKS = ([0x02, 0x04, 0x0A, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67, 0x65, 0x66, 0x06])
+BLOCKS = ([0x02, 0x04, 0x0A, 0x0F, 0x11] + list(range(0x12, 0x49)) + list(range(0x5C, 0x65)) + [0x67, 0x65, 0x66, 0x06, 0x03])
 
 
 def _blank(raw):
@@ -28,6 +28,15 @@ def _blank(raw):
             raw[o] = 1
             raw[o + 0x100:o + 0x110] = bytes.fromhex("0f000000 0afe0000 00ff0a00 00ff00ff")
             raw[o + 0x1FF] = 1
+        if pid == 0x03:                                   # Two Tone block as the vendor software creates it
+            raw[o + 1] = 1
+            raw[o + 0x30:o + 0x37] = bytes.fromhex("05050505 000000")
+            raw[o + 0x37:o + 0x3F] = bytes.fromhex("910c 4124 ca17 d64f")
+            raw[o + 0x3F:o + 0x41] = bytes.fromhex("0101")
+            for r in range(4):
+                raw[o + 0x41 + r * 4:o + 0x45 + r * 4] = bytes.fromhex("ff000000")
+            raw[o + 0x220:o + 0x240] = "Encode 1".encode("utf-16-le").ljust(32, b"\x00")
+            raw[o + 0x242:o + 0x246] = bytes.fromhex("8813 1027")
         if pid == 0x02:                                   # fake calibration
             raw[o:o + 0xFFF] = bytes(rnd.randrange(256) for _ in range(0xFFF))
 
@@ -92,6 +101,13 @@ def _document():
                  "self_id": "246", "ptt_id_up": "135*", "ptt_id_down": "79#", "stun_code": "A1B2", "kill_code": "0D",
                  "group_code": "B", "interval_sign": "#", "auto_answer": "alert_tone", "ptt_id_pause": 10, "dial_min_duration": 50,
                  "encode": ["1", "ABCD", "5551234", "", "*0#", "", "", "", "", "", "", "", "", "", "", "0123456789ABCD*#"]},
+        "two_tone": {"pre_carrier": 700, "first_tone": 800, "second_tone": 900, "long_tone": 1000, "interval": 600, "polite_wait": 700,
+                     "freq_a": 400.5, "freq_b": 1000.0, "freq_c": 700.5, "freq_d": 1500.0, "idle_ack": False, "side_tone": True, "auto_reset": 3,
+                     "decode": [{"format": "A-B", "call_type": "select_call", "reply": "yes"}, {"format": "B-C", "call_type": "call_alert", "reply": "yes"},
+                                {"format": "C-A", "call_type": "voice_call_alert", "reply": "no"}, {"format": "none", "call_type": "none", "reply": "no"}],
+                     "encode": [{"name": "Alpha", "type": "dual", "first": 600.1, "second": 1200.0},
+                                {"name": "Beta", "type": "single", "first": 888.8, "second": 1000.0},
+                                {"name": "Gamma", "type": "dual", "first": 321.7, "second": 928.1}]},
         "aprs": {"send_interval": 120, "fixed_beacon": True, "latitude": "10.500000", "latitude_dir": "N", "longitude": "20.250000", "longitude_dir": "E",
                  "repeater_delay": 300, "call_type": "group", "upload_id": 2400001, "report_channels": [2, 5, 0, 0, 0, 0, 0, 0]},
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],

@@ -6,7 +6,7 @@ package dm32.core
  * `key` of a [ItemChange] is all that is needed. Works on the document only; nothing touches a radio.
  */
 object Revert {
-    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones", "aprs", "dtmf")
+    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones", "aprs", "dtmf", "two_tone")
     fun supported(section: String) = section in SECTIONS || section == "contacts"
 
     private fun copy(v: Any?): Any? = when (v) {
@@ -159,6 +159,12 @@ object Revert {
         if (section == "dtmf") {                                  // the DTMF settings and encode entries go back as they were
             val r = ref["dtmf"] as? Map<*, *> ?: return
             @Suppress("UNCHECKED_CAST") val t = target["dtmf"] as? MutableMap<String, Any?> ?: return
+            t.clear(); t.putAll(copy(r) as Map<String, Any?>)
+            return
+        }
+        if (section == "two_tone") {                              // the Two Tone settings, decode table and encode entries go back as they were
+            val r = ref["two_tone"] as? Map<*, *> ?: return
+            @Suppress("UNCHECKED_CAST") val t = target["two_tone"] as? MutableMap<String, Any?> ?: return
             t.clear(); t.putAll(copy(r) as Map<String, Any?>)
             return
         }

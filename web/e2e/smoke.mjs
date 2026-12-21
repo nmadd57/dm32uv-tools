@@ -172,6 +172,26 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.click("button:has-text('Undo')");
   await page.click("button:has-text('Undo')");
   check(!(await page.locator(dtmfGroup).innerText()).includes("self 135"), `${name}: undo restores the DTMF settings`);
+  // Two Tone: change a tone frequency, add an encode entry, see both, then undo them
+  const ttGroup = "details.grp:has(summary .t:text-is('Two Tone'))";
+  await page.locator(ttGroup + " > summary").click();
+  await page.click("button:has-text('Edit Two Tone')");
+  await page.locator(".dlg input[inputmode='decimal']").first().fill("500.5");
+  await page.click(".dlg button:has-text('Save')");
+  await page.waitForSelector("text=Two Tone settings changed.");
+  check((await page.locator(ttGroup).innerText()).includes("A 500.5 Hz"), `${name}: Two Tone shows the new A frequency`);
+  await page.click("button:has-text('Edit encode entries')");
+  await page.click(".dlg button:has-text('Add entry')");
+  await page.click(".dlg button:has-text('Save')");
+  await page.waitForSelector("text=Two Tone encode entries changed.");
+  check((await page.locator(ttGroup + " summary").innerText()).includes("4 encode entries"), `${name}: Two Tone counts the added entry`);
+  await page.click("button:has-text('Edit encode entries')");
+  await page.locator(".dlg input[inputmode='decimal']").first().fill("50");
+  check(await page.locator(".dlg button:has-text('Save')").isDisabled(), `${name}: Two Tone refuses a frequency below 288.5 Hz`);
+  await page.click(".dlg button:has-text('Cancel')");
+  await page.click("button:has-text('Undo')");
+  await page.click("button:has-text('Undo')");
+  check(!(await page.locator(ttGroup).innerText()).includes("A 500.5 Hz") && (await page.locator(ttGroup + " summary").innerText()).includes("3 encode entries"), `${name}: undo restores Two Tone`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

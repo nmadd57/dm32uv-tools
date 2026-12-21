@@ -51,7 +51,7 @@ class WriterTest {
     @Test
     fun refusesCalibrationAndUnlistedBlocks() {
         val base = Vectors.image()
-        for (pid in listOf(0x02, 0x03, 0x70)) {
+        for (pid in listOf(0x02, 0x05, 0x70)) {
             val raw = base.raw.copyOf()
             val b = Image(raw)
             val a = b.addr[pid] ?: continue

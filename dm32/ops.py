@@ -78,6 +78,14 @@ def _dtmf(doc):
     return d
 
 
+# ------------------------------------------------------------------ Two Tone
+def _two_tone(doc):
+    d = doc.get("two_tone")
+    if not d:
+        raise PlanError("this image has no Two Tone block (0x03)")
+    return d
+
+
 # ------------------------------------------------------------------ APRS
 def _aprs(doc):
     a = doc.get("aprs")

@@ -164,6 +164,17 @@ object Diff {
                 m["dtmf"] = flat
             } }
         sections.add(compare("DTMF", "dtmf", dtmfItem(left), dtmfItem(right), { _, _ -> "DTMF" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
+        // Two Tone: one item with a line per differing setting, the decode rows and encode entries compared one by one
+        fun tt(x: Any?): String = x?.toString() ?: "-"
+        fun ttItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["two_tone"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { d ->
+                val flat = LinkedHashMap<String, Any?>()
+                for ((k, v) in d) if (k != "decode" && k != "encode") flat[k as String] = v
+                ((d["decode"] as? List<*>) ?: emptyList<Any?>()).forEachIndexed { i, r -> (r as? Map<*, *>)?.let { flat["decode ${i + 1}"] = "${tt(r["format"])}, ${tt(r["call_type"])}, reply ${tt(r["reply"])}" } }
+                ((d["encode"] as? List<*>) ?: emptyList<Any?>()).forEachIndexed { i, e -> (e as? Map<*, *>)?.let { flat["encode ${i + 1}"] = "${tt(e["name"])}: ${tt(e["type"])} ${tt(e["first"])} Hz" + (if (e["type"] == "dual") " + ${tt(e["second"])} Hz" else "") } }
+                m["two_tone"] = flat
+            } }
+        sections.add(compare("Two Tone", "two_tone", ttItem(left), ttItem(right), { _, _ -> "Two Tone" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
         // APRS: one item with a line per differing setting
         fun aprsItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
             (doc["aprs"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { m["aprs"] = it.obj() } }

@@ -92,6 +92,19 @@ class Codeplug(val img: Image) {
         val DT_ANSWER_NAMES: Map<Int, String> = mapOf(0 to "off", 1 to "alert_tone", 2 to "alert_tone_and_ack")
         val DT_KEYS = listOf("side_tone", "pre_carrier", "first_digit", "send_duration", "send_interval", "auto_reset", "self_id") + DT_TEXT.map { it.first } +
             listOf("group_code", "interval_sign", "auto_answer", "ptt_id_pause", "dial_min_duration", "encode")
+        // Two Tone (block 0x03; layout mapped offline against the vendor software, see docs/site/data-structures.md)
+        const val TT_BLOCK = 0x03; const val TT_COUNT = 0x001; const val TT_FLAGS = 0x03F; const val TT_RESET = 0x040; const val TT_DEC = 0x041
+        const val TT_ENC = 0x220; const val TT_ENC_SIZE = 40; const val TT_ENC_MAX = 32; const val TT_FREQ_LO = 2885; const val TT_FREQ_HI = 31068
+        class TtTime(val key: String, val off: Int, val lo: Int, val hi: Int)
+        val TT_TIME = listOf(TtTime("pre_carrier", 0x030, 0, 50), TtTime("first_tone", 0x031, 5, 40), TtTime("second_tone", 0x032, 5, 40),
+            TtTime("long_tone", 0x033, 5, 100), TtTime("interval", 0x034, 0, 20), TtTime("polite_wait", 0x036, 0, 50))
+        val TT_FREQ = listOf("freq_a" to 0x037, "freq_b" to 0x039, "freq_c" to 0x03B, "freq_d" to 0x03D)
+        val TT_FORMATS: Map<Int, String> = mapOf(0xFF to "none", 0x3F to "long_d") +
+            (0 until 4).flatMap { a -> (0 until 4).filter { it != a }.map { b -> ((a shl 4) or b) to ("ABCD"[a].toString() + "-" + "ABCD"[b]) } }.toMap()
+        val TT_CALLS: Map<Int, String> = mapOf(0 to "none", 1 to "call_alert", 2 to "voice_call_alert", 3 to "select_call")
+        val TT_REPLIES: Map<Int, String> = mapOf(0 to "no", 1 to "yes", 0xFF to "no")      // a radio pads an unused row with 0xFF
+        val TT_TYPES: Map<Int, String> = mapOf(0 to "dual", 1 to "single", 0xFE to "dual")  // a radio marks dual tone with 0xFE
+        val TT_KEYS = TT_TIME.map { it.key } + TT_FREQ.map { it.first } + listOf("idle_ack", "side_tone", "auto_reset", "decode", "encode")
         val AP_KEYS = listOf("send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels")
 
         // One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
@@ -221,7 +234,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -1008,6 +1021,155 @@ class Codeplug(val img: Image) {
         if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
     }
 
+    // ================================================================ Two Tone
+    private fun ttName(p: Page, o: Int): String {
+        val sb = StringBuilder()
+        for (i in 0 until 16) {
+            val u = p[o + 2 * i] or (p[o + 2 * i + 1] shl 8)
+            if (u == 0) break
+            sb.append(if (u in 0x20..0x7E) u.toChar() else '?')
+        }
+        return sb.toString()
+    }
+
+    private fun ttFreq(p: Page, o: Int): Any {
+        val w = p[o] or (p[o + 1] shl 8)
+        return if (w in TT_FREQ_LO..TT_FREQ_HI) w / 10.0 else "raw:$w"
+    }
+
+    /**
+     * Two Tone timing, tone frequencies, decode table and encode entries; empty when the image has no block 0x03. Values the
+     * vendor software cannot produce decode as "raw:N" so that nothing is lost or silently normalised.
+     */
+    fun decodeTwoTone(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(TT_BLOCK)) return out
+        val p = img.page(TT_BLOCK)
+        for (t in TT_TIME) out[t.key] = if (p[t.off] in t.lo..t.hi) p[t.off] * 100 else "raw:${p[t.off]}"
+        for ((k, off) in TT_FREQ) out[k] = ttFreq(p, off)
+        out["idle_ack"] = (p[TT_FLAGS] and 1) != 0
+        out["side_tone"] = (p[TT_FLAGS] and 2) != 0
+        out["auto_reset"] = if (p[TT_RESET] >= 1) p[TT_RESET] else "raw:${p[TT_RESET]}"
+        val dec = ArrayList<Any?>()
+        for (i in 0 until 4) {
+            val o = TT_DEC + i * 4
+            dec.add(linkedMapOf<String, Any?>("format" to (TT_FORMATS[p[o]] ?: "raw:${p[o]}"), "call_type" to (TT_CALLS[p[o + 1]] ?: "raw:${p[o + 1]}"),
+                "reply" to (TT_REPLIES[p[o + 2]] ?: "raw:${p[o + 2]}")))
+        }
+        out["decode"] = dec
+        val n = if (p[TT_COUNT] != 0xFF) p[TT_COUNT] else 0
+        val enc = ArrayList<Any?>()
+        for (i in 0 until minOf(n, TT_ENC_MAX)) {
+            val o = TT_ENC + i * TT_ENC_SIZE
+            enc.add(linkedMapOf<String, Any?>("name" to ttName(p, o), "type" to (TT_TYPES[p[o + 32]] ?: "raw:${p[o + 32]}"),
+                "first" to ttFreq(p, o + 34), "second" to ttFreq(p, o + 36)))
+        }
+        out["encode"] = enc
+        return out
+    }
+
+    private fun ttFreqWord(v: Any?, what: String): Int {
+        if (v !is Number || v is Boolean) throw PlanError("two_tone: $what must be a number of hertz")
+        val d = v.toDouble() * 10
+        val t = Math.rint(d)
+        if (Math.abs(d - t) > 1e-6 || t < TT_FREQ_LO || t > TT_FREQ_HI) throw PlanError("two_tone: $what must be 288.5 to 3106.8 Hz in steps of 0.1")
+        return t.toInt()
+    }
+
+    private fun ttPick(names: Map<Int, String>, v: Any?, what: String, extra: String = ""): Int {
+        val skip = if (names === TT_REPLIES) 0xFF else if (names === TT_TYPES) 0xFE else -1
+        val hit = names.entries.firstOrNull { it.key != skip && it.value == v }
+        if (hit == null) throw PlanError("two_tone: $what must be one of ${names.entries.filter { it.key != skip }.joinToString(", ") { it.value }}$extra")
+        return hit.key
+    }
+
+    private fun ttEntrySame(a: Any?, b: Any?): Boolean {
+        if (a !is Map<*, *> || b !is Map<*, *>) return false
+        return a["name"] == b["name"] && a["type"] == b["type"] && numEq(a["first"], b["first"]) && numEq(a["second"], b["second"])
+    }
+
+    /** Make the Two Tone settings equal `tt`; only changed fields are written, a refused edit changes nothing. */
+    fun applyTwoTone(tt: Map<String, Any?>) {
+        val extra = tt.keys - TT_KEYS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("two_tone: unknown field(s) ${extra.sorted()}")
+        if (tt.isEmpty()) return
+        if (!img.has(TT_BLOCK)) throw PlanError("this image has no Two Tone block (0x03)")
+        val cur = decodeTwoTone()
+        val src = img.page(TT_BLOCK)
+        val p = Page(src.bytes(), 0, Image.PAGE)
+        val times = TT_TIME.associateBy { it.key }
+        val freqs = TT_FREQ.toMap()
+        for ((key, v) in tt) {
+            if (key != "decode" && key != "encode" && (if (key in freqs) numEq(v, cur[key]) && (v is Number) == (cur[key] is Number) else roamSame(v, cur[key]))) continue
+            when {
+                key in times -> {
+                    val t = times.getValue(key)
+                    val x = if (isInt(v)) asInt(v) else null
+                    if (x == null || x % 100 != 0 || x / 100 !in t.lo..t.hi) throw PlanError("two_tone: $key must be ${t.lo * 100} to ${t.hi * 100} ms in steps of 100")
+                    p[t.off] = x / 100
+                }
+                key in freqs -> {
+                    val w = ttFreqWord(v, key)
+                    p[freqs.getValue(key)] = w and 0xFF; p[freqs.getValue(key) + 1] = w shr 8
+                }
+                key == "idle_ack" || key == "side_tone" -> {
+                    if (v !is Boolean) throw PlanError("two_tone: $key must be true or false")
+                    val bit = if (key == "idle_ack") 1 else 2
+                    p[TT_FLAGS] = (p[TT_FLAGS] and bit.inv() and 0xFF) or (if (v) bit else 0)
+                }
+                key == "auto_reset" -> {
+                    val x = if (isInt(v)) asInt(v) else null
+                    if (x == null || x !in 1..255) throw PlanError("two_tone: auto_reset must be 1 to 255 seconds")
+                    p[TT_RESET] = x
+                }
+                key == "decode" -> {
+                    val rows = v as? List<*>
+                    if (rows == null || rows.size != 4) throw PlanError("two_tone: decode needs exactly 4 rows")
+                    val curRows = cur["decode"].arr()
+                    for ((i, r) in rows.withIndex()) {
+                        if (r !is Map<*, *> || r.keys != setOf("format", "call_type", "reply")) throw PlanError("two_tone: decode row ${i + 1} needs format, call_type and reply")
+                        val o = TT_DEC + i * 4
+                        val c = curRows[i].obj()
+                        if (r["format"] != c["format"]) p[o] = ttPick(TT_FORMATS, r["format"], "decode row ${i + 1} format", " (Long A to C are not supported)")
+                        if (r["call_type"] != c["call_type"]) p[o + 1] = ttPick(TT_CALLS, r["call_type"], "decode row ${i + 1} call_type")
+                        if (r["reply"] != c["reply"]) p[o + 2] = ttPick(TT_REPLIES, r["reply"], "decode row ${i + 1} reply")
+                    }
+                }
+                key == "encode" -> {
+                    val list = v as? List<*>
+                    if (list == null || list.size !in 1..TT_ENC_MAX) throw PlanError("two_tone: encode needs 1 to $TT_ENC_MAX entries")
+                    val old = cur["encode"].arr()
+                    for ((i, e) in list.withIndex()) {
+                        if (e !is Map<*, *> || e.keys != setOf("name", "type", "first", "second")) throw PlanError("two_tone: encode entry ${i + 1} needs name, type, first and second")
+                        val o = TT_ENC + i * TT_ENC_SIZE
+                        val was = if (i < old.size) old[i].obj() else null
+                        if (was != null && ttEntrySame(e, was)) continue
+                        if (was == null || e["name"] != was["name"]) {
+                            val n = e["name"]
+                            if (n !is String || n.length !in 1..16 || n.any { it.code !in 0x20..0x7E }) throw PlanError("two_tone: encode entry ${i + 1} name must be 1 to 16 printable ASCII characters")
+                            val nb = ByteArray(32)
+                            for ((j, ch) in n.withIndex()) nb[2 * j] = ch.code.toByte()
+                            p.put(o, nb)
+                        }
+                        if (was == null || e["type"] != was["type"]) p[o + 32] = ttPick(TT_TYPES, e["type"], "encode entry ${i + 1} type")
+                        if (was == null || !(numEq(e["first"], was["first"]) && (e["first"] is Number) == (was["first"] is Number))) {
+                            val w = ttFreqWord(e["first"], "encode entry ${i + 1} first"); p[o + 34] = w and 0xFF; p[o + 35] = w shr 8
+                        }
+                        if (was == null || !(numEq(e["second"], was["second"]) && (e["second"] is Number) == (was["second"] is Number))) {
+                            val w = ttFreqWord(e["second"], "encode entry ${i + 1} second"); p[o + 36] = w and 0xFF; p[o + 37] = w shr 8
+                        }
+                    }
+                    if (list.size < old.size) {                      // blank the vacated slots like a never-used one
+                        val pad = if (old.size < TT_ENC_MAX) p.bytes(TT_ENC + (TT_ENC_MAX - 1) * TT_ENC_SIZE, TT_ENC_SIZE) else ByteArray(TT_ENC_SIZE)
+                        for (i in list.size until old.size) p.put(TT_ENC + i * TT_ENC_SIZE, pad)
+                    }
+                    if (list.size != old.size) p[TT_COUNT] = list.size
+                }
+            }
+        }
+        if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
+    }
+
     // ================================================================ APRS
     /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
     fun decodeAprs(): Doc {
@@ -1379,6 +1541,7 @@ class Codeplug(val img: Image) {
         doc["roaming"] = decodeRoaming()
         doc["aprs"] = decodeAprs()
         doc["dtmf"] = decodeDtmf()
+        doc["two_tone"] = decodeTwoTone()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -1408,6 +1571,7 @@ class Codeplug(val img: Image) {
         if ("channels" in doc) applyChannels(doc["channels"].arr(), names)
         if ("zones" in doc) applyZones(doc["zones"].arr())
         if ("dtmf" in doc) applyDtmf(doc["dtmf"].obj())
+        if ("two_tone" in doc) applyTwoTone(doc["two_tone"].obj())
         if ("aprs" in doc) applyAprs(doc["aprs"].obj())      // last: report channels refer to channel numbers, so the channel list must be final
     }
 

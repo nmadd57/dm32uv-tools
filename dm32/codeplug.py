@@ -67,6 +67,18 @@ DT_SIGN_NAMES = {0x0A + i: c for i, c in enumerate("ABCD*#")}
 DT_ANSWER_NAMES = {0: "off", 1: "alert_tone", 2: "alert_tone_and_ack"}
 DT_KEYS = (("side_tone", "pre_carrier", "first_digit", "send_duration", "send_interval", "auto_reset", "self_id") + tuple(k for k, _ in DT_TEXT)
            + ("group_code", "interval_sign", "auto_answer", "ptt_id_pause", "dial_min_duration", "encode"))
+# ---- Two Tone (block 0x03; layout mapped offline against the vendor software, see docs/site/data-structures.md) ----------
+TT_BLOCK, TT_COUNT, TT_FLAGS, TT_RESET, TT_DEC, TT_ENC, TT_ENC_SIZE, TT_ENC_MAX = 0x03, 0x001, 0x03F, 0x040, 0x041, 0x220, 40, 32
+# key, offset, lowest byte, highest byte; the byte is the time in units of 100 ms
+TT_TIME = (("pre_carrier", 0x030, 0, 50), ("first_tone", 0x031, 5, 40), ("second_tone", 0x032, 5, 40), ("long_tone", 0x033, 5, 100),
+           ("interval", 0x034, 0, 20), ("polite_wait", 0x036, 0, 50))
+TT_FREQ = (("freq_a", 0x037), ("freq_b", 0x039), ("freq_c", 0x03B), ("freq_d", 0x03D))   # little-endian, tenths of a hertz
+TT_FREQ_LO, TT_FREQ_HI = 2885, 31068
+TT_FORMATS = {0xFF: "none", 0x3F: "long_d", **{(a << 4) | b: "ABCD"[a] + "-" + "ABCD"[b] for a in range(4) for b in range(4) if a != b}}
+TT_CALLS = {0: "none", 1: "call_alert", 2: "voice_call_alert", 3: "select_call"}
+TT_REPLIES = {0: "no", 1: "yes", 0xFF: "no"}                # a radio pads an unused row with 0xFF
+TT_TYPES = {0: "dual", 1: "single", 0xFE: "dual"}           # a radio marks dual tone with 0xFE
+TT_KEYS = (tuple(k for k, *_ in TT_TIME) + tuple(k for k, _ in TT_FREQ) + ("idle_ack", "side_tone", "auto_reset", "decode", "encode"))
 # One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
 # the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
 CALL_WAY = {0: "off", 1: "analog", 2: "digital"}
@@ -610,6 +622,146 @@ class Codeplug:
                         if _same(e, cur["encode"][i]):
                             continue
                         p[i * DT_ENTRY:(i + 1) * DT_ENTRY] = self._dt_code(e, DT_ENTRY, f"encode entry {i + 1}")
+        except Exception:
+            p[:] = saved
+            raise
+
+    # ================================================================ Two Tone
+    @staticmethod
+    def _tt_name(raw):
+        out = ""
+        for i in range(0, 32, 2):
+            u = raw[i] | (raw[i + 1] << 8)
+            if u == 0:
+                break
+            out += chr(u) if 0x20 <= u <= 0x7E else "?"
+        return out
+
+    @staticmethod
+    def _tt_freq(raw):
+        w = raw[0] | (raw[1] << 8)
+        return w / 10 if TT_FREQ_LO <= w <= TT_FREQ_HI else f"raw:{w}"
+
+    def decode_two_tone(self):
+        """Two Tone timing, tone frequencies, decode table and encode entries; empty when the image has no block 0x03.
+        Values the vendor software cannot produce decode as 'raw:N' so that nothing is lost or silently normalised."""
+        if not self.img.has(TT_BLOCK):
+            return {}
+        p = bytes(self.img.page(TT_BLOCK))
+        out = {}
+        for key, off, lo, hi in TT_TIME:
+            out[key] = p[off] * 100 if lo <= p[off] <= hi else f"raw:{p[off]}"
+        for key, off in TT_FREQ:
+            out[key] = self._tt_freq(p[off:off + 2])
+        out["idle_ack"] = bool(p[TT_FLAGS] & 1)
+        out["side_tone"] = bool(p[TT_FLAGS] & 2)
+        out["auto_reset"] = p[TT_RESET] if p[TT_RESET] >= 1 else f"raw:{p[TT_RESET]}"
+        out["decode"] = []
+        for i in range(4):
+            o = TT_DEC + i * 4
+            out["decode"].append({"format": TT_FORMATS.get(p[o], f"raw:{p[o]}"), "call_type": TT_CALLS.get(p[o + 1], f"raw:{p[o + 1]}"),
+                                  "reply": TT_REPLIES.get(p[o + 2], f"raw:{p[o + 2]}")})
+        n = p[TT_COUNT] if p[TT_COUNT] != 0xFF else 0
+        out["encode"] = []
+        for i in range(min(n, TT_ENC_MAX)):
+            o = TT_ENC + i * TT_ENC_SIZE
+            out["encode"].append({"name": self._tt_name(p[o:o + 32]), "type": TT_TYPES.get(p[o + 32], f"raw:{p[o + 32]}"),
+                                  "first": self._tt_freq(p[o + 34:o + 36]), "second": self._tt_freq(p[o + 36:o + 38])})
+        return out
+
+    @staticmethod
+    def _tt_freq_word(v, what):
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise PlanError(f"two_tone: {what} must be a number of hertz")
+        t = round(v * 10)
+        if abs(v * 10 - t) > 1e-6 or not TT_FREQ_LO <= t <= TT_FREQ_HI:
+            raise PlanError(f"two_tone: {what} must be 288.5 to 3106.8 Hz in steps of 0.1")
+        return t.to_bytes(2, "little")
+
+    @staticmethod
+    def _tt_pick(names, v, what, extra=""):
+        table = {n: b for b, n in names.items() if not (names is TT_REPLIES and b == 0xFF) and not (names is TT_TYPES and b == 0xFE)}
+        if not isinstance(v, str) or v not in table:
+            raise PlanError(f"two_tone: {what} must be one of {', '.join(table)}{extra}")
+        return table[v]
+
+    def apply_two_tone(self, doc):
+        """Make the Two Tone settings equal `doc`; only changed fields are written, a refused edit changes nothing."""
+        if not isinstance(doc, dict):
+            raise PlanError("two_tone must be an object")
+        extra = set(doc) - set(TT_KEYS)
+        if extra:
+            raise PlanError(f"two_tone: unknown field(s) {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(TT_BLOCK):
+            raise PlanError("this image has no Two Tone block (0x03)")
+        cur = self.decode_two_tone()
+        p = self.img.page(TT_BLOCK)
+        saved = bytes(p)
+        times = {k: (off, lo, hi) for k, off, lo, hi in TT_TIME}
+        freqs = dict(TT_FREQ)
+        try:
+            for key, v in doc.items():
+                if key not in ("decode", "encode") and _same(v, cur[key]):
+                    continue                                    # unchanged values are never re-validated or rewritten
+                if key in times:
+                    off, lo, hi = times[key]
+                    if isinstance(v, bool) or not isinstance(v, int) or v % 100 or not lo <= v // 100 <= hi:
+                        raise PlanError(f"two_tone: {key} must be {lo * 100} to {hi * 100} ms in steps of 100")
+                    p[off] = v // 100
+                elif key in freqs:
+                    p[freqs[key]:freqs[key] + 2] = self._tt_freq_word(v, key)
+                elif key in ("idle_ack", "side_tone"):
+                    if not isinstance(v, bool):
+                        raise PlanError(f"two_tone: {key} must be true or false")
+                    bit = 1 if key == "idle_ack" else 2
+                    p[TT_FLAGS] = (p[TT_FLAGS] & ~bit & 0xFF) | (bit if v else 0)
+                elif key == "auto_reset":
+                    if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 255:
+                        raise PlanError("two_tone: auto_reset must be 1 to 255 seconds")
+                    p[TT_RESET] = v
+                elif key == "decode":
+                    if not isinstance(v, list) or len(v) != 4:
+                        raise PlanError("two_tone: decode needs exactly 4 rows")
+                    for i, r in enumerate(v):
+                        if not isinstance(r, dict) or set(r) != {"format", "call_type", "reply"}:
+                            raise PlanError(f"two_tone: decode row {i + 1} needs format, call_type and reply")
+                        o = TT_DEC + i * 4
+                        if r["format"] != cur["decode"][i]["format"]:
+                            p[o] = self._tt_pick(TT_FORMATS, r["format"], f"decode row {i + 1} format", " (Long A to C are not supported)")
+                        if r["call_type"] != cur["decode"][i]["call_type"]:
+                            p[o + 1] = self._tt_pick(TT_CALLS, r["call_type"], f"decode row {i + 1} call_type")
+                        if r["reply"] != cur["decode"][i]["reply"]:
+                            p[o + 2] = self._tt_pick(TT_REPLIES, r["reply"], f"decode row {i + 1} reply")
+                elif key == "encode":
+                    if not isinstance(v, list) or not 1 <= len(v) <= TT_ENC_MAX:
+                        raise PlanError(f"two_tone: encode needs 1 to {TT_ENC_MAX} entries")
+                    old = cur["encode"]
+                    for i, e in enumerate(v):
+                        if not isinstance(e, dict) or set(e) != {"name", "type", "first", "second"}:
+                            raise PlanError(f"two_tone: encode entry {i + 1} needs name, type, first and second")
+                        o = TT_ENC + i * TT_ENC_SIZE
+                        was = old[i] if i < len(old) else None
+                        if was is not None and _same(e, was):
+                            continue
+                        if was is None or e["name"] != was["name"]:
+                            n = e["name"]
+                            if not isinstance(n, str) or not 1 <= len(n) <= 16 or not all(0x20 <= ord(c) <= 0x7E for c in n):
+                                raise PlanError(f"two_tone: encode entry {i + 1} name must be 1 to 16 printable ASCII characters")
+                            p[o:o + 32] = b"".join(ord(c).to_bytes(2, "little") for c in n).ljust(32, b"\x00")
+                        if was is None or e["type"] != was["type"]:
+                            p[o + 32] = self._tt_pick(TT_TYPES, e["type"], f"encode entry {i + 1} type")
+                        if was is None or not _same(e["first"], was["first"]):
+                            p[o + 34:o + 36] = self._tt_freq_word(e["first"], f"encode entry {i + 1} first")
+                        if was is None or not _same(e["second"], was["second"]):
+                            p[o + 36:o + 38] = self._tt_freq_word(e["second"], f"encode entry {i + 1} second")
+                    if len(v) < len(old):                          # blank the vacated slots like a never-used one
+                        pad = bytes(p[TT_ENC + (TT_ENC_MAX - 1) * TT_ENC_SIZE:TT_ENC + TT_ENC_MAX * TT_ENC_SIZE]) if len(old) < TT_ENC_MAX else bytes(TT_ENC_SIZE)
+                        for i in range(len(v), len(old)):
+                            p[TT_ENC + i * TT_ENC_SIZE:TT_ENC + (i + 1) * TT_ENC_SIZE] = pad
+                    if len(v) != len(old):
+                        p[TT_COUNT] = len(v)
         except Exception:
             p[:] = saved
             raise
@@ -1378,6 +1530,7 @@ class Codeplug:
             "roaming": self.decode_roaming(),
             "aprs": self.decode_aprs(),
             "dtmf": self.decode_dtmf(),
+            "two_tone": self.decode_two_tone(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -1387,7 +1540,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -1421,6 +1574,8 @@ class Codeplug:
             self.apply_zones(doc["zones"])
         if "dtmf" in doc:
             self.apply_dtmf(doc["dtmf"])
+        if "two_tone" in doc:
+            self.apply_two_tone(doc["two_tone"])
         if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
             self.apply_aprs(doc["aprs"])
 

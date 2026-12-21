@@ -51,6 +51,19 @@ const DT_ANSWER_NAMES = new Map<number, string>([[0, "off"], [1, "alert_tone"], 
 const keyOf = (m: Map<number, string>, name: unknown): number | undefined => { for (const [b, n] of m) if (n === name) return b; return undefined; };
 export const DT_KEYS = ["side_tone", "pre_carrier", "first_digit", "send_duration", "send_interval", "auto_reset", "self_id", ...DT_TEXT.map((t) => t[0]),
   "group_code", "interval_sign", "auto_answer", "ptt_id_pause", "dial_min_duration", "encode"];
+// Two Tone (block 0x03; layout mapped offline against the vendor software, see docs/site/data-structures.md)
+export const TT_BLOCK = 0x03, TT_COUNT = 0x001, TT_FLAGS = 0x03f, TT_RESET = 0x040, TT_DEC = 0x041, TT_ENC = 0x220, TT_ENC_SIZE = 40, TT_ENC_MAX = 32;
+export const TT_FREQ_LO = 2885, TT_FREQ_HI = 31068;
+// key, offset, lowest byte, highest byte; the byte is the time in units of 100 ms
+export const TT_TIME: [string, number, number, number][] = [["pre_carrier", 0x30, 0, 50], ["first_tone", 0x31, 5, 40], ["second_tone", 0x32, 5, 40],
+  ["long_tone", 0x33, 5, 100], ["interval", 0x34, 0, 20], ["polite_wait", 0x36, 0, 50]];
+export const TT_FREQ: [string, number][] = [["freq_a", 0x37], ["freq_b", 0x39], ["freq_c", 0x3b], ["freq_d", 0x3d]];
+const TT_FORMATS = new Map<number, string>([[0xff, "none"], [0x3f, "long_d"], ...[0, 1, 2, 3].flatMap((a) => [0, 1, 2, 3].filter((b) => b !== a)
+  .map((b): [number, string] => [(a << 4) | b, "ABCD"[a] + "-" + "ABCD"[b]]))]);
+const TT_CALLS = new Map<number, string>([[0, "none"], [1, "call_alert"], [2, "voice_call_alert"], [3, "select_call"]]);
+const TT_REPLIES = new Map<number, string>([[0, "no"], [1, "yes"], [0xff, "no"]]);        // a radio pads an unused row with 0xFF
+const TT_TYPES = new Map<number, string>([[0, "dual"], [1, "single"], [0xfe, "dual"]]);   // a radio marks dual tone with 0xFE
+export const TT_KEYS = [...TT_TIME.map((t) => t[0]), ...TT_FREQ.map((t) => t[0]), "idle_ack", "side_tone", "auto_reset", "decode", "encode"];
 export const AP_KEYS = ["send_interval", "fixed_beacon", "latitude", "latitude_dir", "longitude", "longitude_dir", "repeater_delay", "call_type", "upload_id", "report_channels"];
 
 const MODES = en(["analog", "digital", "fixed_analog", "fixed_digital"]);
@@ -136,7 +149,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -764,6 +777,125 @@ export class Codeplug {
     if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
   }
 
+  // ================================================================ Two Tone
+  private ttName(p: Page, o: number): string {
+    let out = "";
+    for (let i = 0; i < 16; i++) {
+      const u = p.get(o + 2 * i) | (p.get(o + 2 * i + 1) << 8);
+      if (u === 0) break;
+      out += u >= 0x20 && u <= 0x7e ? String.fromCharCode(u) : "?";
+    }
+    return out;
+  }
+
+  private ttFreq(p: Page, o: number): number | string {
+    const w = p.get(o) | (p.get(o + 1) << 8);
+    return w >= TT_FREQ_LO && w <= TT_FREQ_HI ? w / 10 : `raw:${w}`;
+  }
+
+  /** Two Tone timing, tone frequencies, decode table and encode entries; empty when the image has no block 0x03. Values the
+   *  vendor software cannot produce decode as "raw:N" so that nothing is lost or silently normalised. */
+  decodeTwoTone(): Doc {
+    if (!this.img.has(TT_BLOCK)) return {};
+    const p = this.img.page(TT_BLOCK);
+    const out: Doc = {};
+    for (const [key, off, lo, hi] of TT_TIME) { const b = p.get(off); out[key] = b >= lo && b <= hi ? b * 100 : `raw:${b}`; }
+    for (const [key, off] of TT_FREQ) out[key] = this.ttFreq(p, off);
+    out.idle_ack = (p.get(TT_FLAGS) & 1) !== 0;
+    out.side_tone = (p.get(TT_FLAGS) & 2) !== 0;
+    out.auto_reset = p.get(TT_RESET) >= 1 ? p.get(TT_RESET) : `raw:${p.get(TT_RESET)}`;
+    out.decode = [0, 1, 2, 3].map((i) => {
+      const o = TT_DEC + i * 4;
+      return { format: TT_FORMATS.get(p.get(o)) ?? `raw:${p.get(o)}`, call_type: TT_CALLS.get(p.get(o + 1)) ?? `raw:${p.get(o + 1)}`,
+               reply: TT_REPLIES.get(p.get(o + 2)) ?? `raw:${p.get(o + 2)}` };
+    });
+    const n = p.get(TT_COUNT) !== 0xff ? p.get(TT_COUNT) : 0;
+    out.encode = Array.from({ length: Math.min(n, TT_ENC_MAX) }, (_, i) => {
+      const o = TT_ENC + i * TT_ENC_SIZE;
+      return { name: this.ttName(p, o), type: TT_TYPES.get(p.get(o + 32)) ?? `raw:${p.get(o + 32)}`, first: this.ttFreq(p, o + 34), second: this.ttFreq(p, o + 36) };
+    });
+    return out;
+  }
+
+  private ttFreqWord(v: unknown, what: string): number {
+    if (typeof v !== "number") throw new PlanError(`two_tone: ${what} must be a number of hertz`);
+    const d = v * 10, t = Math.round(d);
+    if (Math.abs(d - t) > 1e-6 || t < TT_FREQ_LO || t > TT_FREQ_HI) throw new PlanError(`two_tone: ${what} must be 288.5 to 3106.8 Hz in steps of 0.1`);
+    return t;
+  }
+
+  private ttPick(names: Map<number, string>, v: unknown, what: string, extra = ""): number {
+    const skip = names === TT_REPLIES ? 0xff : names === TT_TYPES ? 0xfe : -1;
+    for (const [b, n] of names) if (b !== skip && n === v) return b;
+    throw new PlanError(`two_tone: ${what} must be one of ${[...names].filter(([b]) => b !== skip).map(([, n]) => n).join(", ")}${extra}`);
+  }
+
+  /** Make the Two Tone settings equal `tt`; only changed fields are written, a refused edit changes nothing. */
+  applyTwoTone(tt: Doc) {
+    const extra = Object.keys(tt).filter((k) => !TT_KEYS.includes(k));
+    if (extra.length) throw new PlanError(`two_tone: unknown field(s) ${JSON.stringify(extra.sort())}`);
+    if (Object.keys(tt).length === 0) return;
+    if (!this.img.has(TT_BLOCK)) throw new PlanError("this image has no Two Tone block (0x03)");
+    const cur = this.decodeTwoTone();
+    const src = this.img.page(TT_BLOCK);
+    const p = new Page(src.bytes(), 0, PAGE);
+    const times = new Map(TT_TIME.map((t) => [t[0], t] as const));
+    const freqs = new Map(TT_FREQ);
+    const keys = (o: Doc, want: string[]) => Object.keys(o).length === want.length && want.every((k) => has(o, k));
+    for (const [key, v] of Object.entries(tt)) {
+      if (key !== "decode" && key !== "encode" && same(v, cur[key])) continue;      // unchanged values are never re-validated or rewritten
+      if (times.has(key)) {
+        const [, off, lo, hi] = times.get(key)!;
+        if (!isInt(v) || v % 100 !== 0 || v / 100 < lo || v / 100 > hi) throw new PlanError(`two_tone: ${key} must be ${lo * 100} to ${hi * 100} ms in steps of 100`);
+        p.set(off, v / 100);
+      } else if (freqs.has(key)) {
+        const w = this.ttFreqWord(v, key), o = freqs.get(key)!;
+        p.set(o, w & 0xff); p.set(o + 1, w >> 8);
+      } else if (key === "idle_ack" || key === "side_tone") {
+        if (typeof v !== "boolean") throw new PlanError(`two_tone: ${key} must be true or false`);
+        const bit = key === "idle_ack" ? 1 : 2;
+        p.set(TT_FLAGS, (p.get(TT_FLAGS) & ~bit & 0xff) | (v ? bit : 0));
+      } else if (key === "auto_reset") {
+        if (!isInt(v) || v < 1 || v > 255) throw new PlanError("two_tone: auto_reset must be 1 to 255 seconds");
+        p.set(TT_RESET, v);
+      } else if (key === "decode") {
+        if (!Array.isArray(v) || v.length !== 4) throw new PlanError("two_tone: decode needs exactly 4 rows");
+        v.forEach((r, i) => {
+          if (r === null || typeof r !== "object" || Array.isArray(r) || !keys(r, ["format", "call_type", "reply"])) throw new PlanError(`two_tone: decode row ${i + 1} needs format, call_type and reply`);
+          const o = TT_DEC + i * 4, c = (cur.decode as Doc[])[i];
+          if (r.format !== c.format) p.set(o, this.ttPick(TT_FORMATS, r.format, `decode row ${i + 1} format`, " (Long A to C are not supported)"));
+          if (r.call_type !== c.call_type) p.set(o + 1, this.ttPick(TT_CALLS, r.call_type, `decode row ${i + 1} call_type`));
+          if (r.reply !== c.reply) p.set(o + 2, this.ttPick(TT_REPLIES, r.reply, `decode row ${i + 1} reply`));
+        });
+      } else if (key === "encode") {
+        if (!Array.isArray(v) || v.length < 1 || v.length > TT_ENC_MAX) throw new PlanError(`two_tone: encode needs 1 to ${TT_ENC_MAX} entries`);
+        const old = cur.encode as Doc[];
+        v.forEach((e, i) => {
+          if (e === null || typeof e !== "object" || Array.isArray(e) || !keys(e, ["name", "type", "first", "second"])) throw new PlanError(`two_tone: encode entry ${i + 1} needs name, type, first and second`);
+          const o = TT_ENC + i * TT_ENC_SIZE, was = i < old.length ? old[i] : null;
+          if (was && same(e, was)) return;
+          if (!was || e.name !== was.name) {
+            const n = e.name;
+            if (typeof n !== "string" || n.length < 1 || n.length > 16 || Array.from(n).some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) > 0x7e || ch.length !== 1))
+              throw new PlanError(`two_tone: encode entry ${i + 1} name must be 1 to 16 printable ASCII characters`);
+            const nb = new Uint8Array(32);
+            for (let j = 0; j < n.length; j++) nb[2 * j] = n.charCodeAt(j);
+            p.put(o, nb);
+          }
+          if (!was || e.type !== was.type) p.set(o + 32, this.ttPick(TT_TYPES, e.type, `encode entry ${i + 1} type`));
+          if (!was || !same(e.first, was.first)) { const w = this.ttFreqWord(e.first, `encode entry ${i + 1} first`); p.set(o + 34, w & 0xff); p.set(o + 35, w >> 8); }
+          if (!was || !same(e.second, was.second)) { const w = this.ttFreqWord(e.second, `encode entry ${i + 1} second`); p.set(o + 36, w & 0xff); p.set(o + 37, w >> 8); }
+        });
+        if (v.length < old.length) {                                    // blank the vacated slots like a never-used one
+          const pad = old.length < TT_ENC_MAX ? p.bytes(TT_ENC + (TT_ENC_MAX - 1) * TT_ENC_SIZE, TT_ENC_SIZE) : new Uint8Array(TT_ENC_SIZE);
+          for (let i = v.length; i < old.length; i++) p.put(TT_ENC + i * TT_ENC_SIZE, pad);
+        }
+        if (v.length !== old.length) p.set(TT_COUNT, v.length);
+      }
+    }
+    if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
+  }
+
   // ================================================================ APRS
   /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
   decodeAprs(): Doc {
@@ -1235,6 +1367,7 @@ export class Codeplug {
       roaming: this.decodeRoaming(),
       aprs: this.decodeAprs(),
       dtmf: this.decodeDtmf(),
+      two_tone: this.decodeTwoTone(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -1264,6 +1397,7 @@ export class Codeplug {
     if (has(doc, "channels")) this.applyChannels(arr(doc.channels), names);
     if (has(doc, "zones")) this.applyZones(arr(doc.zones));
     if (has(doc, "dtmf")) this.applyDtmf(obj(doc.dtmf));
+    if (has(doc, "two_tone")) this.applyTwoTone(obj(doc.two_tone));
     if (has(doc, "aprs")) this.applyAprs(obj(doc.aprs));   // last: report channels refer to channel numbers, so the channel list must be final
   }
 

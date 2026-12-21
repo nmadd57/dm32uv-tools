@@ -3874,6 +3874,1306 @@
      "value": 60
     }
    ]
+  },
+  {
+   "name": "tt_vendor_example",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 700,
+      "first_tone": 800,
+      "second_tone": 900,
+      "long_tone": 1000,
+      "interval": 600,
+      "polite_wait": 700,
+      "freq_a": 400.5,
+      "freq_b": 1000.0,
+      "freq_c": 700.5,
+      "freq_d": 1500.0,
+      "idle_ack": false,
+      "side_tone": true,
+      "auto_reset": 3,
+      "decode": [
+       {
+        "format": "A-B",
+        "call_type": "select_call",
+        "reply": "yes"
+       },
+       {
+        "format": "B-C",
+        "call_type": "call_alert",
+        "reply": "yes"
+       },
+       {
+        "format": "C-A",
+        "call_type": "voice_call_alert",
+        "reply": "no"
+       },
+       {
+        "format": "A-C",
+        "call_type": "select_call",
+        "reply": "yes"
+       }
+      ],
+      "encode": [
+       {
+        "name": "ToneOnekeyReturn",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       },
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 888.8,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_maximum",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 5000,
+      "first_tone": 4000,
+      "second_tone": 4000,
+      "long_tone": 10000,
+      "interval": 2000,
+      "polite_wait": 5000,
+      "freq_a": 3106.8,
+      "freq_b": 3106.8,
+      "freq_c": 3106.8,
+      "freq_d": 3106.8,
+      "idle_ack": true,
+      "side_tone": false,
+      "auto_reset": 255
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_minimum",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 0,
+      "first_tone": 500,
+      "second_tone": 500,
+      "long_tone": 500,
+      "interval": 0,
+      "polite_wait": 0,
+      "freq_a": 288.5,
+      "freq_b": 288.5,
+      "freq_c": 288.5,
+      "freq_d": 288.5,
+      "idle_ack": true,
+      "side_tone": false,
+      "auto_reset": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_long_d",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "long_d",
+        "call_type": "select_call",
+        "reply": "yes"
+       },
+       {
+        "format": "long_d",
+        "call_type": "select_call",
+        "reply": "yes"
+       },
+       {
+        "format": "long_d",
+        "call_type": "select_call",
+        "reply": "yes"
+       },
+       {
+        "format": "long_d",
+        "call_type": "select_call",
+        "reply": "yes"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pairs_1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "A-B",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-C",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-D",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "B-A",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pairs_2",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "B-C",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "B-D",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "C-A",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "C-B",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pairs_3",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "C-D",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "D-A",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "D-B",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "D-C",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_call_types",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "A-B",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-B",
+        "call_type": "call_alert",
+        "reply": "no"
+       },
+       {
+        "format": "A-B",
+        "call_type": "voice_call_alert",
+        "reply": "no"
+       },
+       {
+        "format": "A-B",
+        "call_type": "select_call",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_replies",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "A-B",
+        "call_type": "select_call",
+        "reply": "yes"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "D-A",
+        "call_type": "call_alert",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "yes"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_5000",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 5000
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_first_tone_500",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "first_tone": 500
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_first_tone_4000",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "first_tone": 4000
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_second_tone_4000",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "second_tone": 4000
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_long_tone_10000",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "long_tone": 10000
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_interval_2000",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "interval": 2000
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_polite_wait_5000",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "polite_wait": 5000
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_auto_reset_1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_auto_reset_255",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": 255
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_idle_ack_on",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "idle_ack": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_side_tone_off",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "side_tone": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_flags_both_off",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "idle_ack": false,
+      "side_tone": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_flags_both_on",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "idle_ack": true,
+      "side_tone": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_a_321_7",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_a": 321.7
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_d_min",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_d": 288.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_b_max",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_b": 3106.8
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_rename",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha2",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       },
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 888.8,
+        "second": 1000.0
+       },
+       {
+        "name": "Gamma",
+        "type": "dual",
+        "first": 321.7,
+        "second": 928.1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_type_flip",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       },
+       {
+        "name": "Beta",
+        "type": "dual",
+        "first": 888.8,
+        "second": 1000.0
+       },
+       {
+        "name": "Gamma",
+        "type": "dual",
+        "first": 321.7,
+        "second": 928.1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_freq_edit",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       },
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 999.9,
+        "second": 1000.0
+       },
+       {
+        "name": "Gamma",
+        "type": "dual",
+        "first": 321.7,
+        "second": 2000.5
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_add",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       },
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 888.8,
+        "second": 1000.0
+       },
+       {
+        "name": "Gamma",
+        "type": "dual",
+        "first": 321.7,
+        "second": 928.1
+       },
+       {
+        "name": "Delta",
+        "type": "single",
+        "first": 450.0,
+        "second": 500.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_remove_last",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       },
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 888.8,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_remove_first",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 888.8,
+        "second": 1000.0
+       },
+       {
+        "name": "Gamma",
+        "type": "dual",
+        "first": 321.7,
+        "second": 928.1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_to_one",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_name_16",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "ABCDEFGHIJKLMNOP",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 888.8,
+        "second": 1000.0
+       },
+       {
+        "name": "Gamma",
+        "type": "dual",
+        "first": 321.7,
+        "second": 928.1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_full",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "E0",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "E1",
+        "type": "single",
+        "first": 501.0,
+        "second": 1001.0
+       },
+       {
+        "name": "E2",
+        "type": "dual",
+        "first": 502.0,
+        "second": 1002.0
+       },
+       {
+        "name": "E3",
+        "type": "single",
+        "first": 503.0,
+        "second": 1003.0
+       },
+       {
+        "name": "E4",
+        "type": "dual",
+        "first": 504.0,
+        "second": 1004.0
+       },
+       {
+        "name": "E5",
+        "type": "single",
+        "first": 505.0,
+        "second": 1005.0
+       },
+       {
+        "name": "E6",
+        "type": "dual",
+        "first": 506.0,
+        "second": 1006.0
+       },
+       {
+        "name": "E7",
+        "type": "single",
+        "first": 507.0,
+        "second": 1007.0
+       },
+       {
+        "name": "E8",
+        "type": "dual",
+        "first": 508.0,
+        "second": 1008.0
+       },
+       {
+        "name": "E9",
+        "type": "single",
+        "first": 509.0,
+        "second": 1009.0
+       },
+       {
+        "name": "E10",
+        "type": "dual",
+        "first": 510.0,
+        "second": 1010.0
+       },
+       {
+        "name": "E11",
+        "type": "single",
+        "first": 511.0,
+        "second": 1011.0
+       },
+       {
+        "name": "E12",
+        "type": "dual",
+        "first": 512.0,
+        "second": 1012.0
+       },
+       {
+        "name": "E13",
+        "type": "single",
+        "first": 513.0,
+        "second": 1013.0
+       },
+       {
+        "name": "E14",
+        "type": "dual",
+        "first": 514.0,
+        "second": 1014.0
+       },
+       {
+        "name": "E15",
+        "type": "single",
+        "first": 515.0,
+        "second": 1015.0
+       },
+       {
+        "name": "E16",
+        "type": "dual",
+        "first": 516.0,
+        "second": 1016.0
+       },
+       {
+        "name": "E17",
+        "type": "single",
+        "first": 517.0,
+        "second": 1017.0
+       },
+       {
+        "name": "E18",
+        "type": "dual",
+        "first": 518.0,
+        "second": 1018.0
+       },
+       {
+        "name": "E19",
+        "type": "single",
+        "first": 519.0,
+        "second": 1019.0
+       },
+       {
+        "name": "E20",
+        "type": "dual",
+        "first": 520.0,
+        "second": 1020.0
+       },
+       {
+        "name": "E21",
+        "type": "single",
+        "first": 521.0,
+        "second": 1021.0
+       },
+       {
+        "name": "E22",
+        "type": "dual",
+        "first": 522.0,
+        "second": 1022.0
+       },
+       {
+        "name": "E23",
+        "type": "single",
+        "first": 523.0,
+        "second": 1023.0
+       },
+       {
+        "name": "E24",
+        "type": "dual",
+        "first": 524.0,
+        "second": 1024.0
+       },
+       {
+        "name": "E25",
+        "type": "single",
+        "first": 525.0,
+        "second": 1025.0
+       },
+       {
+        "name": "E26",
+        "type": "dual",
+        "first": 526.0,
+        "second": 1026.0
+       },
+       {
+        "name": "E27",
+        "type": "single",
+        "first": 527.0,
+        "second": 1027.0
+       },
+       {
+        "name": "E28",
+        "type": "dual",
+        "first": 528.0,
+        "second": 1028.0
+       },
+       {
+        "name": "E29",
+        "type": "single",
+        "first": 529.0,
+        "second": 1029.0
+       },
+       {
+        "name": "E30",
+        "type": "dual",
+        "first": 530.0,
+        "second": 1030.0
+       },
+       {
+        "name": "E31",
+        "type": "single",
+        "first": 531.0,
+        "second": 1031.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_full_then_shrink",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "E0",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "E1",
+        "type": "single",
+        "first": 501.0,
+        "second": 1001.0
+       },
+       {
+        "name": "E2",
+        "type": "dual",
+        "first": 502.0,
+        "second": 1002.0
+       },
+       {
+        "name": "E3",
+        "type": "single",
+        "first": 503.0,
+        "second": 1003.0
+       },
+       {
+        "name": "E4",
+        "type": "dual",
+        "first": 504.0,
+        "second": 1004.0
+       },
+       {
+        "name": "E5",
+        "type": "single",
+        "first": 505.0,
+        "second": 1005.0
+       },
+       {
+        "name": "E6",
+        "type": "dual",
+        "first": 506.0,
+        "second": 1006.0
+       },
+       {
+        "name": "E7",
+        "type": "single",
+        "first": 507.0,
+        "second": 1007.0
+       },
+       {
+        "name": "E8",
+        "type": "dual",
+        "first": 508.0,
+        "second": 1008.0
+       },
+       {
+        "name": "E9",
+        "type": "single",
+        "first": 509.0,
+        "second": 1009.0
+       },
+       {
+        "name": "E10",
+        "type": "dual",
+        "first": 510.0,
+        "second": 1010.0
+       },
+       {
+        "name": "E11",
+        "type": "single",
+        "first": 511.0,
+        "second": 1011.0
+       },
+       {
+        "name": "E12",
+        "type": "dual",
+        "first": 512.0,
+        "second": 1012.0
+       },
+       {
+        "name": "E13",
+        "type": "single",
+        "first": 513.0,
+        "second": 1013.0
+       },
+       {
+        "name": "E14",
+        "type": "dual",
+        "first": 514.0,
+        "second": 1014.0
+       },
+       {
+        "name": "E15",
+        "type": "single",
+        "first": 515.0,
+        "second": 1015.0
+       },
+       {
+        "name": "E16",
+        "type": "dual",
+        "first": 516.0,
+        "second": 1016.0
+       },
+       {
+        "name": "E17",
+        "type": "single",
+        "first": 517.0,
+        "second": 1017.0
+       },
+       {
+        "name": "E18",
+        "type": "dual",
+        "first": 518.0,
+        "second": 1018.0
+       },
+       {
+        "name": "E19",
+        "type": "single",
+        "first": 519.0,
+        "second": 1019.0
+       },
+       {
+        "name": "E20",
+        "type": "dual",
+        "first": 520.0,
+        "second": 1020.0
+       },
+       {
+        "name": "E21",
+        "type": "single",
+        "first": 521.0,
+        "second": 1021.0
+       },
+       {
+        "name": "E22",
+        "type": "dual",
+        "first": 522.0,
+        "second": 1022.0
+       },
+       {
+        "name": "E23",
+        "type": "single",
+        "first": 523.0,
+        "second": 1023.0
+       },
+       {
+        "name": "E24",
+        "type": "dual",
+        "first": 524.0,
+        "second": 1024.0
+       },
+       {
+        "name": "E25",
+        "type": "single",
+        "first": 525.0,
+        "second": 1025.0
+       },
+       {
+        "name": "E26",
+        "type": "dual",
+        "first": 526.0,
+        "second": 1026.0
+       },
+       {
+        "name": "E27",
+        "type": "single",
+        "first": 527.0,
+        "second": 1027.0
+       },
+       {
+        "name": "E28",
+        "type": "dual",
+        "first": 528.0,
+        "second": 1028.0
+       },
+       {
+        "name": "E29",
+        "type": "single",
+        "first": 529.0,
+        "second": 1029.0
+       },
+       {
+        "name": "E30",
+        "type": "dual",
+        "first": 530.0,
+        "second": 1030.0
+       },
+       {
+        "name": "E31",
+        "type": "single",
+        "first": 531.0,
+        "second": 1031.0
+       }
+      ]
+     }
+    },
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "E0",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "E1",
+        "type": "single",
+        "first": 501.0,
+        "second": 1001.0
+       },
+       {
+        "name": "E2",
+        "type": "dual",
+        "first": 502.0,
+        "second": 1002.0
+       },
+       {
+        "name": "E3",
+        "type": "single",
+        "first": 503.0,
+        "second": 1003.0
+       },
+       {
+        "name": "E4",
+        "type": "dual",
+        "first": 504.0,
+        "second": 1004.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_shrink_then_grow",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       }
+      ]
+     }
+    },
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       },
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 888.8,
+        "second": 1000.0
+       },
+       {
+        "name": "Gamma",
+        "type": "dual",
+        "first": 321.7,
+        "second": 928.1
+       },
+       {
+        "name": "Delta",
+        "type": "dual",
+        "first": 450.0,
+        "second": 500.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_leaves_other_sections_alone",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": 99
+     }
+    },
+    {
+     "set": [
+      "dtmf",
+      "auto_reset"
+     ],
+     "value": 30
+    }
+   ]
   }
  ],
  "errors": [
@@ -10108,6 +11408,1586 @@
      "values": {
       "auto_reset": 20,
       "kill_code": "Q"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_bad0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 50
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_bad1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 750
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_bad2",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 5100
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_bad3",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": -100
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_bad4",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_bad5",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": "700"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_bad6",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 800.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_pre_carrier_bad7",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_first_tone_bad0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "first_tone": 400
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_first_tone_bad1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "first_tone": 4100
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_first_tone_bad2",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "first_tone": 450
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_second_tone_bad0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "second_tone": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_second_tone_bad1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "second_tone": 4100
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_long_tone_bad0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "long_tone": 400
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_long_tone_bad1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "long_tone": 10100
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_interval_bad0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "interval": 2100
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_interval_bad1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "interval": 50
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_polite_wait_bad0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "polite_wait": 5100
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_polite_wait_bad1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "polite_wait": -100
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_a_low",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_a": 288.4
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_a_high",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_a": 3106.9
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_b_low",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_b": 288.4
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_b_high",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_b": 3106.9
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_c_low",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_c": 288.4
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_c_high",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_c": 3106.9
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_d_low",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_d": 288.4
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_d_high",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_d": 3106.9
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_a_step",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_a": 400.55
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_text",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_a": "400"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_bool",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_b": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_freq_null",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "freq_c": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_idle_ack_int",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "idle_ack": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_side_tone_text",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "side_tone": "on"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_idle_ack_null",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "idle_ack": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_auto_reset_bad0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_auto_reset_bad1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": 256
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_auto_reset_bad2",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": -1
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_auto_reset_bad3",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_auto_reset_bad4",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_auto_reset_bad5",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "auto_reset": "3"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_short",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_long",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_text",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": "x"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_row_empty",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {},
+       {},
+       {},
+       {}
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_row_extra",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no",
+        "x": 1
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no",
+        "x": 1
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no",
+        "x": 1
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "no",
+        "x": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_row_missing",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "none",
+        "call_type": "none"
+       },
+       {
+        "format": "none",
+        "call_type": "none"
+       },
+       {
+        "format": "none",
+        "call_type": "none"
+       },
+       {
+        "format": "none",
+        "call_type": "none"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad0",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "A-A",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-A",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-A",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-A",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad1",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "E-A",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "E-A",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "E-A",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "E-A",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad2",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "a-b",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "a-b",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "a-b",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "a-b",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad3",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "long_a",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "long_a",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "long_a",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "long_a",
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad4",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "none",
+        "call_type": "ring",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "ring",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "ring",
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": "ring",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad5",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "maybe"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "maybe"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "maybe"
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": "maybe"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad6",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": true
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": true
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": true
+       },
+       {
+        "format": "none",
+        "call_type": "none",
+        "reply": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad7",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": "none",
+        "call_type": 1,
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": 1,
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": 1,
+        "reply": "no"
+       },
+       {
+        "format": "none",
+        "call_type": 1,
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_decode_bad8",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "decode": [
+       {
+        "format": null,
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": null,
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": null,
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": null,
+        "call_type": "none",
+        "reply": "no"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_empty",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_text",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": "x"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_33",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       },
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_name_empty",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_name_17",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "AAAAAAAAAAAAAAAAA",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_name_unicode",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "\u00e9",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_name_number",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": 5,
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_name_tab",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "a\tb",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_type_bad",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "A",
+        "type": "triple",
+        "first": 500.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_type_number",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "A",
+        "type": 0,
+        "first": 500.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_first_low",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 100.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_second_high",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 4000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_first_step",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.05,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_missing_key",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_extra_key",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "A",
+        "type": "dual",
+        "first": 500.0,
+        "second": 1000.0,
+        "x": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_encode_entry_text",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       "x"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_late_entry_error",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "encode": [
+       {
+        "name": "Alpha",
+        "type": "dual",
+        "first": 600.1,
+        "second": 1200.0
+       },
+       {
+        "name": "Beta",
+        "type": "single",
+        "first": 888.8,
+        "second": 1000.0
+       },
+       {
+        "name": "Bad",
+        "type": "dual",
+        "first": 1.0,
+        "second": 1000.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "bogus": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_late_error_undoes_early_edit",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "interval": 800,
+      "auto_reset": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "tt_late_decode_error_undoes_early_edit",
+   "steps": [
+    {
+     "update": [
+      "two_tone"
+     ],
+     "values": {
+      "pre_carrier": 900,
+      "decode": [
+       {
+        "format": "A-B",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-B",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-B",
+        "call_type": "none",
+        "reply": "no"
+       },
+       {
+        "format": "A-B",
+        "call_type": "ring",
+        "reply": "no"
+       }
+      ]
      }
     }
    ]

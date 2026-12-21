@@ -133,7 +133,7 @@ The "Special Call" dialog's "other side code" is not in this block. Changing it 
 
 ## Two Tone (block 0x03)
 
-Mapped offline: every control of the vendor software's Two Tone window was set to a distinct value, then to its first and last option, and the saved files were compared. The block is not editable in the apps yet. A real radio's block matches this layout, including the header, the decode table and the encode entries.
+Mapped offline: every control of the vendor software's Two Tone window was set to a distinct value, then to its first and last option, and the saved files were compared. The command line and both apps edit it. A real radio's block matches this layout, including the header, the decode table and the encode entries.
 
 | Offset | Size | Meaning |
 |---|---|---|

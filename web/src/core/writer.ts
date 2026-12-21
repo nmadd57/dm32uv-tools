@@ -10,7 +10,7 @@ import { PlanError, bytesEq, hex2 } from "./util";
  */
 export const PROTECTED = new Set([0x02]);
 /** Blocks an edit may touch: channels, tx-contact tables, talk groups, settings, rx groups, scan lists, zones, radio ids. */
-export const WRITABLE = new Set<number>([...Array.from({ length: 0x44 - 0x12 + 1 }, (_, i) => 0x12 + i), 0x04, 0x06, 0x0a, 0x0f, 0x11, ...Array.from({ length: 9 }, (_, i) => 0x5c + i), 0x65, 0x66, 0x67]);
+export const WRITABLE = new Set<number>([...Array.from({ length: 0x44 - 0x12 + 1 }, (_, i) => 0x12 + i), 0x03, 0x04, 0x06, 0x0a, 0x0f, 0x11, ...Array.from({ length: 9 }, (_, i) => 0x5c + i), 0x65, 0x66, 0x67]);
 
 export interface Progress { step: string; done: number; total: number }
 
