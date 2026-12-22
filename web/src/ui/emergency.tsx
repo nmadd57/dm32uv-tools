@@ -1,4 +1,5 @@
 import { DE_MAX, DE_ALARM_MODES, DE_ALARM_TYPES, isDigitalMode } from "../core/codeplug";
+import * as Ops from "../core/ops";
 import { Doc } from "../core/util";
 import { edit, useStore } from "../store";
 import { Draft, numNorm, whole } from "./inline";
@@ -59,8 +60,8 @@ export function EmergencyGroup() {
               check={(t) => (whole(t, 1, 255) ? null : "1 to 255.")} commit={(t) => set(i, { alarm_call_number: Number(t) })} />
             <Field label="RX duration" info={INFO.rx}><Select value={String(s.rx_duration)} options={secOpts(s.rx_duration)} onChange={(v) => set(i, { rx_duration: Number(v) })} /></Field>
             <Switch label="Auto emergency call" info={INFO.auto} checked={s.auto_emergency_call === true} onChange={(v) => set(i, { auto_emergency_call: v })} />
-            <div class="row"><ConfirmButton label="Remove" title={`Remove emergency system ${i + 1}?`} body="The system is removed and the ones after it move up. Channels that use it keep their setting, so check them. Undo brings it back until you write." ok="Remove"
-              onYes={() => edit((x) => { (de(x).systems as Doc[]).splice(i, 1); })} /></div>
+            <div class="row"><ConfirmButton label="Remove" title={`Remove emergency system ${i + 1}?`} body="The system is removed and the ones after it move up. Channels that use it are set to none, and channels on a later system follow it up. Undo brings it back until you write." ok="Remove"
+              onYes={() => edit((x) => { Ops.removeEmergencySystems(x, [i + 1]); })} /></div>
           </Group>
         ))}
         <div class="row"><button class="btn sm alt" disabled={systems.length >= DE_MAX} onClick={add}>Add system</button></div>

@@ -27,6 +27,11 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
   await page.locator("details.grp[open] li.btnrow").first().click();
   const nameBox = page.locator(".dlg input").first();
   await nameBox.fill("EDITED NAME");
+  check(await page.locator(".dlg .sw:has-text('Emergency indicator')").count() === 1 && await page.locator(".dlg .sw:has-text('Emergency acknowledge')").count() === 1, `${name}: channel dialog has the emergency switches`);
+  if (await page.locator(".dlg label.f:has-text('Emergency system') select").count()) {
+    const opts = await page.locator(".dlg label.f:has-text('Emergency system') select option").allInnerTexts();
+    check(opts[0] === "None" && opts.length >= 2, `${name}: emergency system lists None and the systems (${opts.join(", ")})`);
+  }
   await page.screenshot({ path: `e2e/shots/${name}-2-channel.png` });
   await page.click("button:has-text('Save')");
   await page.waitForSelector("text=Channel changed.");

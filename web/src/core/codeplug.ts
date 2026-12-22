@@ -518,6 +518,25 @@ export class Codeplug {
     }
   }
 
+  /** A channel's emergency system is 0 (none) or the number of one of the digital emergency systems, and only a digital channel can use one.
+   *  The list checked against is the document's own when it has one, so a system and the channels that use it can be added together.
+   *  Values a channel already holds are not re-checked. */
+  private checkChannelEmergency(doc: Doc) {
+    if (!Array.isArray(doc.channels)) return;
+    const dd = doc.digital_emergency as Doc | undefined;
+    const systems = dd && typeof dd === "object" && Object.keys(dd).length ? dd.systems : undefined;
+    const limit = Array.isArray(systems) ? systems.length : ((this.decodeDigitalEmergency().systems as Doc[] | undefined) ?? []).length;
+    const cur = new Map(this.decodeChannels().map((c) => [c.number as number, c]));
+    for (const c of doc.channels as unknown[]) {
+      if (c === null || typeof c !== "object" || Array.isArray(c) || !has(c as Doc, "emergency_system")) continue;
+      const ch = c as Doc;
+      const v = ch.emergency_system, was = cur.get(ch.number as number)?.emergency_system ?? 0;
+      if (same(v, was)) continue;
+      if (!isInt(v) || v < 0 || v > limit) throw new PlanError(`channel ${ch.number}: 'emergency_system' must be 0 (none) or the number of an emergency system (1 to ${limit})`);
+      if (v !== 0 && !isDigitalMode(ch.mode)) throw new PlanError(`channel ${ch.number}: only a digital channel can use an emergency system`);
+    }
+  }
+
   applyChannels(chans: unknown[], names: Names) {
     if (chans.length > MAX_CHANNELS) throw new PlanError(`too many channels (${chans.length} > ${MAX_CHANNELS})`);
     const old = this.channelCount();
@@ -1840,7 +1859,7 @@ export class Codeplug {
     if (has(doc, "quick_messages")) this.applyQuickMessages(arr(doc.quick_messages));
     const names = this.names();                       // after talk/rx groups are applied
     for (const [k, v] of Object.entries(oldNames.tables)) names.tables[k + "_old"] = v;
-    if (has(doc, "channels")) this.applyChannels(arr(doc.channels), names);
+    if (has(doc, "channels")) { this.checkChannelEmergency(doc); this.applyChannels(arr(doc.channels), names); }
     if (has(doc, "zones")) this.applyZones(arr(doc.zones));
     if (has(doc, "dtmf")) this.applyDtmf(obj(doc.dtmf));
     if (has(doc, "two_tone")) this.applyTwoTone(obj(doc.two_tone));
@@ -1867,6 +1886,11 @@ export class Codeplug {
       if (m < 1 || m > rch) probs.push(`roaming zone ${z.index} '${z.name}': channel ${m} does not exist (only ${rch} roaming channels)`);
     if (rzn.length > 0 && ((roam.zone as number) < 1 || (roam.zone as number) > rzn.length))
       probs.push(`roaming: the selected zone ${roam.zone} does not exist (only ${rzn.length} roaming zones)`);
+    const nde = ((this.decodeDigitalEmergency().systems as Doc[] | undefined) ?? []).length;
+    for (const c of this.decodeChannels()) {
+      const es = (c.emergency_system as number | undefined) ?? 0;
+      if (es > nde) probs.push(`channel ${c.number} '${c.name}': emergency system ${es} does not exist (only ${nde} emergency systems)`);
+    }
     (this.decodeAprs().report_channels as number[] | undefined)?.forEach((n, i) => {
       if (n > nch) probs.push(`APRS report channel ${i + 1}: channel ${n} does not exist (only ${nch} channels)`);
     });

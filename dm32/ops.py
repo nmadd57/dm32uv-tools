@@ -10,11 +10,13 @@ from .codeplug import MAX_CHANNELS, MAX_ZONES, PlanError, RC_MAX as ROAM_CH_MAX,
 
 DEFAULT_ANALOG = dict(mode="analog", forbid_tx=False, power="high", lone_worker=False, bandwidth="25k",
                       scan_add=False, scan_list=0, forbid_talkaround=False, aprs_rx=False,
+                      emergency_indicator=False, emergency_ack=False, emergency_system=0,
                       squelch=3, rx_squelch_mode="carrier/ctc", ptt_id_type="off", ptt_id=0,
                       vox=False, scramble=False, compander=False, talkback=False, ptt_id_display=False,
                       rx_tone=None, tx_tone=None)
 DEFAULT_DIGITAL = dict(mode="digital", forbid_tx=False, power="high", lone_worker=False, bandwidth="12.5k",
                        scan_add=False, scan_list=0, forbid_talkaround=False, aprs_rx=False, squelch=3,
+                       emergency_indicator=False, emergency_ack=False, emergency_system=0,
                        rx_squelch_mode="carrier/ctc", ptt_id_type="off", color_code=1, timeslot="TS1",
                        encryption=False, short_data_confirm=False, tdma_direct=False,
                        private_confirm=False, rx_group=0, rx_tone=None, tx_tone=None)
@@ -103,6 +105,50 @@ def _mdc1200(doc):
 
 
 # ------------------------------------------------------------------ Analog Contacts
+def set_channel_emergency(doc, numbers, indicator=None, ack=None, system=None):
+    """Set the emergency fields of channels (numbers None = every channel). `system` is 0 (none) or an emergency system number and only a
+    digital channel can take one; the document is checked as a whole when it is applied. Returns the number of channels changed."""
+    chans = doc["channels"]
+    nums = None if numbers is None else set(numbers)
+    if nums is not None:
+        bad = sorted(x for x in nums if not 1 <= x <= len(chans))
+        if bad:
+            raise PlanError(f"no such channel(s): {bad}")
+    n = 0
+    for c in chans:
+        if nums is not None and c["number"] not in nums:
+            continue
+        if system and c.get("mode") not in ("digital", "fixed_digital"):
+            raise PlanError(f"channel {c['number']} '{c['name']}' is analog: only a digital channel can use an emergency system")
+        for k, v in (("emergency_indicator", indicator), ("emergency_ack", ack), ("emergency_system", system)):
+            if v is not None:
+                c[k] = v
+        n += 1
+    return n
+
+
+def remove_emergency_systems(doc, numbers):
+    """Remove digital emergency systems (1-based) and keep the channels that use them right: a channel on a removed system goes to none,
+    and a channel on a later system follows its system up."""
+    systems = _digital_emergency(doc)["systems"]
+    gone = sorted(set(numbers))
+    bad = [x for x in gone if not 1 <= x <= len(systems)]
+    if bad:
+        raise PlanError(f"no such emergency system(s): {bad}")
+    newnum, k = {}, 0
+    for old in range(1, len(systems) + 1):
+        if old not in gone:
+            k += 1
+            newnum[old] = k
+    removed = [systems[x - 1]["name"] for x in gone]
+    doc["digital_emergency"]["systems"] = [s for i, s in enumerate(systems, 1) if i not in gone]
+    for c in doc.get("channels", []):
+        v = c.get("emergency_system")
+        if isinstance(v, int) and not isinstance(v, bool) and v:
+            c["emergency_system"] = newnum.get(v, 0)
+    return removed
+
+
 def _digital_emergency(doc):
     d = doc.get("digital_emergency")
     if not d:

@@ -1222,6 +1222,11 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
     var bw by remember(n) { mutableStateOf(c["bandwidth"].toString()) }
     var cc by remember(n) { mutableStateOf(c["color_code"]?.toString() ?: "1") }
     var slot by remember(n) { mutableStateOf(c["timeslot"]?.toString() ?: "TS1") }
+    var emInd by remember(n) { mutableStateOf(c["emergency_indicator"] == true) }
+    var emAck by remember(n) { mutableStateOf(c["emergency_ack"] == true) }
+    var emSys by remember(n) { mutableStateOf(asInt(c["emergency_system"]) ?: 0) }
+    val emNames = remember(n) { ((m.doc?.get("digital_emergency") as? Map<*, *>)?.get("systems") as? List<*>)?.map { (it as? Map<*, *>)?.get("name")?.toString() ?: "?" } ?: emptyList() }
+    val emLabel = { v: Int -> if (v == 0) "None" else if (v <= emNames.size) "$v ${emNames[v - 1]}" else "$v (no such system)" }
     val groups = tgs(m)
     val tgLabel = { idx: Int -> groups.firstOrNull { asInt(it["index"]) == idx }?.let { "$idx ${it["name"]}" } ?: "(none)" }
     val curTg = remember(n) {
@@ -1239,8 +1244,10 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
                 val ch = d["channels"].arr()[n - 1].obj()
                 ch["name"] = name; ch["rx"] = rxF; ch["tx"] = txF; ch["power"] = power; ch["bandwidth"] = bw
                 ch["rx_tone"] = rxTone.ifBlank { null }; ch["tx_tone"] = txTone.ifBlank { null }
+                ch["emergency_indicator"] = emInd; ch["emergency_ack"] = emAck
                 if (digital) {
                     ch["color_code"] = cc.toIntOrNull() ?: 1; ch["timeslot"] = slot; ch["tx_contact"] = curTg.value
+                    ch["emergency_system"] = emSys
                 }
             }
             if (ok) m.back()
@@ -1260,6 +1267,14 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
                 Choice("Time slot", slot, Codeplug.channelChoices("timeslot").orEmpty()) { slot = it }
                 Choice("Transmit talk group", tgLabel(curTg.value), listOf("(none)") + groups.map { "${it["index"]} ${it["name"]}" }) { pick ->
                     curTg.value = pick.substringBefore(' ').toIntOrNull() ?: 0
+                }
+            }
+            InlineSwitch("Emergency indicator", "Marks this channel as an emergency channel on the radio.", emInd) { emInd = it }
+            InlineSwitch("Emergency acknowledge", "Whether the radio expects an acknowledgement when an emergency call is made on this channel.", emAck) { emAck = it }
+            if (digital) {
+                Choice("Emergency system", emLabel(emSys), listOf("None") + emNames.mapIndexed { i, nm -> "${i + 1} $nm" },
+                    info = "Which digital emergency system (Settings → Digital emergency) this channel uses. Only digital channels have one.") { pick ->
+                    emSys = pick.substringBefore(' ').toIntOrNull() ?: 0
                 }
             }
         }

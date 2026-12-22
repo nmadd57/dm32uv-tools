@@ -67,7 +67,7 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **The Analog Call key table, and the emergency fields on each channel** (Emergency Indicator, Emergency Ack and the system a channel uses).
+1. **The Analog Call key table.**
 2. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 
 Call recordings and the voice and font download are only worth attempting after capturing the vendor software's serial traffic for them. See [methodology](#/docs/methodology).

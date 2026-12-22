@@ -164,7 +164,9 @@ function ChannelDialog({ number, onClose }: { number: number; onClose: () => voi
     if (f.kind === "enum") return <Field key={f.key} label={label(f.key)}><Select value={String(val)} options={f.choices!.map((c) => [c, c])} onChange={(x) => set(f.key, x)} /></Field>;
     return <Field key={f.key} label={label(f.key)}><TextInput type="number" inputMode="numeric" value={fmt(val)} onInput={(x) => set(f.key, x === "" ? 0 : Number(x))} /></Field>;
   };
-  const known = new Set([...common, "color_code", "timeslot", "rx_group", "scan_list", "radio_id_index", "encryption", "encryption_key"]);
+  const emNames: string[] = (((doc.digital_emergency as Doc | undefined)?.systems as Doc[] | undefined) ?? []).map((x) => String(x.name));
+  const emOptions: [string, string][] = [["0", "None"], ...emNames.map((nm, i): [string, string] => [String(i + 1), `${i + 1} ${nm}`])];
+  const known = new Set([...common, "emergency_indicator", "emergency_ack", "emergency_system", "color_code", "timeslot", "rx_group", "scan_list", "radio_id_index", "encryption", "encryption_key"]);
   return (
     <Dialog title={`Channel ${number}`} onClose={onClose} actions={<>
       {cur.forbid_tx === true
@@ -194,6 +196,13 @@ function ChannelDialog({ number, onClose }: { number: number; onClose: () => voi
         </div>
       )}
       <Field label="Scan list" info="Which scan list this channel belongs to."><Select value={String(v.scan_list ?? 0)} options={[["0", "none"], ...sls.map((s): [string, string] => [String(s.index), String(s.name)])]} onChange={(x) => set("scan_list", Number(x))} /></Field>
+      <div class="grid">
+        <Switch label="Emergency indicator" info="Marks this channel as an emergency channel on the radio." checked={v.emergency_indicator === true} onChange={(b) => set("emergency_indicator", b)} />
+        <Switch label="Emergency acknowledge" info="Whether the radio expects an acknowledgement when an emergency call is made on this channel." checked={v.emergency_ack === true} onChange={(b) => set("emergency_ack", b)} />
+        {digital && <Field label="Emergency system" info="Which digital emergency system (Settings → Digital emergency) this channel uses. Only digital channels have one.">
+          <Select value={String(v.emergency_system ?? 0)} options={emOptions.some(([k]) => k === String(v.emergency_system ?? 0)) ? emOptions : [...emOptions, [String(v.emergency_system), `${v.emergency_system} (no such system)`]]} onChange={(x) => set("emergency_system", Number(x))} />
+        </Field>}
+      </div>
       <Group title="More fields" flat>
         <div class="grid">{fields.filter((f) => !known.has(f.key) || ["squelch", "scan_add", "forbid_tx"].includes(f.key)).map(ctl)}</div>
       </Group>

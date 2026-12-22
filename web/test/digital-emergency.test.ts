@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Codeplug, DE_BASE, DE_BLOCK, DE_SIZE } from "../src/core/codeplug";
 import { docs as diffDocs } from "../src/core/diff";
-import { removeChannels } from "../src/core/ops";
+import { removeChannels, removeEmergencySystems } from "../src/core/ops";
+import { Page } from "../src/core/codec";
 import { Doc, PlanError } from "../src/core/util";
 import { image } from "./vectors";
 
@@ -130,5 +131,62 @@ describe("digital emergency systems", () => {
     const s = diffDocs(a.export(), b.export()).sections.find((x) => x.key === "digital_emergency")!;
     expect(s.items.length).toBe(1);
     expect(s.items[0].fields.some((f) => f.field.startsWith("system"))).toBe(true);
+  });
+});
+
+describe("channel emergency settings", () => {
+  const doc = () => cp().export();
+  const chan = (d: Doc, n: number) => (d.channels as Doc[])[n - 1];
+  const applied = (d: Doc) => { const c = cp(); c.apply(d); return c; };
+
+  it("the fictional channels carry their settings", () => {
+    const d = doc();
+    expect([chan(d, 1).emergency_indicator, chan(d, 1).emergency_ack, chan(d, 1).emergency_system]).toEqual([true, true, 1]);
+    expect(chan(d, 2).emergency_system).toBe(3);
+    expect(chan(d, 3).emergency_system).toBe(0);
+  });
+
+  it("stores a system number in range", () => {
+    const d = doc(); chan(d, 3).emergency_system = 2; chan(d, 3).emergency_indicator = true;
+    expect(chan(applied(d).export(), 3).emergency_system).toBe(2);
+  });
+
+  it("keeps the unknown bit of the flag byte", () => {
+    const c = cp();
+    const rec = (c as unknown as { chRec(n: number): Page }).chRec(3);
+    rec.set(0x1b, rec.get(0x1b) | 0x20);
+    const d = c.export(); chan(d, 3).emergency_system = 2;
+    c.apply(d);
+    expect((c as unknown as { chRec(n: number): Page }).chRec(3).get(0x1b) & 0x20).toBe(0x20);
+  });
+
+  it("refuses bad systems", () => {
+    for (const v of [4, -1, 32, true, 1.5, "1", null]) { const d = doc(); chan(d, 3).emergency_system = v; expect(() => applied(d)).toThrow(PlanError); }
+    const a = doc(); chan(a, 5).emergency_system = 1; expect(() => applied(a)).toThrow(PlanError);      // channel 5 is analog
+    const e = doc(); chan(e, 3).emergency_indicator = 1; expect(() => applied(e)).toThrow(PlanError);
+  });
+
+  it("a system and its channels can be added together", () => {
+    const d = doc();
+    const sys = (d.digital_emergency as Doc).systems as Doc[];
+    sys.push({ ...sys[0], name: "Added" });
+    chan(d, 3).emergency_system = 4;
+    expect(chan(applied(d).export(), 3).emergency_system).toBe(4);
+  });
+
+  it("removing a system renumbers the channels", () => {
+    const d = doc();
+    removeEmergencySystems(d, [1]);
+    expect(chan(d, 1).emergency_system).toBe(0);
+    expect(chan(d, 2).emergency_system).toBe(2);
+    expect(() => removeEmergencySystems(d, [9])).toThrow(PlanError);
+  });
+
+  it("check reports a channel on a missing system", () => {
+    const c = cp();
+    expect(c.check().some((p) => p.includes("emergency system"))).toBe(false);
+    const rec = (c as unknown as { chRec(n: number): Page }).chRec(3);
+    rec.set(0x1b, 7);
+    expect(c.check().some((p) => p.includes("emergency system 7 does not exist"))).toBe(true);
   });
 });

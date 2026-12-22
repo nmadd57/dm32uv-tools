@@ -40,6 +40,7 @@ function dispatch(doc: Doc, op: string, a: Doc) {
       });
       break;
     case "remove_channels": Ops.removeChannels(doc, ints(a.numbers)); break;
+    case "remove_emergency_systems": Ops.removeEmergencySystems(doc, ints(a.numbers)); break;
     case "find_or_add_talk_group": Ops.findOrAddTalkGroup(doc, a.name, asInt(a.dmr_id)!, a.call_type ?? "group"); break;
     case "remove_talk_group": Ops.removeTalkGroup(doc, a.ref, a.reassign ?? null); break;
     case "import_channels_csv": CsvLists.channelsFromCsv(doc, a.text, !!a.replace); break;

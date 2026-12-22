@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import dm32.core.Codeplug
+import dm32.core.Ops
 import dm32.core.arr
 import dm32.core.obj
 
@@ -86,9 +87,9 @@ fun DigitalEmergencyGroup(m: AppModel) {
     }
     askRemove?.let { i ->
         AlertDialog(onDismissRequest = { askRemove = null }, title = { Text("Remove emergency system ${i + 1}?") },
-            text = { Text("The system is removed and the ones after it move up. Channels that use it keep their setting, so check them. Undo it from the review screen until you write.") },
+            text = { Text("The system is removed and the ones after it move up. Channels that use it are set to none, and channels on a later system follow it up. Undo it from the review screen until you write.") },
             confirmButton = { TextButton(onClick = {
-                m.edit { x -> val l = ArrayList<Any?>(x["digital_emergency"].obj()["systems"].arr()); if (i < l.size) l.removeAt(i); x["digital_emergency"].obj()["systems"] = l }
+                m.edit { x -> Ops.removeEmergencySystems(x, listOf(i + 1)) }
                 askRemove = null
             }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { askRemove = null }) { Text("Cancel") } })

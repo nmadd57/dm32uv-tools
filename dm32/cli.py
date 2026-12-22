@@ -496,10 +496,11 @@ def cmd_de_set(a):
             s.append({"name": a.add, "alarm_type": "none", "alarm_mode": "emergency_call", "revert_channel": 0, "retries": 5, "hot_mic": 10,
                       "alarm_call_number": 1, "rx_duration": 10, "auto_emergency_call": False})
         if a.remove:
-            for n in sorted(set(a.remove), reverse=True):
+            for n in set(a.remove):
                 if not 1 <= n <= len(s):
                     sys.exit(f"error: there is no emergency system {n}")
-                del s[n - 1]
+            ops.remove_emergency_systems(d, a.remove)          # channels that used a removed system go to none; later ones follow up
+            s = x["systems"] = d["digital_emergency"]["systems"]
         changes = {"name": a.name, "alarm_type": a.alarm_type, "alarm_mode": a.alarm_mode, "revert_channel": a.revert_channel, "retries": a.retries,
                    "hot_mic": a.hot_mic, "alarm_call_number": a.alarm_calls, "rx_duration": a.rx_duration,
                    "auto_emergency_call": None if a.auto_call is None else a.auto_call == "on"}
@@ -826,6 +827,20 @@ def _tx_flag(a, fn, what):
         return fn(d, nums)
     n = edit(a, go)
     err(f"{n} channel(s) {what}")
+
+
+def cmd_ch_emergency(a):
+    """Emergency indicator, acknowledge and system of channels. A dry run without -o."""
+    if sum(bool(x) for x in (a.numbers, a.zone, a.all)) != 1:
+        sys.exit("error: give exactly one of: channel numbers (e.g. 3,5-7), --zone, or --all")
+    if a.indicator is None and a.ack is None and a.system is None:
+        sys.exit("error: nothing to change (see dm32 ch emergency --help)")
+
+    def go(d):
+        nums = None if a.all else parse_numbers(a.numbers) if a.numbers else ops.zone_by(d, a.zone)["channels"]
+        return ops.set_channel_emergency(d, nums, None if a.indicator is None else a.indicator == "on", None if a.ack is None else a.ack == "on", a.system)
+    n = edit(a, go)
+    err(f"{n} channel(s) changed")
 
 
 def cmd_ch_block_tx(a):
@@ -1322,6 +1337,11 @@ def main(argv=None):
         s = chp.add_parser(cmd, help=helptext); s.add_argument("image"); s.add_argument("numbers", nargs="?", help="e.g. 3,5-7")
         s.add_argument("--zone", help="all channels of this zone (name or number)"); s.add_argument("--all", action="store_true", help="every channel")
         s.add_argument("-o", "--out"); s.set_defaults(f=fn)
+    s = chp.add_parser("emergency", help="set a channel's emergency indicator, acknowledge and system (digital channels only for a system)")
+    s.add_argument("image"); s.add_argument("numbers", nargs="?", help="e.g. 3,5-7"); s.add_argument("--zone", help="all channels of this zone (name or number)")
+    s.add_argument("--all", action="store_true", help="every channel"); s.add_argument("--indicator", choices=["on", "off"], help="emergency indicator")
+    s.add_argument("--ack", choices=["on", "off"], help="emergency acknowledge"); s.add_argument("--system", type=int, metavar="N", help="0 (none) or the number of a digital emergency system")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_emergency)
     s = chp.add_parser("rm"); s.add_argument("image"); s.add_argument("numbers", help="e.g. 3,5-7")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ch_rm)
     dmr = sub.add_parser("dmr", help="DMR channel operations").add_subparsers(dest="dcmd", required=True)

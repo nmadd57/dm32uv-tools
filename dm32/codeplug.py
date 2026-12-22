@@ -2077,6 +2077,7 @@ class Codeplug:
         names = self._names()                       # after talk/rx groups are applied
         names.update({k + "_old": v for k, v in old_names.items()})
         if "channels" in doc:
+            self._check_channel_emergency(doc)
             self.apply_channels(doc["channels"], names)
         if "zones" in doc:
             self.apply_zones(doc["zones"])
@@ -2094,6 +2095,28 @@ class Codeplug:
             self.apply_digital_emergency(doc["digital_emergency"])
         if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
             self.apply_aprs(doc["aprs"])
+
+    def _check_channel_emergency(self, doc):
+        """A channel's emergency system is 0 (none) or the number of one of the digital emergency systems, and only a digital channel can use one.
+        The list checked against is the document's own when it has one, so a system and the channels that use it can be added together.
+        Values a channel already holds are not re-checked."""
+        chans = doc["channels"]
+        if not isinstance(chans, list):
+            return
+        systems = (doc.get("digital_emergency") or {}).get("systems") if isinstance(doc.get("digital_emergency"), dict) and doc.get("digital_emergency") else None
+        limit = len(systems) if isinstance(systems, list) else len(self.decode_digital_emergency().get("systems", []))
+        cur = {c["number"]: c for c in self.decode_channels()}
+        for c in chans:
+            if not isinstance(c, dict) or "emergency_system" not in c:
+                continue
+            v, was = c["emergency_system"], cur.get(c.get("number"), {}).get("emergency_system", 0)
+            if v == was and type(v) is type(was):
+                continue
+            n = c.get("number")
+            if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= limit:
+                raise PlanError(f"channel {n}: 'emergency_system' must be 0 (none) or the number of an emergency system (1 to {limit})")
+            if v and c.get("mode") not in ("digital", "fixed_digital"):
+                raise PlanError(f"channel {n}: only a digital channel can use an emergency system")
 
     # ================================================================== checks
     def check(self):
@@ -2114,6 +2137,10 @@ class Codeplug:
                     probs.append(f"roaming zone {z['index']} '{z['name']}': channel {m} does not exist (only {len(r['channels'])} roaming channels)")
         if r["zones"] and not 1 <= r["zone"] <= len(r["zones"]):
             probs.append(f"roaming: the selected zone {r['zone']} does not exist (only {len(r['zones'])} roaming zones)")
+        nde = len(self.decode_digital_emergency().get("systems", []))
+        for c in self.decode_channels():
+            if c.get("emergency_system", 0) > nde:
+                probs.append(f"channel {c['number']} '{c['name']}': emergency system {c['emergency_system']} does not exist (only {nde} emergency systems)")
         ap = self.decode_aprs()
         for i, n in enumerate(ap.get("report_channels", []), 1):
             if n > nch:

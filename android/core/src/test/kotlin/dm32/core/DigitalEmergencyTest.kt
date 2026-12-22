@@ -141,3 +141,59 @@ class DigitalEmergencyTest {
         assertEquals(left["digital_emergency"], right["digital_emergency"])
     }
 }
+
+class ChannelEmergencyTest {
+    private fun doc() = Codeplug(Vectors.image()).export()
+    private fun chan(d: Doc, n: Int): MutableMap<String, Any?> = d["channels"].arr()[n - 1].obj()
+    private fun applied(d: Doc): Codeplug { val c = Codeplug(Vectors.image()); c.apply(d); return c }
+    private fun refused(d: Doc) { assertFailsWith<PlanError> { applied(d) } }
+
+    @Test fun fictionalChannelsCarryTheirSettings() {
+        val d = doc()
+        assertEquals(true, chan(d, 1)["emergency_indicator"]); assertEquals(true, chan(d, 1)["emergency_ack"]); assertEquals(1, chan(d, 1)["emergency_system"])
+        assertEquals(3, chan(d, 2)["emergency_system"]); assertEquals(0, chan(d, 3)["emergency_system"])
+    }
+
+    @Test fun aSystemNumberInRangeIsStoredInTheLowFiveBits() {
+        val d = doc(); chan(d, 3)["emergency_system"] = 2; chan(d, 3)["emergency_indicator"] = true
+        val c = applied(d)
+        assertEquals(2, asInt(chan(c.export(), 3)["emergency_system"]))
+    }
+
+    @Test fun anUnknownBitInTheFlagByteIsKept() {
+        val c = Codeplug(Vectors.image())
+        val rec = c.chRec(3)
+        rec[0x1B] = rec[0x1B] or 0x20
+        val d = c.export(); chan(d, 3)["emergency_system"] = 2
+        c.apply(d)
+        assertEquals(0x20, c.chRec(3)[0x1B] and 0x20)
+    }
+
+    @Test fun badSystemsAreRefused() {
+        for (v in listOf<Any?>(4, -1, 32, true, 1.5, "1", null)) { val d = doc(); chan(d, 3)["emergency_system"] = v; refused(d) }
+        val d = doc(); chan(d, 5)["emergency_system"] = 1; refused(d)            // channel 5 is analog
+        val e = doc(); chan(e, 3)["emergency_indicator"] = 1; refused(e)
+    }
+
+    @Test fun aSystemAndItsChannelsCanBeAddedTogether() {
+        val d = doc()
+        val sys = d["digital_emergency"].obj()["systems"].arr()
+        sys.add(LinkedHashMap(sys[0].obj()).also { it["name"] = "Added" })
+        chan(d, 3)["emergency_system"] = 4
+        assertEquals(4, asInt(chan(applied(d).export(), 3)["emergency_system"]))
+    }
+
+    @Test fun removingASystemRenumbersTheChannels() {
+        val d = doc()
+        Ops.removeEmergencySystems(d, listOf(1))
+        assertEquals(0, asInt(chan(d, 1)["emergency_system"])); assertEquals(2, asInt(chan(d, 2)["emergency_system"]))
+        assertFailsWith<PlanError> { Ops.removeEmergencySystems(d, listOf(9)) }
+    }
+
+    @Test fun checkReportsAChannelOnAMissingSystem() {
+        val c = Codeplug(Vectors.image())
+        assertTrue(c.check().none { "emergency system" in it })
+        c.chRec(3)[0x1B] = 7
+        assertTrue(c.check().any { "emergency system 7 does not exist" in it })
+    }
+}

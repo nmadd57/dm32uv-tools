@@ -7,12 +7,12 @@ import { Doc, PlanError, arr, asInt, isInt, obj, same } from "./util";
  */
 const analogDefaults = (): Doc => ({
   mode: "analog", forbid_tx: false, power: "high", lone_worker: false, bandwidth: "25k", scan_add: false, scan_list: 0,
-  forbid_talkaround: false, aprs_rx: false, squelch: 3, rx_squelch_mode: "carrier/ctc", ptt_id_type: "off", ptt_id: 0,
+  forbid_talkaround: false, aprs_rx: false, emergency_indicator: false, emergency_ack: false, emergency_system: 0, squelch: 3, rx_squelch_mode: "carrier/ctc", ptt_id_type: "off", ptt_id: 0,
   vox: false, scramble: false, compander: false, talkback: false, ptt_id_display: false, rx_tone: null, tx_tone: null,
 });
 const digitalDefaults = (): Doc => ({
   mode: "digital", forbid_tx: false, power: "high", lone_worker: false, bandwidth: "12.5k", scan_add: false, scan_list: 0,
-  forbid_talkaround: false, aprs_rx: false, squelch: 3, rx_squelch_mode: "carrier/ctc", ptt_id_type: "off", color_code: 1,
+  forbid_talkaround: false, aprs_rx: false, emergency_indicator: false, emergency_ack: false, emergency_system: 0, squelch: 3, rx_squelch_mode: "carrier/ctc", ptt_id_type: "off", color_code: 1,
   timeslot: "TS1", encryption: false, short_data_confirm: false, tdma_direct: false, private_confirm: false, rx_group: 0,
   rx_tone: null, tx_tone: null,
 });
@@ -62,6 +62,26 @@ export function addChannel(doc: Doc, name: string, rx: unknown, tx: unknown = nu
 }
 
 /** Remove channels and renumber; zones and scan lists drop them and follow the renumbering. Returns removed names. */
+/** Remove digital emergency systems (1-based) and keep the channels that use them right: a channel on a removed system goes to none,
+ *  and a channel on a later system follows its system up. Returns the removed names. */
+export function removeEmergencySystems(doc: Doc, numbers: number[]): string[] {
+  const dd = doc.digital_emergency as Doc | undefined;
+  if (!dd || !Object.keys(dd).length) throw new PlanError("this image has no emergency block (0x10)");
+  const systems = dd.systems as Doc[];
+  const gone = Array.from(new Set(numbers)).sort((a, b) => a - b);
+  const bad = gone.filter((x) => !(x >= 1 && x <= systems.length));
+  if (bad.length) throw new PlanError(`no such emergency system(s): [${bad.join(", ")}]`);
+  const newnum = new Map<number, number>(); let k = 0;
+  for (let old = 1; old <= systems.length; old++) if (!gone.includes(old)) newnum.set(old, ++k);
+  const removed = gone.map((x) => systems[x - 1].name as string);
+  dd.systems = systems.filter((_, i) => !gone.includes(i + 1));
+  for (const c of Array.isArray(doc.channels) ? (doc.channels as Doc[]) : []) {
+    const v = c.emergency_system;
+    if (typeof v === "number" && Number.isInteger(v) && v !== 0) c.emergency_system = newnum.get(v) ?? 0;
+  }
+  return removed;
+}
+
 export function removeChannels(doc: Doc, numbers: number[]): string[] {
   const nums = [...new Set(numbers)].sort((a, b) => a - b);
   const n = channels(doc).length;

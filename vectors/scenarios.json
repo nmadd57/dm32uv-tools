@@ -18027,33 +18027,10 @@
    "name": "de_remove_first",
    "steps": [
     {
-     "update": [
-      "digital_emergency"
-     ],
-     "values": {
-      "systems": [
-       {
-        "name": "Field team",
-        "alarm_type": "secret_with_voice",
-        "alarm_mode": "emergency_call",
-        "revert_channel": 0,
-        "retries": 5,
-        "hot_mic": 120,
-        "alarm_call_number": 1,
-        "rx_duration": 120,
-        "auto_emergency_call": false
-       },
-       {
-        "name": "Quiet",
-        "alarm_type": "only_whistle",
-        "alarm_mode": "emergency_alarm",
-        "revert_channel": 2,
-        "retries": 15,
-        "hot_mic": 10,
-        "alarm_call_number": 255,
-        "rx_duration": 10,
-        "auto_emergency_call": false
-       }
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       1
       ]
      }
     }
@@ -18063,33 +18040,10 @@
    "name": "de_remove_middle",
    "steps": [
     {
-     "update": [
-      "digital_emergency"
-     ],
-     "values": {
-      "systems": [
-       {
-        "name": "Sys 1",
-        "alarm_type": "normal",
-        "alarm_mode": "alarm_call",
-        "revert_channel": 1,
-        "retries": 7,
-        "hot_mic": 40,
-        "alarm_call_number": 5,
-        "rx_duration": 60,
-        "auto_emergency_call": true
-       },
-       {
-        "name": "Quiet",
-        "alarm_type": "only_whistle",
-        "alarm_mode": "emergency_alarm",
-        "revert_channel": 2,
-        "retries": 15,
-        "hot_mic": 10,
-        "alarm_call_number": 255,
-        "rx_duration": 10,
-        "auto_emergency_call": false
-       }
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       2
       ]
      }
     }
@@ -18099,33 +18053,10 @@
    "name": "de_remove_last",
    "steps": [
     {
-     "update": [
-      "digital_emergency"
-     ],
-     "values": {
-      "systems": [
-       {
-        "name": "Sys 1",
-        "alarm_type": "normal",
-        "alarm_mode": "alarm_call",
-        "revert_channel": 1,
-        "retries": 7,
-        "hot_mic": 40,
-        "alarm_call_number": 5,
-        "rx_duration": 60,
-        "auto_emergency_call": true
-       },
-       {
-        "name": "Field team",
-        "alarm_type": "secret_with_voice",
-        "alarm_mode": "emergency_call",
-        "revert_channel": 0,
-        "retries": 5,
-        "hot_mic": 120,
-        "alarm_call_number": 1,
-        "rx_duration": 120,
-        "auto_emergency_call": false
-       }
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       3
       ]
      }
     }
@@ -18135,22 +18066,11 @@
    "name": "de_keep_one",
    "steps": [
     {
-     "update": [
-      "digital_emergency"
-     ],
-     "values": {
-      "systems": [
-       {
-        "name": "Sys 1",
-        "alarm_type": "normal",
-        "alarm_mode": "alarm_call",
-        "revert_channel": 1,
-        "retries": 7,
-        "hot_mic": 40,
-        "alarm_call_number": 5,
-        "rx_duration": 60,
-        "auto_emergency_call": true
-       }
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       2,
+       3
       ]
      }
     }
@@ -18160,11 +18080,13 @@
    "name": "de_remove_all",
    "steps": [
     {
-     "update": [
-      "digital_emergency"
-     ],
-     "values": {
-      "systems": []
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       1,
+       2,
+       3
+      ]
      }
     }
    ]
@@ -18172,6 +18094,16 @@
   {
    "name": "de_replace_all",
    "steps": [
+    {
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       1,
+       2,
+       3
+      ]
+     }
+    },
     {
      "update": [
       "digital_emergency"
@@ -18356,6 +18288,212 @@
      }
     },
     {
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       4
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_remove_channel_resets_revert",
+   "steps": [
+    {
+     "op": "remove_channels",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ce_system_0",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 0
+    }
+   ]
+  },
+  {
+   "name": "ce_system_1",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ce_system_2",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "ce_system_3",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "ce_indicator_on",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_indicator"
+     ],
+     "value": true
+    }
+   ]
+  },
+  {
+   "name": "ce_indicator_off",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      0,
+      "emergency_indicator"
+     ],
+     "value": false
+    }
+   ]
+  },
+  {
+   "name": "ce_ack_on",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_ack"
+     ],
+     "value": true
+    }
+   ]
+  },
+  {
+   "name": "ce_ack_off",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      0,
+      "emergency_ack"
+     ],
+     "value": false
+    }
+   ]
+  },
+  {
+   "name": "ce_all_three",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      3,
+      "emergency_indicator"
+     ],
+     "value": true
+    },
+    {
+     "set": [
+      "channels",
+      3,
+      "emergency_ack"
+     ],
+     "value": true
+    },
+    {
+     "set": [
+      "channels",
+      3,
+      "emergency_system"
+     ],
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "ce_clear_system",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      0,
+      "emergency_system"
+     ],
+     "value": 0
+    }
+   ]
+  },
+  {
+   "name": "ce_indicator_on_analog",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      4,
+      "emergency_indicator"
+     ],
+     "value": true
+    },
+    {
+     "set": [
+      "channels",
+      4,
+      "emergency_ack"
+     ],
+     "value": true
+    }
+   ]
+  },
+  {
+   "name": "ce_system_zero_on_analog",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      4,
+      "emergency_system"
+     ],
+     "value": 0
+    }
+   ]
+  },
+  {
+   "name": "ce_add_system_and_use_it",
+   "steps": [
+    {
      "update": [
       "digital_emergency"
      ],
@@ -18371,20 +18509,116 @@
         "alarm_call_number": 5,
         "rx_duration": 60,
         "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Added",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
        }
+      ]
+     }
+    },
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "ce_remove_first_system",
+   "steps": [
+    {
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       1
       ]
      }
     }
    ]
   },
   {
-   "name": "de_remove_channel_resets_revert",
+   "name": "ce_remove_middle_system",
    "steps": [
     {
-     "op": "remove_channels",
+     "op": "remove_emergency_systems",
      "args": {
       "numbers": [
-       1
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ce_remove_last_system",
+   "steps": [
+    {
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ce_remove_two_systems",
+   "steps": [
+    {
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       1,
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ce_remove_every_system",
+   "steps": [
+    {
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       1,
+       2,
+       3
       ]
      }
     }
@@ -36044,6 +36278,208 @@
         "rx_duration": 10,
         "auto_emergency_call": false
        }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_too_big",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_negative",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": -1
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_32",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 32
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_true",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": true
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_float",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_text",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_none",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": null
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_on_analog",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      4,
+      "emergency_system"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_indicator_text",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_indicator"
+     ],
+     "value": "yes"
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_indicator_number",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_indicator"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_ack_none",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_ack"
+     ],
+     "value": null
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_system_beyond_shrunk_list",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       }
+      ]
+     }
+    },
+    {
+     "set": [
+      "channels",
+      2,
+      "emergency_system"
+     ],
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_remove_unknown_system",
+   "steps": [
+    {
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       4
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ce_bad_remove_zero",
+   "steps": [
+    {
+     "op": "remove_emergency_systems",
+     "args": {
+      "numbers": [
+       0
       ]
      }
     }

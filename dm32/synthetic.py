@@ -102,14 +102,17 @@ def _document():
     chans = []
     def analog(name, rx, tx, tone=None, **kw):
         c = dict(name=name, mode="analog", rx=rx, tx=tx, rx_tone=None, tx_tone=tone, power="high",
-                 bandwidth="25k", squelch=3, radio_id_index=0)
+                 bandwidth="25k", squelch=3, radio_id_index=0,
+                 emergency_indicator=False, emergency_ack=False, emergency_system=0)
         c.update(kw); chans.append(c)
     def digital(name, rx, tx, tg, cc=1, slot="TS1", rxg=0, **kw):
         c = dict(name=name, mode="digital", rx=rx, tx=tx, power="high", bandwidth="12.5k", squelch=3,
-                 color_code=cc, timeslot=slot, tx_contact=tg, rx_group=rxg, radio_id_index=0)
+                 color_code=cc, timeslot=slot, tx_contact=tg, rx_group=rxg, radio_id_index=0,
+                 emergency_indicator=False, emergency_ack=False, emergency_system=0)
         c.update(kw); chans.append(c)
     for i in range(4):
-        digital(f"OPS DMR {i + 1}", 451.8125 + i * 0.025, 451.8125 + i * 0.025, 1, cc=1 + i % 2, slot="TS1" if i < 3 else "TS2", rxg=1 + i % 2)
+        em = {"emergency_indicator": True, "emergency_ack": True, "emergency_system": 1} if i == 0 else {"emergency_indicator": True, "emergency_system": 3} if i == 1 else {}
+        digital(f"OPS DMR {i + 1}", 451.8125 + i * 0.025, 451.8125 + i * 0.025, 1, cc=1 + i % 2, slot="TS1" if i < 3 else "TS2", rxg=1 + i % 2, **em)
     reps = [(145.45, 144.85, "74.4"), (145.37, 144.77, "136.5"), (147.315, 147.915, "100.0"), (145.41, 144.81, "74.4"),
             (146.655, 146.055, "74.4"), (442.3, 447.3, "74.4"), (442.1, 447.1, "88.5"), (441.95, 446.95, "82.5"),
             (146.97, 146.37, "114.8"), (146.925, 146.325, "100.0"), (145.31, 144.71, "100.0"), (449.025, 444.025, "88.5"),

@@ -348,7 +348,7 @@ class Codeplug(val img: Image) {
         if (n <= 84) CH_FIRST to (0x10 + (n - 1) * CH_SIZE)
         else (CH_FIRST + 1 + (n - 85) / 85) to (((n - 85) % 85) * CH_SIZE)
 
-    private fun chRec(n: Int, create: Boolean = false): Page {
+    internal fun chRec(n: Int, create: Boolean = false): Page {
         val (pid, off) = chLoc(n)
         if (pid > CH_LAST) throw PlanError("channel $n is out of range")
         return img.page(pid, create).sub(off, CH_SIZE)
@@ -2051,7 +2051,7 @@ class Codeplug(val img: Image) {
         if ("quick_messages" in doc) applyQuickMessages(doc["quick_messages"].arr())
         val names = names()                        // after talk/rx groups are applied
         for ((k, v) in oldNames.tables) names.tables[k + "_old"] = v
-        if ("channels" in doc) applyChannels(doc["channels"].arr(), names)
+        if ("channels" in doc) { checkChannelEmergency(doc); applyChannels(doc["channels"].arr(), names) }
         if ("zones" in doc) applyZones(doc["zones"].arr())
         if ("dtmf" in doc) applyDtmf(doc["dtmf"].obj())
         if ("two_tone" in doc) applyTwoTone(doc["two_tone"].obj())
@@ -2064,6 +2064,27 @@ class Codeplug(val img: Image) {
 
     // ================================================================== checks
     /** Cross-reference problems in the current image. */
+    /** A channel's emergency system is 0 (none) or the number of one of the digital emergency systems, and only a digital channel can use one.
+     *  The list checked against is the document's own when it has one, so a system and the channels that use it can be added together.
+     *  Values a channel already holds are not re-checked. */
+    private fun checkChannelEmergency(doc: Map<String, Any?>) {
+        val chans = doc["channels"] as? List<*> ?: return
+        val dd = doc["digital_emergency"] as? Map<*, *>
+        val systems = if (dd != null && dd.isNotEmpty()) dd["systems"] as? List<*> else null
+        val limit = systems?.size ?: (decodeDigitalEmergency()["systems"] as? List<*>)?.size ?: 0
+        val cur = decodeChannels().associateBy { asInt(it.obj()["number"]) }
+        for (c in chans) {
+            if (c !is Map<*, *> || !c.containsKey("emergency_system")) continue
+            val v = c["emergency_system"]
+            val was = cur[asInt(c["number"])]?.obj()?.get("emergency_system") ?: 0
+            if (same(v, was)) continue
+            val n = c["number"]
+            val iv = if (isInt(v)) asInt(v) else null
+            if (iv == null || iv !in 0..limit) throw PlanError("channel $n: 'emergency_system' must be 0 (none) or the number of an emergency system (1 to $limit)")
+            if (iv != 0 && !isDigitalMode(c["mode"])) throw PlanError("channel $n: only a digital channel can use an emergency system")
+        }
+    }
+
     fun check(): List<String> {
         val probs = ArrayList<String>()
         val nch = channelCount()
@@ -2081,6 +2102,11 @@ class Codeplug(val img: Image) {
                 if (asInt(m)!! !in 1..rch) probs.add("roaming zone ${z["index"]} '${z["name"]}': channel $m does not exist (only $rch roaming channels)")
         if (rzn.isNotEmpty() && asInt(roam["zone"])!! !in 1..rzn.size)
             probs.add("roaming: the selected zone ${roam["zone"]} does not exist (only ${rzn.size} roaming zones)")
+        val nde = (decodeDigitalEmergency()["systems"] as? List<*>)?.size ?: 0
+        for (c in decodeChannels().map { it.obj() }) {
+            val es = asInt(c["emergency_system"]) ?: 0
+            if (es > nde) probs.add("channel ${c["number"]} '${c["name"]}': emergency system $es does not exist (only $nde emergency systems)")
+        }
         (decodeAprs()["report_channels"] as? List<*>)?.forEachIndexed { i, n ->
             if ((asInt(n) ?: 0) > nch) probs.add("APRS report channel ${i + 1}: channel $n does not exist (only $nch channels)")
         }

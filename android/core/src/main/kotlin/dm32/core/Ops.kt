@@ -11,6 +11,7 @@ object Ops {
     private fun analogDefaults(): MutableMap<String, Any?> = linkedMapOf(
         "mode" to "analog", "forbid_tx" to false, "power" to "high", "lone_worker" to false, "bandwidth" to "25k",
         "scan_add" to false, "scan_list" to 0, "forbid_talkaround" to false, "aprs_rx" to false,
+        "emergency_indicator" to false, "emergency_ack" to false, "emergency_system" to 0,
         "squelch" to 3, "rx_squelch_mode" to "carrier/ctc", "ptt_id_type" to "off", "ptt_id" to 0,
         "vox" to false, "scramble" to false, "compander" to false, "talkback" to false, "ptt_id_display" to false,
         "rx_tone" to null, "tx_tone" to null)
@@ -18,6 +19,7 @@ object Ops {
     private fun digitalDefaults(): MutableMap<String, Any?> = linkedMapOf(
         "mode" to "digital", "forbid_tx" to false, "power" to "high", "lone_worker" to false, "bandwidth" to "12.5k",
         "scan_add" to false, "scan_list" to 0, "forbid_talkaround" to false, "aprs_rx" to false, "squelch" to 3,
+        "emergency_indicator" to false, "emergency_ack" to false, "emergency_system" to 0,
         "rx_squelch_mode" to "carrier/ctc", "ptt_id_type" to "off", "color_code" to 1, "timeslot" to "TS1",
         "encryption" to false, "short_data_confirm" to false, "tdma_direct" to false,
         "private_confirm" to false, "rx_group" to 0, "rx_tone" to null, "tx_tone" to null)
@@ -69,6 +71,27 @@ object Ops {
     }
 
     /** Remove channels and renumber; zones and scan lists drop them and follow the renumbering. Returns removed names. */
+    /** Remove digital emergency systems (1-based) and keep the channels that use them right: a channel on a removed system goes to none,
+     *  and a channel on a later system follows its system up. Returns the removed names. */
+    fun removeEmergencySystems(doc: Doc, numbers: List<Int>): List<String> {
+        val dd = doc["digital_emergency"] as? MutableMap<String, Any?>
+        if (dd == null || dd.isEmpty()) throw PlanError("this image has no emergency block (0x10)")
+        val systems = dd["systems"].arr()
+        val gone = numbers.toSortedSet()
+        val bad = gone.filter { it !in 1..systems.size }
+        if (bad.isNotEmpty()) throw PlanError("no such emergency system(s): $bad")
+        val newnum = HashMap<Int, Int>(); var k = 0
+        for (old in 1..systems.size) if (old !in gone) { k++; newnum[old] = k }
+        val removed = gone.map { systems[it - 1].obj()["name"] as String }
+        dd["systems"] = ArrayList<Any?>(systems.filterIndexed { i, _ -> (i + 1) !in gone })
+        for (c in (doc["channels"] as? List<*>) ?: emptyList<Any?>()) {
+            val m = c as? MutableMap<String, Any?> ?: continue
+            val v = if (isInt(m["emergency_system"])) asInt(m["emergency_system"]) else null
+            if (v != null && v != 0) m["emergency_system"] = newnum[v] ?: 0
+        }
+        return removed
+    }
+
     fun removeChannels(doc: Doc, numbers: Collection<Int>): List<String> {
         val nums = numbers.toSortedSet().toList()
         val n = channels(doc).size

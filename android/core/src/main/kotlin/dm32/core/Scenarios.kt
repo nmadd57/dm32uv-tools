@@ -45,6 +45,7 @@ object Scenarios {
                 tg = a["tg"], rxGroup = a["rx_group"],
                 fields = rest("name", "rx", "tx", "color_code", "timeslot", "tg_name", "tg_id", "tg_type", "tg", "rx_group"))
             "remove_channels" -> Ops.removeChannels(doc, ints(a["numbers"]))
+            "remove_emergency_systems" -> Ops.removeEmergencySystems(doc, ints(a["numbers"]))
             "find_or_add_talk_group" -> Ops.findOrAddTalkGroup(doc, a["name"] as String, asInt(a["dmr_id"])!!, (a["call_type"] as? String) ?: "group")
             "remove_talk_group" -> Ops.removeTalkGroup(doc, a["ref"], a["reassign"])
             "import_channels_csv" -> CsvLists.channelsFromCsv(doc, a["text"] as String, (a["replace"] as? Boolean) ?: false)
