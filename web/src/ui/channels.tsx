@@ -166,7 +166,7 @@ function ChannelDialog({ number, onClose }: { number: number; onClose: () => voi
   };
   const emNames: string[] = (((doc.digital_emergency as Doc | undefined)?.systems as Doc[] | undefined) ?? []).map((x) => String(x.name));
   const emOptions: [string, string][] = [["0", "None"], ...emNames.map((nm, i): [string, string] => [String(i + 1), `${i + 1} ${nm}`])];
-  const known = new Set([...common, "emergency_indicator", "emergency_ack", "emergency_system", "color_code", "timeslot", "rx_group", "scan_list", "radio_id_index", "encryption", "encryption_key"]);
+  const known = new Set([...common, "emergency_indicator", "emergency_ack", "emergency_system", "aprs_report_channel", "color_code", "timeslot", "rx_group", "scan_list", "radio_id_index", "encryption", "encryption_key"]);
   return (
     <Dialog title={`Channel ${number}`} onClose={onClose} actions={<>
       {cur.forbid_tx === true
@@ -190,6 +190,7 @@ function ChannelDialog({ number, onClose }: { number: number; onClose: () => voi
       {digital && (
         <div class="grid">
           <Field label="Color code (0-15)"><TextInput type="number" inputMode="numeric" value={fmt(v.color_code)} onInput={(x) => set("color_code", Number(x))} /></Field>
+          <Field label="APRS report channel" info="Which of the eight APRS report channels (Settings → APRS) this digital channel sends its position reports on. It only matters when the channel's APRS report mode is on."><Select value={String(v.aprs_report_channel ?? 0)} options={Array.from({ length: 8 }, (_, i): [string, string] => [String(i), String(i + 1)]).concat(isInt(v.aprs_report_channel) && (v.aprs_report_channel as number) > 7 ? [[String(v.aprs_report_channel), `${v.aprs_report_channel} (outside 1-8)`]] : [])} onChange={(x) => set("aprs_report_channel", Number(x))} /></Field>
           <Field label="Time slot"><Select value={String(v.timeslot)} options={[["TS1", "TS1"], ["TS2", "TS2"]]} onChange={(x) => set("timeslot", x)} /></Field>
           <Field label="Transmit talk group"><Select value={String(v.tx_contact ?? 0)} options={[["0", "none"], ...tgs.map((t): [string, string] => [String(t.index), `${t.name} (${t.id})`])]} onChange={(x) => set("tx_contact", Number(x))} /></Field>
           <Field label="Receive group" info="The list of talk groups this channel listens to. “none” hears every group the repeater sends."><Select value={String(isInt(v.rx_group) ? v.rx_group : v.rx_group ?? 0)} options={[["0", "none"], ...rxg.map((g): [string, string] => [String(g.index), String(g.name)])]} onChange={(x) => set("rx_group", Number(x))} /></Field>

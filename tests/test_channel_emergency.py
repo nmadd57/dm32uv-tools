@@ -102,3 +102,36 @@ def test_set_channel_emergency_op_and_new_channels_start_clear():
         ops.set_channel_emergency(d, [5], system=1)
     ops.add_channel(d, "New", 146.5, 146.5)
     assert d["channels"][-1]["emergency_system"] == 0 and d["channels"][-1]["emergency_indicator"] is False
+
+
+# ------------------------------------------------------------ per-channel APRS report channel (record byte 0x20, digital only)
+def test_aprs_report_channel_decodes_and_is_stored_raw():
+    d = cp().export()
+    assert ch(d, 1)["aprs_report_channel"] == 2 and ch(d, 2)["aprs_report_channel"] == 7 and ch(d, 3)["aprs_report_channel"] == 0
+    assert "aprs_report_channel" not in ch(d, 5)            # analog channels have none
+    ch(d, 3)["aprs_report_channel"] = 5
+    c = applied(d)
+    assert c._ch_rec(3)[0x20] == 5 and ch(c.export(), 3)["aprs_report_channel"] == 5
+
+
+@pytest.mark.parametrize("v", [8, -1, 255, True, 1.5, "1", None])
+def test_aprs_report_channel_bad_values_are_refused(v):
+    d = cp().export(); ch(d, 3)["aprs_report_channel"] = v
+    with pytest.raises(PlanError):
+        applied(d)
+
+
+def test_aprs_report_channel_refused_on_analog_and_untouched_when_unchanged():
+    d = cp().export(); ch(d, 5)["aprs_report_channel"] = 1
+    with pytest.raises(PlanError):
+        applied(d)
+    c = cp(); c._ch_rec(3)[0x20] = 200                       # a value the vendor software cannot make survives unrelated edits
+    d = c.export(); ch(d, 3)["name"] = "Renamed"
+    c.apply(d)
+    assert c._ch_rec(3)[0x20] == 200
+
+
+def test_new_digital_channel_starts_on_report_channel_one():
+    d = cp().export()
+    ops.add_dmr_channel(d, "Fresh", 446.0, 446.0)
+    assert d["channels"][-1]["aprs_report_channel"] == 0

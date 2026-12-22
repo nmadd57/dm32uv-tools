@@ -32,6 +32,10 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
     const opts = await page.locator(".dlg label.f:has-text('Emergency system') select option").allInnerTexts();
     check(opts[0] === "None" && opts.length >= 2, `${name}: emergency system lists None and the systems (${opts.join(", ")})`);
   }
+  if (await page.locator(".dlg label.f:has-text('Emergency system') select").count()) {
+    const ar = await page.locator(".dlg label.f:has-text('APRS report channel') select option").allInnerTexts();
+    check(ar.join("") === "12345678", `${name}: APRS report channel lists 1 to 8 (${ar.join(",")})`);
+  }
   await page.screenshot({ path: `e2e/shots/${name}-2-channel.png` });
   await page.click("button:has-text('Save')");
   await page.waitForSelector("text=Channel changed.");

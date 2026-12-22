@@ -179,10 +179,11 @@ const CH_FIELDS: ChField[] = [
   cf("talkback", 0x1d, 0x10, BOOL, "analog"), cf("ptt_id_display", 0x1f, 0x40, BOOL, "analog", [[0x26, 0x80]]), cf("ptt_id", 0x1f, 0x3f, INT, "analog"),
   cf("encryption", 0x1d, 0x80, BOOL, "digital"), cf("short_data_confirm", 0x1d, 0x40, BOOL, "digital"), cf("tdma_direct", 0x1d, 0x20, BOOL, "digital"),
   cf("timeslot", 0x1d, 0x10, SLOT, "digital"), cf("color_code", 0x1d, 0x0f, INT, "digital"), cf("private_confirm", 0x1f, 0x40, BOOL, "digital"),
-  cf("rx_group", 0x1f, 0x3f, INT, "digital"), cf("encryption_key", 0x2a, 0xff, INT, "digital"),
+  cf("rx_group", 0x1f, 0x3f, INT, "digital"), cf("encryption_key", 0x2a, 0xff, INT, "digital"), cf("aprs_report_channel", 0x20, 0xff, INT, "digital"),
 ];
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
+const CH_MAX: Record<string, number> = { aprs_report_channel: 7 };   // fields whose byte is wider than the values the vendor software offers
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
 export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
@@ -195,7 +196,7 @@ export function channelChoices(key: string): string[] | null {
 export interface ChannelFieldInfo { key: string; kind: "bool" | "int" | "enum"; choices: string[] | null; family: "analog" | "digital" | null; max: number }
 /** Every editable channel field with its type, for generic editors. */
 export function channelFieldInfo(): ChannelFieldInfo[] {
-  return CH_FIELDS.map((f) => ({ key: f.key, kind: f.kind.t, choices: f.kind.t === "enum" ? [...f.kind.map.values()] : null, family: f.family, max: f.mask >> shiftOf(f.mask) }));
+  return CH_FIELDS.map((f) => ({ key: f.key, kind: f.kind.t, choices: f.kind.t === "enum" ? [...f.kind.map.values()] : null, family: f.family, max: CH_MAX[f.key] ?? f.mask >> shiftOf(f.mask) }));
 }
 export function settingKind(key: string): "bool" | "enum" | "int" | "text" | null {
   const f = SET_FIELDS.find((x) => x.key === key);
@@ -506,6 +507,8 @@ export class Codeplug {
       } else {
         const iv = asInt(v);
         if (iv === null) throw new PlanError(`channel ${n}: '${f.key}' must be an integer`);
+        const mx = CH_MAX[f.key];
+        if (mx !== undefined && (iv < 0 || iv > mx)) throw new PlanError(`channel ${n}: '${f.key}' must be 0 to ${mx}`);
         raw = iv;
       }
       try {

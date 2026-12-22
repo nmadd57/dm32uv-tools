@@ -3,6 +3,7 @@ package dm32.core
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
@@ -195,5 +196,32 @@ class ChannelEmergencyTest {
         assertTrue(c.check().none { "emergency system" in it })
         c.chRec(3)[0x1B] = 7
         assertTrue(c.check().any { "emergency system 7 does not exist" in it })
+    }
+}
+
+class ChannelAprsReportChannelTest {
+    private fun doc() = Codeplug(Vectors.image()).export()
+    private fun chan(d: Doc, n: Int): MutableMap<String, Any?> = d["channels"].arr()[n - 1].obj()
+    private fun applied(d: Doc): Codeplug { val c = Codeplug(Vectors.image()); c.apply(d); return c }
+
+    @Test fun decodesAndStoresRaw() {
+        val d = doc()
+        assertEquals(2, chan(d, 1)["aprs_report_channel"]); assertEquals(7, chan(d, 2)["aprs_report_channel"]); assertEquals(0, chan(d, 3)["aprs_report_channel"])
+        assertFalse(chan(d, 5).containsKey("aprs_report_channel"))
+        chan(d, 3)["aprs_report_channel"] = 5
+        val c = applied(d)
+        assertEquals(5, c.chRec(3)[0x20]); assertEquals(5, asInt(chan(c.export(), 3)["aprs_report_channel"]))
+    }
+
+    @Test fun badValuesAreRefused() {
+        for (v in listOf<Any?>(8, -1, 255, true, 1.5, "1", null)) { val d = doc(); chan(d, 3)["aprs_report_channel"] = v; assertFailsWith<PlanError> { applied(d) } }
+        val a = doc(); chan(a, 5)["aprs_report_channel"] = 1; assertFailsWith<PlanError> { applied(a) }
+    }
+
+    @Test fun anUnreachableValueSurvivesUnrelatedEdits() {
+        val c = Codeplug(Vectors.image()); c.chRec(3)[0x20] = 200
+        val d = c.export(); chan(d, 3)["name"] = "Renamed"
+        c.apply(d)
+        assertEquals(200, c.chRec(3)[0x20])
     }
 }

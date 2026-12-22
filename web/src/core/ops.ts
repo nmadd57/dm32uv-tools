@@ -12,7 +12,7 @@ const analogDefaults = (): Doc => ({
 });
 const digitalDefaults = (): Doc => ({
   mode: "digital", forbid_tx: false, power: "high", lone_worker: false, bandwidth: "12.5k", scan_add: false, scan_list: 0,
-  forbid_talkaround: false, aprs_rx: false, emergency_indicator: false, emergency_ack: false, emergency_system: 0, squelch: 3, rx_squelch_mode: "carrier/ctc", ptt_id_type: "off", color_code: 1,
+  forbid_talkaround: false, aprs_rx: false, emergency_indicator: false, emergency_ack: false, emergency_system: 0, aprs_report_channel: 0, squelch: 3, rx_squelch_mode: "carrier/ctc", ptt_id_type: "off", color_code: 1,
   timeslot: "TS1", encryption: false, short_data_confirm: false, tdma_direct: false, private_confirm: false, rx_group: 0,
   rx_tone: null, tx_tone: null,
 });

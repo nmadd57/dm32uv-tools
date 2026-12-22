@@ -18623,6 +18623,157 @@
      }
     }
    ]
+  },
+  {
+   "name": "ar_channel_0",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 0
+    }
+   ]
+  },
+  {
+   "name": "ar_channel_1",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ar_channel_2",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 2
+    }
+   ]
+  },
+  {
+   "name": "ar_channel_3",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 3
+    }
+   ]
+  },
+  {
+   "name": "ar_channel_4",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "ar_channel_5",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 5
+    }
+   ]
+  },
+  {
+   "name": "ar_channel_6",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 6
+    }
+   ]
+  },
+  {
+   "name": "ar_channel_7",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 7
+    }
+   ]
+  },
+  {
+   "name": "ar_clear",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      0,
+      "aprs_report_channel"
+     ],
+     "value": 0
+    }
+   ]
+  },
+  {
+   "name": "ar_with_mode",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report"
+     ],
+     "value": "digital"
+    },
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 5
+    }
+   ]
+  },
+  {
+   "name": "ar_zero_on_analog",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      4,
+      "aprs_report_channel"
+     ],
+     "value": 0
+    }
+   ]
   }
  ],
  "errors": [
@@ -36482,6 +36633,110 @@
        0
       ]
      }
+    }
+   ]
+  },
+  {
+   "name": "ar_bad_eight",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 8
+    }
+   ]
+  },
+  {
+   "name": "ar_bad_negative",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": -1
+    }
+   ]
+  },
+  {
+   "name": "ar_bad_big",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 255
+    }
+   ]
+  },
+  {
+   "name": "ar_bad_true",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": true
+    }
+   ]
+  },
+  {
+   "name": "ar_bad_float",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "name": "ar_bad_text",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "ar_bad_none",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      2,
+      "aprs_report_channel"
+     ],
+     "value": null
+    }
+   ]
+  },
+  {
+   "name": "ar_bad_on_analog",
+   "steps": [
+    {
+     "set": [
+      "channels",
+      4,
+      "aprs_report_channel"
+     ],
+     "value": 1
     }
    ]
   }

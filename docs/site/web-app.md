@@ -55,7 +55,7 @@ The collapsible **Analog Contacts** group on the Settings tab sits below MDC1200
 
 The collapsible **Digital Emergency** group on the Settings tab sits below Analog Contacts. A nested **Systems** group holds up to 8 systems. Each has a name (1 to 10 plain characters, unique), an alarm type and mode, a revert channel (None or one of the digital channels), retries (1 to 15), a hot mic duration and an RX duration (10 to 120 seconds in steps of 10), an alarm call number (1 to 255) and an auto emergency call switch. Lists and switches apply when you pick and numbers apply as you type once they are valid; an invalid value shows its message and is not applied. **Add system** adds one with the vendor software's defaults, and **Remove** asks first, then later systems move up. Removing a channel that a system reverts to sets that revert channel to None. The encryption keys stored in the same block are never touched. Edits show in Review & write and the top-bar Undo reverts them.
 
-In a channel's dialog, **Emergency indicator** and **Emergency acknowledge** are switches, and a digital channel also has an **Emergency system** list (None, or one of the Digital Emergency systems). Removing a system sets the channels that used it to none and moves later ones up.
+In a channel's dialog, **Emergency indicator** and **Emergency acknowledge** are switches, and a digital channel also has an **APRS report channel** list (1 to 8) and an **Emergency system** list (None, or one of the Digital Emergency systems). Removing a system sets the channels that used it to none and moves later ones up.
 
 ### MDC1200
 

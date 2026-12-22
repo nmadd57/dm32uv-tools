@@ -190,3 +190,32 @@ describe("channel emergency settings", () => {
     expect(c.check().some((p) => p.includes("emergency system 7 does not exist"))).toBe(true);
   });
 });
+
+describe("channel APRS report channel", () => {
+  const doc = () => cp().export();
+  const chan = (d: Doc, n: number) => (d.channels as Doc[])[n - 1];
+  const applied = (d: Doc) => { const c = cp(); c.apply(d); return c; };
+  const rec = (c: unknown, n: number) => (c as { chRec(n: number): Page }).chRec(n);
+
+  it("decodes and stores the raw value", () => {
+    const d = doc();
+    expect([chan(d, 1).aprs_report_channel, chan(d, 2).aprs_report_channel, chan(d, 3).aprs_report_channel]).toEqual([2, 7, 0]);
+    expect("aprs_report_channel" in chan(d, 5)).toBe(false);
+    chan(d, 3).aprs_report_channel = 5;
+    const c = applied(d);
+    expect(rec(c, 3).get(0x20)).toBe(5);
+    expect(chan(c.export(), 3).aprs_report_channel).toBe(5);
+  });
+
+  it("refuses bad values and analog channels", () => {
+    for (const v of [8, -1, 255, true, 1.5, "1", null]) { const d = doc(); chan(d, 3).aprs_report_channel = v; expect(() => applied(d)).toThrow(PlanError); }
+    const a = doc(); chan(a, 5).aprs_report_channel = 1; expect(() => applied(a)).toThrow(PlanError);
+  });
+
+  it("keeps a value the vendor software cannot make through unrelated edits", () => {
+    const c = cp(); rec(c, 3).set(0x20, 200);
+    const d = c.export(); chan(d, 3).name = "Renamed";
+    c.apply(d);
+    expect(rec(c, 3).get(0x20)).toBe(200);
+  });
+});

@@ -16,7 +16,7 @@ DEFAULT_ANALOG = dict(mode="analog", forbid_tx=False, power="high", lone_worker=
                       rx_tone=None, tx_tone=None)
 DEFAULT_DIGITAL = dict(mode="digital", forbid_tx=False, power="high", lone_worker=False, bandwidth="12.5k",
                        scan_add=False, scan_list=0, forbid_talkaround=False, aprs_rx=False, squelch=3,
-                       emergency_indicator=False, emergency_ack=False, emergency_system=0,
+                       emergency_indicator=False, emergency_ack=False, emergency_system=0, aprs_report_channel=0,
                        rx_squelch_mode="carrier/ctc", ptt_id_type="off", color_code=1, timeslot="TS1",
                        encryption=False, short_data_confirm=False, tdma_direct=False,
                        private_confirm=False, rx_group=0, rx_tone=None, tx_tone=None)

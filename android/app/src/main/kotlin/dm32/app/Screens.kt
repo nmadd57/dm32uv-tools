@@ -1222,6 +1222,7 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
     var bw by remember(n) { mutableStateOf(c["bandwidth"].toString()) }
     var cc by remember(n) { mutableStateOf(c["color_code"]?.toString() ?: "1") }
     var slot by remember(n) { mutableStateOf(c["timeslot"]?.toString() ?: "TS1") }
+    var aprsRc by remember(n) { mutableStateOf(asInt(c["aprs_report_channel"]) ?: 0) }
     var emInd by remember(n) { mutableStateOf(c["emergency_indicator"] == true) }
     var emAck by remember(n) { mutableStateOf(c["emergency_ack"] == true) }
     var emSys by remember(n) { mutableStateOf(asInt(c["emergency_system"]) ?: 0) }
@@ -1248,6 +1249,7 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
                 if (digital) {
                     ch["color_code"] = cc.toIntOrNull() ?: 1; ch["timeslot"] = slot; ch["tx_contact"] = curTg.value
                     ch["emergency_system"] = emSys
+                    ch["aprs_report_channel"] = aprsRc
                 }
             }
             if (ok) m.back()
@@ -1269,6 +1271,8 @@ fun ChannelEditScreen(m: AppModel, n: Int) {
                     curTg.value = pick.substringBefore(' ').toIntOrNull() ?: 0
                 }
             }
+            if (digital) Choice("APRS report channel", if (aprsRc in 0..7) "${aprsRc + 1}" else "$aprsRc (outside 1-8)", (1..8).map { "$it" },
+                info = "Which of the eight APRS report channels (Radio settings → APRS) this digital channel sends its position reports on. It only matters when the channel's APRS report mode is on.") { aprsRc = (it.toIntOrNull() ?: 1) - 1 }
             InlineSwitch("Emergency indicator", "Marks this channel as an emergency channel on the radio.", emInd) { emInd = it }
             InlineSwitch("Emergency acknowledge", "Whether the radio expects an acknowledgement when an emergency call is made on this channel.", emAck) { emAck = it }
             if (digital) {

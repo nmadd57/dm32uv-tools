@@ -271,9 +271,11 @@ class Codeplug(val img: Image) {
             ChField("private_confirm", 0x1F, 0x40, BoolK, "digital"),
             ChField("rx_group", 0x1F, 0x3F, IntK, "digital"),
             ChField("encryption_key", 0x2A, 0xFF, IntK, "digital"),
+            ChField("aprs_report_channel", 0x20, 0xFF, IntK, "digital"),      // which of the 8 APRS report channels a digital channel reports on, 0-based
         )
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
+        private val CH_MAX = mapOf("aprs_report_channel" to 7)       // fields whose byte is wider than the values the vendor software offers
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
         val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
@@ -588,7 +590,9 @@ class Codeplug(val img: Image) {
                     if (iv != null && iv in f.kind.map) iv else (v as? String)?.let { f.kind.rev[it] } ?: throw PlanError(
                         "channel $n: '${f.key}' must be one of ${f.kind.map.values.toList()}, got ${repr(v)}")
                 }
-                else -> asInt(v) ?: throw PlanError("channel $n: '${f.key}' must be an integer")
+                else -> (asInt(v) ?: throw PlanError("channel $n: '${f.key}' must be an integer")).also {
+                    val mx = CH_MAX[f.key]; if (mx != null && it !in 0..mx) throw PlanError("channel $n: '${f.key}' must be 0 to $mx")
+                }
             }
             try {
                 setBits(rec, f.off, f.mask, raw)

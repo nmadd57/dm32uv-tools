@@ -19,7 +19,7 @@ object Ops {
     private fun digitalDefaults(): MutableMap<String, Any?> = linkedMapOf(
         "mode" to "digital", "forbid_tx" to false, "power" to "high", "lone_worker" to false, "bandwidth" to "12.5k",
         "scan_add" to false, "scan_list" to 0, "forbid_talkaround" to false, "aprs_rx" to false, "squelch" to 3,
-        "emergency_indicator" to false, "emergency_ack" to false, "emergency_system" to 0,
+        "emergency_indicator" to false, "emergency_ack" to false, "emergency_system" to 0, "aprs_report_channel" to 0,
         "rx_squelch_mode" to "carrier/ctc", "ptt_id_type" to "off", "color_code" to 1, "timeslot" to "TS1",
         "encryption" to false, "short_data_confirm" to false, "tdma_direct" to false,
         "private_confirm" to false, "rx_group" to 0, "rx_tone" to null, "tx_tone" to null)

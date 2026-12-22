@@ -23,6 +23,7 @@ How each kind of configuration data is laid out inside the logical blocks (see t
 | `0x1A`–`0x1C` | | Talkaround inhibit, APRS receive, emergency options, squelch level, APRS report mode |
 | `0x1D` | 1 | Analog: VOX, scramble, compander, talkback. Digital: encryption, short-data confirm, direct TDMA, time slot, colour code |
 | `0x1F` | 1 | Analog: PTT-ID display and ID number. Digital: private-call confirm and receive group number |
+| `0x20` | 1 | Digital only: **APRS report channel**, 0 to 7 (the vendor software shows 1 to 8) |
 | `0x21` | 2 | Receive tone |
 | `0x23` | 2 | Transmit tone |
 | `0x26`–`0x27` | | Receive squelch mode, tuning step, signalling type |
@@ -100,6 +101,8 @@ The APRS settings sit in block `0x04` after the ordinary settings. Offsets below
 | `0x330` | 1 | Repeater active delay in units of 100 ms (0 = off) |
 | `0x331` | 1 | Bit 0: call type, 1 = group, 0 = private |
 | `0x332` | 3 | Upload DMR ID, 24-bit **little-endian** |
+
+**Per-channel report channel.** A digital channel picks which of the eight report channels it uses in byte `0x20` of its record. The vendor software offers 1 to 8 and stores 0 to 7: one Down press gave `01`, two gave `02`, four gave `04`, and the last entry gave `07`. Choosing the report mode alone changed only the mode bits, and an analog channel has no such list. Your radio's real bytes agreed (all zero). This tool keeps a value it can't produce through unrelated edits and refuses to set one outside 0 to 7. The channel CSV has no column for it that we could confirm, so it isn't in the CSV.
 
 Report channels are channel numbers, so removing a channel clears or renumbers them like zone and scan-list members. A radio fresh from the factory has a send interval of 0, the fixed beacon bit set, unset hemispheres and an upload ID of 456.
 

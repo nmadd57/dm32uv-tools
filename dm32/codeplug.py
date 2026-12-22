@@ -263,9 +263,11 @@ CH_FIELDS = [
     ("private_confirm", 0x1F, 0x40, "bool", "digital", ()),
     ("rx_group", 0x1F, 0x3F, None, "digital", ()),
     ("encryption_key", 0x2A, 0xFF, None, "digital", ()),
+    ("aprs_report_channel", 0x20, 0xFF, None, "digital", ()),     # which of the 8 APRS report channels a digital channel reports on, 0-based
 ]
 CH_KEYS = {f[0] for f in CH_FIELDS}
 REF_KEYS = {"rx_group", "scan_list"}          # may be given by name
+CH_MAX = {"aprs_report_channel": 7}            # fields whose byte is wider than the values the vendor software offers
 CH_ALLOWED = CH_KEYS | {"number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"}
 
 
@@ -428,6 +430,8 @@ class Codeplug:
             else:
                 if not isinstance(v, int) or isinstance(v, bool):
                     raise PlanError(f"channel {n}: '{key}' must be an integer")
+                if key in CH_MAX and not 0 <= v <= CH_MAX[key]:
+                    raise PlanError(f"channel {n}: '{key}' must be 0 to {CH_MAX[key]}")
                 raw = v
             try:
                 set_bits(rec, off, mask, raw)
