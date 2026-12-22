@@ -78,7 +78,7 @@ def test_a_partly_bad_edit_changes_nothing():
 def test_the_export_carries_one_key_and_applies_back_unchanged():
     img = fresh(); cp = Codeplug(img)
     doc = cp.export()
-    assert set(doc["one_key"]) == {"one_touch_call", "fun_plus"}
+    assert set(doc["one_key"]) == {"one_touch_call", "fun_plus", "analog_call"}
     before = bytes(img.raw)
     cp.apply(doc)
     assert bytes(img.raw) == before
@@ -91,3 +91,48 @@ def test_cli_onekey(tmp_path, capsys):
     dst = tmp_path / "out.img"
     cli.main(["onekey", "set", str(src), "otc", "2", "call_object=4242", "-o", str(dst)])
     assert Codeplug(cli.load(str(dst))).decode_one_key()["one_touch_call"][1]["call_object"] == 4242
+
+
+# ------------------------------------------------------------ Analog Call (0x120): four entries of [call type][call ID]
+def ac(cp):
+    return cp.decode_one_key()["analog_call"]
+
+
+def test_analog_call_decodes_the_fictional_entries_and_the_spec_factory_dump():
+    d = ac(Codeplug(fresh()))
+    assert [(r["call_type"], r["call_id"]) for r in d] == [("dtmf", 3), ("two_tone", 1), ("five_tone", 32), ("off", 0)]
+    img = fresh(); p = img.page(SET_BLOCK)
+    p[0x120:0x128] = bytes.fromhex("0101" "0201" "0301" "0000")             # the spec's factory dump: it decodes cleanly in [type][id] order
+    assert [(r["call_type"], r["call_id"]) for r in ac(Codeplug(img))] == [("dtmf", 1), ("two_tone", 1), ("five_tone", 1), ("off", 0)]
+
+
+@pytest.mark.parametrize("typ,raw,mx", [("dtmf", 1, 16), ("two_tone", 2, 32), ("five_tone", 3, 32)])
+def test_analog_call_vendor_bytes_and_id_limits(typ, raw, mx):
+    img = fresh(); cp = Codeplug(img); d = cp.export()
+    d["one_key"]["analog_call"][3].update(call_type=typ, call_id=mx)
+    before = bytes(img.raw); cp.apply(d)
+    p = img.page(SET_BLOCK)
+    assert (p[0x126], p[0x127]) == (raw, mx)                              # row 4 is at 0x126, two bytes per row
+    assert sum(a != b for a, b in zip(before, bytes(img.raw))) <= 2
+    d["one_key"]["analog_call"][3]["call_id"] = mx + 1
+    with pytest.raises(PlanError):
+        cp.apply(d)
+    assert (p[0x126], p[0x127]) == (raw, mx)                              # a refused edit changed nothing
+
+
+def test_analog_call_off_row_must_have_id_zero_and_only_changed_rows_are_checked():
+    cp = Codeplug(fresh()); d = cp.export()
+    d["one_key"]["analog_call"][3]["call_id"] = 1                          # row 4 is off
+    with pytest.raises(PlanError):
+        cp.apply(d)
+    img = fresh(); p = img.page(SET_BLOCK); p[0x126:0x128] = bytes([0, 9])  # a radio holding an off row with an ID
+    cp = Codeplug(img); d = cp.export(); d["one_key"]["analog_call"][0]["call_id"] = 4
+    cp.apply(d)
+    assert (p[0x126], p[0x127]) == (0, 9)
+
+
+@pytest.mark.parametrize("v", [-1, 256, True, "1", 1.5, None])
+def test_analog_call_bad_ids_are_refused(v):
+    cp = Codeplug(fresh()); d = cp.export(); d["one_key"]["analog_call"][0]["call_id"] = v
+    with pytest.raises(PlanError):
+        cp.apply(d)

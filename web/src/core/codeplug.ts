@@ -120,9 +120,13 @@ const OPERATE_MODE = en(["call", "menu"]);
 const MENU_SELECT = en(["off", "sms", "new_sms", "shortcut_text", "inbox", "outbox", "contact_list", "manual_dial", "call_log", "sent_call", "answered_call", "missed_call", "zone", "radio_setting"]);
 /** (key, offset in the entry, size in bytes, enum | null for a plain integer) */
 type OkField = [string, number, number, EnumKind | null];
+const ANALOG_CALL_TYPE = en(["off", "dtmf", "two_tone", "five_tone"]);
+/** The analog call ID is 1-based into the DTMF codes (16), the Two Tone encode list (32) or the Five Tone special calls (32); 0 = none. */
+const ANALOG_CALL_ID_MAX: Record<number, number> = { 0: 0, 1: 16, 2: 32, 3: 32 };
 const ONE_KEY_TABLES: Record<string, { base: number; stride: number; count: number; fields: OkField[] }> = {
   one_touch_call: { base: 0x200, stride: 5, count: 5, fields: [["call_type", 0, 1, CALL_WAY], ["call_object", 1, 2, null], ["digital_call_type", 3, 1, DIGITAL_CALL], ["sms", 4, 1, null]] },
   fun_plus: { base: 0x230, stride: 7, count: 10, fields: [["operate_mode", 0, 1, OPERATE_MODE], ["menu_select", 1, 1, MENU_SELECT], ["call_way", 3, 1, CALL_WAY], ["call_object", 4, 1, null], ["digital_call_type", 5, 1, DIGITAL_CALL], ["sms", 6, 1, null]] },
+  analog_call: { base: 0x120, stride: 2, count: 4, fields: [["call_type", 0, 1, ANALOG_CALL_TYPE], ["call_id", 1, 1, null]] },
 };
 /** What the one-key editors need per table: each field's key and either its choices or its largest value. */
 export function oneKeyFieldInfo(table: string): { key: string; choices?: string[]; max?: number }[] {
@@ -407,6 +411,7 @@ export class Codeplug {
           const bad = Object.keys(row).filter((k) => k !== "index" && !keys.has(k));
           if (bad.length) throw new PlanError(`${name} ${i + 1}: unknown field(s) ${JSON.stringify(bad.sort())}`);
           const o = t.base + i * t.stride;
+          const before = p.bytes(o, t.stride);
           for (const [key, off, size, en_] of t.fields) {
             if (!has(row, key)) continue;
             const v = row[key];
@@ -424,6 +429,12 @@ export class Codeplug {
               const byte = Math.floor(raw / 256 ** b) % 256;
               if (p.get(o + off + b) !== byte) p.set(o + off + b, byte);
             }
+          }
+          if (name === "analog_call" && p.bytes(o, t.stride).some((x, k) => x !== before[k])) {
+            const ctype = p.get(o), cid = p.get(o + 1), mx = ANALOG_CALL_ID_MAX[ctype];
+            if (mx === undefined) { /* a type the vendor software cannot make: nothing to check against */ }
+            else if (ctype === 0 && cid !== 0) throw new PlanError(`analog_call ${i + 1}: 'call_id' must be 0 when the call type is off`);
+            else if (cid > mx) throw new PlanError(`analog_call ${i + 1}: 'call_id' must be 0 to ${mx} for call type ${[...ANALOG_CALL_TYPE.map.values()][ctype]}`);
           }
         });
       }

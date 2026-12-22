@@ -854,7 +854,7 @@ def cmd_ch_allow_tx(a):
 
 
 def _onekey_name(a):
-    return {"otc": "one_touch_call", "fun": "fun_plus"}[a.table]
+    return {"otc": "one_touch_call", "fun": "fun_plus", "ac": "analog_call"}[a.table]
 
 
 def cmd_onekey_show(a):
@@ -1481,9 +1481,9 @@ def main(argv=None):
     s = rz.add_parser("set"); s.add_argument("image"); s.add_argument("number", type=int); s.add_argument("--name"); s.add_argument("--channels", help="replace the member list (empty string clears it)")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_zone_set)
     s = rz.add_parser("rm", help="remove zones (later ones move up)"); s.add_argument("image"); s.add_argument("numbers"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_roam_zone_rm)
-    ok = sub.add_parser("onekey", help="One Touch Call and Fun+ (the one-key operation tables)").add_subparsers(dest="okcmd", required=True)
-    s = ok.add_parser("show", help="print both tables"); s.add_argument("image"); s.set_defaults(f=cmd_onekey_show)
-    s = ok.add_parser("set", help="change fields of one entry"); s.add_argument("image"); s.add_argument("table", choices=["otc", "fun"])
+    ok = sub.add_parser("onekey", help="One Touch Call, Fun+ and Analog Call (the one-key operation tables)").add_subparsers(dest="okcmd", required=True)
+    s = ok.add_parser("show", help="print the tables"); s.add_argument("image"); s.set_defaults(f=cmd_onekey_show)
+    s = ok.add_parser("set", help="change fields of one entry"); s.add_argument("image"); s.add_argument("table", choices=["otc", "fun", "ac"])
     s.add_argument("number", type=int); s.add_argument("fields", nargs="+", metavar="KEY=VALUE"); s.add_argument("-o", "--out"); s.set_defaults(f=cmd_onekey_set)
     zn = sub.add_parser("zone", help="zone operations").add_subparsers(dest="zcmd", required=True)
     s = zn.add_parser("add"); s.add_argument("image"); s.add_argument("-o", "--out"); s.add_argument("--name", required=True)

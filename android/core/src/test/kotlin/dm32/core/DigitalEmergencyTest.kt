@@ -225,3 +225,38 @@ class ChannelAprsReportChannelTest {
         assertEquals(200, c.chRec(3)[0x20])
     }
 }
+
+class AnalogCallTest {
+    private fun doc() = Codeplug(Vectors.image()).export()
+    private fun rows(d: Doc) = d["one_key"].obj()["analog_call"].arr()
+    private fun applied(d: Doc): Codeplug { val c = Codeplug(Vectors.image()); c.apply(d); return c }
+    private fun pair(r: Any?) = asStr(r.obj()["call_type"]) to asInt(r.obj()["call_id"])
+    private fun asStr(v: Any?) = v.toString()
+
+    @Test fun decodesTheFictionalEntries() {
+        assertEquals(listOf("dtmf" to 3, "two_tone" to 1, "five_tone" to 32, "off" to 0), rows(doc()).map { pair(it) })
+    }
+
+    @Test fun storesTypesAndRefusesIdsPastTheLimit() {
+        for ((typ, raw, mx) in listOf(Triple("dtmf", 1, 16), Triple("two_tone", 2, 32), Triple("five_tone", 3, 32))) {
+            val d = doc(); rows(d)[3].obj().also { it["call_type"] = typ; it["call_id"] = mx }
+            val c = applied(d); val p = c.img.page(0x04)
+            assertEquals(listOf(raw, mx), listOf(p[0x126], p[0x127]))
+            val bad = c.export(); rows(bad)[3].obj()["call_id"] = mx + 1
+            assertFailsWith<PlanError> { c.apply(bad) }
+            assertEquals(listOf(raw, mx), listOf(p[0x126], p[0x127]))
+        }
+    }
+
+    @Test fun anOffRowNeedsIdZeroAndOnlyChangedRowsAreChecked() {
+        val d = doc(); rows(d)[3].obj()["call_id"] = 1
+        assertFailsWith<PlanError> { applied(d) }
+        val c = Codeplug(Vectors.image()); val p = c.img.page(0x04); p[0x126] = 0; p[0x127] = 9
+        val e = c.export(); rows(e)[0].obj()["call_id"] = 4; c.apply(e)
+        assertEquals(listOf(0, 9), listOf(p[0x126], p[0x127]))
+    }
+
+    @Test fun badIdsAreRefused() {
+        for (v in listOf<Any?>(-1, 256, true, "1", 1.5, null)) { val d = doc(); rows(d)[0].obj()["call_id"] = v; assertFailsWith<PlanError> { applied(d) } }
+    }
+}

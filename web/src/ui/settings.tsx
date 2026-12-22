@@ -44,7 +44,7 @@ export function Settings() {
     </div>
   );
 }
-const OK_TITLES: Record<string, string> = { one_touch_call: "One touch call", fun_plus: "Fun+" };
+const OK_TITLES: Record<string, string> = { one_touch_call: "One touch call", fun_plus: "Fun+", analog_call: "Analog call" };
 const OK_HELP: Record<string, string> = {
   call_type: "What this one-touch key does: nothing (off), an analog call, or a digital (DMR) call.",
   call_object: "Who the key calls: the contact or ID number the radio uses. One touch call takes up to 65535, Fun+ up to 255.",
@@ -53,16 +53,24 @@ const OK_HELP: Record<string, string> = {
   operate_mode: "Call places a call; menu opens a radio menu.",
   menu_select: "The menu this Fun+ key opens when its operate mode is menu.",
   call_way: "Off, analog or digital, for a Fun+ key that places a call.",
+  call_id: "For an analog call key: which stored item to send, counting from 1 (0 = none). DTMF has 16 codes, Two Tone and Five Tone special calls 32 each. It must be 0 when the call type is off.",
 };
 const okLabel = (k: string) => k.replace(/_/g, " ");
+/** The largest stored-item number an analog call key can point at, by call type. */
+const AC_ID_MAX: Record<string, number> = { off: 0, dtmf: 16, two_tone: 32, five_tone: 32 };
 
 function OneKey({ doc }: { doc: Doc }) {
   const one = doc.one_key as Record<string, Doc[]>;
   const summary = (r: Doc) => Object.entries(r).filter(([k]) => k !== "index").map(([, v]) => String(v)).join(" · ");
-  const set = (t: string, i: number, k: string, v: unknown) => edit((d) => { ((d.one_key as Record<string, Doc[]>)[t])[i][k] = v; });
+  const set = (t: string, i: number, k: string, v: unknown) => edit((d) => {
+    const row = ((d.one_key as Record<string, Doc[]>)[t])[i];
+    row[k] = v;
+    if (t === "analog_call" && k === "call_type") row.call_id = 0;          // changing the type clears the stored-item number, as in the vendor software
+  });
+  const idMax = (t: string, r: Doc, f: { max?: number }) => (t === "analog_call" ? (AC_ID_MAX[String(r.call_type)] ?? f.max!) : f.max!);
   return (
-    <Group title="One-key operation" sub="One Touch Call and Fun+ keys">
-      <p class="small muted">One Touch Call places a call with one key; Fun+ opens a menu or places a call from the keypad. Only the fields of an entry are edited: the radio's other bytes are left alone. The Analog Call table is not editable because the notes are unclear about its layout.</p>
+    <Group title="One-key operation" sub="One Touch Call, Fun+ and Analog Call keys">
+      <p class="small muted">One Touch Call places a call with one key; Fun+ opens a menu or places a call from the keypad. Only the fields of an entry are edited: the radio's other bytes are left alone. Analog Call keys send a stored DTMF code, Two Tone encode entry or Five Tone special call: pick the type, then the number (1-based) of the stored item. Changing the type clears the number, as in the vendor software.</p>
       {Object.keys(one).map((t) => {
         const info = oneKeyFieldInfo(t);
         return (
@@ -71,8 +79,8 @@ function OneKey({ doc }: { doc: Doc }) {
               <Group key={i} title={`${OK_TITLES[t]} ${i + 1}`} sub={summary(r)}>
                 {info.map((f) => f.choices
                   ? <Field key={f.key} label={okLabel(f.key)} info={OK_HELP[f.key]}><Select value={String(r[f.key])} options={f.choices.map((c) => [c, c])} onChange={(x) => set(t, i, f.key, x)} /></Field>
-                  : <Draft key={f.key} label={`${okLabel(f.key)} (0-${f.max})`} info={OK_HELP[f.key]} inputMode="numeric" norm={numNorm} value={String(r[f.key])}
-                      check={(x) => (whole(x, 0, f.max!) ? null : "A whole number in range.")} commit={(x) => set(t, i, f.key, Number(x))} />)}
+                  : <Draft key={`${f.key}:${t === "analog_call" ? String(r.call_type) : ""}`} label={`${okLabel(f.key)} (0-${idMax(t, r, f)})`} info={OK_HELP[f.key]} inputMode="numeric" norm={numNorm} value={String(r[f.key])}
+                      check={(x) => (whole(x, 0, idMax(t, r, f)) ? null : "A whole number in range.")} commit={(x) => set(t, i, f.key, Number(x))} />)}
               </Group>
             ))}
           </Group>

@@ -266,6 +266,28 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
     if (!acBack) await page.waitForTimeout(100);
   }
   check(acBack, `${name}: undo restores Analog Contacts (saw ${acSeen})`);
+  // One-key Analog Call: the group lists four entries with a type list and an ID field
+  const akGroup = "details.grp:has(> summary .t:text-is('One-key operation'))";
+  await page.locator(akGroup + " summary:has(.t:text-is('Analog call'))").first().click();
+  check((await page.locator(akGroup + " summary:has(.t:text-is('Analog call 4'))").count()) === 1, `${name}: One-key shows four Analog call entries`);
+  await page.locator(akGroup + " summary:has(.t:text-is('Analog call 4'))").click();
+  const akOne = akGroup + " details.grp:has(> summary .t:text-is('Analog call 4'))";
+  const akTypes = await page.locator(akOne + " label.f:has-text('call type') select option").allInnerTexts();
+  check(akTypes.join(",") === "off,dtmf,two_tone,five_tone", `${name}: Analog call types listed (${akTypes.join(",")})`);
+  const akId = page.locator(akOne + " label.f:has-text('call id') input");
+  await page.locator(akOne + " label.f:has-text('call type') select").selectOption("dtmf");
+  await akId.fill("17");
+  check((await page.locator(akOne + " .err-text").count()) > 0, `${name}: Analog call refuses DTMF ID 17`);
+  await akId.fill("16");
+  check((await page.locator(akOne + " .err-text").count()) === 0 && (await akId.inputValue()) === "16", `${name}: Analog call takes DTMF ID 16`);
+  for (let i = 0; i < 2; i++) await page.click("button:has-text('Undo')");
+  let akBack = false, akSeen = "";
+  for (let i = 0; i < 40 && !akBack; i++) {
+    akSeen = `${await page.locator(akOne + " label.f:has-text('call type') select").inputValue()} / ${await akId.inputValue()}`;
+    akBack = akSeen === "off / 0";
+    if (!akBack) await page.waitForTimeout(100);
+  }
+  check(akBack, `${name}: undo restores Analog call 4 (saw ${akSeen})`);
   // Digital Emergency: a bad retry count is refused, a valid one applies, add a system, then undo both
   const deGroup = "details.grp:has(> summary .t:text-is('Digital Emergency'))";
   await page.locator(deGroup + " > summary").click();

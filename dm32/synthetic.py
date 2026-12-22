@@ -149,7 +149,9 @@ def _document():
                                {"index": 5, "call_type": "off", "call_object": 0, "digital_call_type": "off", "sms": 0}],
             "fun_plus": [{"index": i, "operate_mode": "menu" if i > 1 else "call", "menu_select": ms, "call_way": "off",
                           "call_object": 0, "digital_call_type": "off", "sms": 0}
-                         for i, ms in enumerate(["off", "sms", "inbox", "contact_list", "manual_dial", "call_log", "zone", "radio_setting", "shortcut_text", "missed_call"], 1)]},
+                         for i, ms in enumerate(["off", "sms", "inbox", "contact_list", "manual_dial", "call_log", "zone", "radio_setting", "shortcut_text", "missed_call"], 1)],
+            "analog_call": [{"index": 1, "call_type": "dtmf", "call_id": 3}, {"index": 2, "call_type": "two_tone", "call_id": 1},
+                            {"index": 3, "call_type": "five_tone", "call_id": 32}, {"index": 4, "call_type": "off", "call_id": 0}]},
         "radio_ids": [{"index": 1, "id": RADIO_ID, "name": "TESTER"}],
         "roaming": {"auto_roaming": True, "timer": 5, "zone": 2,
                     "channels": [{"index": 1, "name": "Site North", "rx": 439.5, "tx": 434.5, "color_code": 1, "slot": 1},

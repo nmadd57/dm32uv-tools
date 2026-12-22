@@ -18774,6 +18774,328 @@
      "value": 0
     }
    ]
+  },
+  {
+   "name": "ak_dtmf_id_1",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "dtmf"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ak_dtmf_id_max",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "dtmf"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 16
+    }
+   ]
+  },
+  {
+   "name": "ak_dtmf_no_id",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "dtmf"
+    }
+   ]
+  },
+  {
+   "name": "ak_two_tone_id_1",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "two_tone"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ak_two_tone_id_max",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "two_tone"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 32
+    }
+   ]
+  },
+  {
+   "name": "ak_two_tone_no_id",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "two_tone"
+    }
+   ]
+  },
+  {
+   "name": "ak_five_tone_id_1",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "five_tone"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ak_five_tone_id_max",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "five_tone"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 32
+    }
+   ]
+  },
+  {
+   "name": "ak_five_tone_no_id",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "five_tone"
+    }
+   ]
+  },
+  {
+   "name": "ak_clear_type_and_id",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_type"
+     ],
+     "value": "off"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_id"
+     ],
+     "value": 0
+    }
+   ]
+  },
+  {
+   "name": "ak_change_type_keep_id",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_type"
+     ],
+     "value": "two_tone"
+    }
+   ]
+  },
+  {
+   "name": "ak_change_id_only",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      1,
+      "call_id"
+     ],
+     "value": 7
+    }
+   ]
+  },
+  {
+   "name": "ak_all_four_rows",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_id"
+     ],
+     "value": 16
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      1,
+      "call_type"
+     ],
+     "value": "dtmf"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      1,
+      "call_id"
+     ],
+     "value": 2
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      2,
+      "call_type"
+     ],
+     "value": "off"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      2,
+      "call_id"
+     ],
+     "value": 0
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "five_tone"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 9
+    }
+   ]
+  },
+  {
+   "name": "ak_by_number",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_type"
+     ],
+     "value": 2
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_id"
+     ],
+     "value": 4
+    }
+   ]
   }
  ],
  "errors": [
@@ -36737,6 +37059,243 @@
       "aprs_report_channel"
      ],
      "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_dtmf_id_too_big",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "dtmf"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 17
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_two_tone_id_too_big",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "two_tone"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 33
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_five_tone_id_too_big",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_type"
+     ],
+     "value": "five_tone"
+    },
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 33
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_id_on_off_type",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      3,
+      "call_id"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_id_negative",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_id"
+     ],
+     "value": -1
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_id_256",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_id"
+     ],
+     "value": 256
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_id_true",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_id"
+     ],
+     "value": true
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_id_text",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_id"
+     ],
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_id_float",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_id"
+     ],
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_type_unknown",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_type"
+     ],
+     "value": "voice"
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_type_4",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_type"
+     ],
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_type_none",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_type"
+     ],
+     "value": null
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_off_keeps_id",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_type"
+     ],
+     "value": "off"
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_shrink_range_by_type",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      2,
+      "call_type"
+     ],
+     "value": "dtmf"
+    }
+   ]
+  },
+  {
+   "name": "ak_bad_unknown_field",
+   "steps": [
+    {
+     "set": [
+      "one_key",
+      "analog_call",
+      0,
+      "call_label"
+     ],
+     "value": "x"
     }
    ]
   }

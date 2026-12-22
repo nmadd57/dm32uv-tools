@@ -79,8 +79,9 @@ TT_CALLS = {0: "none", 1: "call_alert", 2: "voice_call_alert", 3: "select_call"}
 TT_REPLIES = {0: "no", 1: "yes", 0xFF: "no"}                # a radio pads an unused row with 0xFF
 TT_TYPES = {0: "dual", 1: "single", 0xFE: "dual"}           # a radio marks dual tone with 0xFE
 TT_KEYS = (tuple(k for k, *_ in TT_TIME) + tuple(k for k, _ in TT_FREQ) + ("idle_ack", "side_tone", "auto_reset", "decode", "encode"))
-# One-key operation tables live in the settings block (spec: "One-Key Operation"). Analog Call (0x120) is left out:
-# the spec says its field order is unresolved. Padding bytes and anything not listed are never written.
+# One-key operation tables live in the settings block (spec: "One-Key Operation"). Padding bytes and anything not listed are never written.
+# Analog Call (0x120, four entries of [call type, call ID]) was settled offline: the entry is the type byte then the ID byte, the
+# spec's "contradiction" only came from its enum lacking value 3 (five-tone special call).
 CALL_WAY = {0: "off", 1: "analog", 2: "digital"}
 DIGITAL_CALL = {0: "off", 1: "private", 2: "group", 3: "message", 4: "call_alert", 5: "radio_check", 6: "remote_monitor", 7: "active", 8: "kill"}
 OPERATE_MODE = {0: "call", 1: "menu"}
@@ -92,7 +93,10 @@ ONE_TOUCH = {"base": 0x200, "stride": 5, "count": 5, "fields": [("call_type", 0,
 FUN_PLUS = {"base": 0x230, "stride": 7, "count": 10, "fields": [("operate_mode", 0, 1, OPERATE_MODE), ("menu_select", 1, 1, MENU_SELECT),
                                                                  ("call_way", 3, 1, CALL_WAY), ("call_object", 4, 1, None),
                                                                  ("digital_call_type", 5, 1, DIGITAL_CALL), ("sms", 6, 1, None)]}
-ONE_KEY_TABLES = {"one_touch_call": ONE_TOUCH, "fun_plus": FUN_PLUS}
+ANALOG_CALL_TYPE = {0: "off", 1: "dtmf", 2: "two_tone", 3: "five_tone"}
+ANALOG_CALL_ID_MAX = {0: 0, 1: 16, 2: 32, 3: 32}          # the ID is 1-based into the DTMF codes (16), the Two Tone encode list (32) or the Five Tone special calls (32); 0 = none
+ANALOG_CALL = {"base": 0x120, "stride": 2, "count": 4, "fields": [("call_type", 0, 1, ANALOG_CALL_TYPE), ("call_id", 1, 1, None)]}
+ONE_KEY_TABLES = {"one_touch_call": ONE_TOUCH, "fun_plus": FUN_PLUS, "analog_call": ANALOG_CALL}
 
 MODES = {0: "analog", 1: "digital", 2: "fixed_analog", 3: "fixed_digital"}
 POWER = {0: "low", 1: "mid", 2: "high"}
@@ -550,6 +554,7 @@ class Codeplug:
                     if bad:
                         raise PlanError(f"{name} {i + 1}: unknown field(s) {sorted(bad)}")
                     o = t["base"] + i * t["stride"]
+                    before = bytes(p[o:o + t["stride"]])
                     for key, off, size, enum in t["fields"]:
                         if key not in row:
                             continue
@@ -565,6 +570,14 @@ class Codeplug:
                         new = raw.to_bytes(size, "little")
                         if bytes(p[o + off:o + off + size]) != new:           # touch only what changed
                             p[o + off:o + off + size] = new
+                    if name == "analog_call" and bytes(p[o:o + t["stride"]]) != before:
+                        ctype, cid = p[o], p[o + 1]
+                        if ctype not in ANALOG_CALL_ID_MAX:
+                            pass                                       # a type the vendor software cannot make: nothing to check against
+                        elif ctype == 0 and cid != 0:
+                            raise PlanError(f"analog_call {i + 1}: 'call_id' must be 0 when the call type is off")
+                        elif cid > ANALOG_CALL_ID_MAX[ctype]:
+                            raise PlanError(f"analog_call {i + 1}: 'call_id' must be 0 to {ANALOG_CALL_ID_MAX[ctype]} for call type {ANALOG_CALL_TYPE[ctype]}")
         except Exception:
             p[:] = saved                                       # a refused edit changes nothing, not even part of it
             raise

@@ -41,7 +41,7 @@ Only the “forbid transmit” flag changes. The frequencies are kept, so allowi
 
 ### One-key operation
 
-The **One-key operation** group at the bottom of the Settings tab has a group for the One Touch Call entries and one for the Fun+ entries, and each entry opens its own group of fields: the call type and who to call for a One Touch Call; the operate mode, menu and call options for a Fun+ key. Like the other settings, a list or switch applies when you change it and a number applies as soon as it is valid; a number that is out of range shows its message and is not applied. The radio's other bytes are left alone. The Analog Call table is not editable because the notes are unclear about its layout.
+The **One-key operation** group at the bottom of the Settings tab has a group for the One Touch Call entries and one for the Fun+ entries, and each entry opens its own group of fields: the call type and who to call for a One Touch Call; the operate mode, menu and call options for a Fun+ key. Like the other settings, a list or switch applies when you change it and a number applies as soon as it is valid; a number that is out of range shows its message and is not applied. The radio's other bytes are left alone. Analog Call has four entries, each with a call type (off, DTMF, Two Tone or Five Tone special call) and the number of the stored item to send. Changing the type clears the number, as in the vendor software.
 
 ### VFO A / VFO B
 

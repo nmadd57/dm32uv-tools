@@ -142,11 +142,15 @@ class Codeplug(val img: Image) {
         /** One field of a one-key table entry: its offset in the entry, size in bytes, and the enum (null = plain number). */
         class OkField(val key: String, val off: Int, val size: Int, val enum: Map<Int, String>?)
         class OkTable(val base: Int, val stride: Int, val count: Int, val fields: List<OkField>)
+        val ANALOG_CALL_TYPE = mapOf(0 to "off", 1 to "dtmf", 2 to "two_tone", 3 to "five_tone")
+        /** The analog call ID is 1-based into the DTMF codes (16), the Two Tone encode list (32) or the Five Tone special calls (32); 0 = none. */
+        val ANALOG_CALL_ID_MAX = mapOf(0 to 0, 1 to 16, 2 to 32, 3 to 32)
         val ONE_KEY_TABLES: Map<String, OkTable> = linkedMapOf(
             "one_touch_call" to OkTable(0x200, 5, 5, listOf(OkField("call_type", 0, 1, CALL_WAY), OkField("call_object", 1, 2, null),
                 OkField("digital_call_type", 3, 1, DIGITAL_CALL), OkField("sms", 4, 1, null))),
             "fun_plus" to OkTable(0x230, 7, 10, listOf(OkField("operate_mode", 0, 1, OPERATE_MODE), OkField("menu_select", 1, 1, MENU_SELECT),
-                OkField("call_way", 3, 1, CALL_WAY), OkField("call_object", 4, 1, null), OkField("digital_call_type", 5, 1, DIGITAL_CALL), OkField("sms", 6, 1, null))))
+                OkField("call_way", 3, 1, CALL_WAY), OkField("call_object", 4, 1, null), OkField("digital_call_type", 5, 1, DIGITAL_CALL), OkField("sms", 6, 1, null))),
+            "analog_call" to OkTable(0x120, 2, 4, listOf(OkField("call_type", 0, 1, ANALOG_CALL_TYPE), OkField("call_id", 1, 1, null))))
         const val SCAN_MAX = 32
         const val SCAN_SLOTS = 15
 
@@ -486,6 +490,7 @@ class Codeplug(val img: Image) {
                     val bad = row.keys - t.fields.map { it.key }.toSet() - "index"
                     if (bad.isNotEmpty()) throw PlanError("$name ${i + 1}: unknown field(s) ${bad.sorted()}")
                     val o = t.base + i * t.stride
+                    val before = p.bytes(o, t.stride)
                     for (f in t.fields) {
                         if (!row.containsKey(f.key)) continue
                         val v = row[f.key]
@@ -502,6 +507,13 @@ class Codeplug(val img: Image) {
                             val byte = (raw shr (8 * b)) and 0xFF
                             if (p[o + f.off + b] != byte) p[o + f.off + b] = byte
                         }
+                    }
+                    if (name == "analog_call" && !p.bytes(o, t.stride).contentEquals(before)) {
+                        val ctype = p[o]; val cid = p[o + 1]
+                        val mx = ANALOG_CALL_ID_MAX[ctype]
+                        if (mx == null) { /* a type the vendor software cannot make: nothing to check against */ }
+                        else if (ctype == 0 && cid != 0) throw PlanError("analog_call ${i + 1}: 'call_id' must be 0 when the call type is off")
+                        else if (cid > mx) throw PlanError("analog_call ${i + 1}: 'call_id' must be 0 to $mx for call type ${ANALOG_CALL_TYPE[ctype]}")
                     }
                 }
             }

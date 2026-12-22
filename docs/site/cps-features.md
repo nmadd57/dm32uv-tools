@@ -24,7 +24,7 @@ How to read the status column:
 | Roaming zone, roaming channel | Repeater roaming lists | Yes, on all three: auto roaming, timer, the zone in use, roaming channels (name, RX, TX, colour code, time slot) and zones (up to 16 channels in order). `dm32 roam`, a Roaming group on the web and Android Channels screens, and the compare and per-item undo views. The layout was mapped offline from the vendor software's saved files and matches a real radio's data; writing it to hardware is still untested |
 | Radio information | Radio name and similar text | Partly, through settings |
 | Option features | Display, power-on, GPS, audio and many other settings | Done for 38 settings; more exist |
-| Key function, one-key operation | What each programmable key does | Mostly. The side keys and P1/P2 (short and long press) are settings. One Touch Call (5 entries) and Fun+ (10 entries) are editable on all three platforms. Analog Call is not: the notes disagree about its field order. |
+| Key function, one-key operation | What each programmable key does | Mostly. The side keys and P1/P2 (short and long press) are settings. One Touch Call (5 entries) and Fun+ (10 entries) are editable on all three platforms. Analog Call (4 entries: type DTMF, Two Tone or Five Tone special call, and the 1-based number of the stored item) is editable too. |
 | Transmit block | Making channels receive-only | Yes, on all three: sets the forbid-transmit flag only, so frequencies are kept. Per channel, per selection, per zone or for every channel at once, with manual allows afterwards. Each change is undoable, and blocked channels show a **No TX** flag in the list. |
 | APRS | Beacon timing, the fixed position and the digital report settings | Yes, on all three: send interval, fixed beacon, latitude and longitude with hemispheres, repeater delay, call type, upload ID and the eight report channels. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio |
 | DMR ID | The radio's own DMR IDs | Done |
@@ -67,7 +67,6 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **The Analog Call key table.**
-2. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
+1. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 
 Call recordings and the voice and font download are only worth attempting after capturing the vendor software's serial traffic for them. See [methodology](#/docs/methodology).

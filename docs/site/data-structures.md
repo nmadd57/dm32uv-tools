@@ -76,6 +76,12 @@ About 40 options are decoded: power-on message and picture, display brightness a
 
 The radio also stores state in this block (one byte at `0xA4`) that changes while it runs.
 
+### One-key operation (settings block)
+
+Three tables sit in block `0x04`: Analog Call at `0x120`, One Touch Call at `0x200` and Fun+ at `0x230`.
+
+**Analog Call:** four entries of two bytes, `[call type][call ID]`. The call type is 0 off, 1 DTMF encode, 2 Two Tone encode, 3 Five Tone special call. The ID is 1-based into the stored items of that type: 1 to 16 for DTMF codes, 1 to 32 for Two Tone encode entries and for Five Tone special calls, and 0 means none. Offline vendor saves confirmed it: choosing DTMF gave `01`, Two Tone `02` and Five Tone `03` in the first byte, and the ID list's first entry gave `01` in the second byte. The list's last entry gave `10` (DTMF) or `20` (the other two). Setting a type back to off, or changing the type, clears the ID to 0, and the ID is only available once the type isn't off. Rows are two bytes apart (row 2 gave `0x122` and `0x123`). The older notes called the layout contradictory because a factory dump read `01 01 02 01 03 01 00 00`; that decodes cleanly as DTMF #1, Two Tone #1, Five Tone special call #1 and an unused row, once the enum includes type 3. This tool refuses an ID beyond the list for its type and a non-zero ID on an off row, and only checks a row it changes.
+
 ## Contacts
 
 See [Contacts](#/docs/contacts) for the user-facing rules and the [memory map](#/docs/memory-map) for where they live. Entries are 92 bytes; 44 fit in each 4 KB block after a 16-byte header; the first block's header holds the entry count.

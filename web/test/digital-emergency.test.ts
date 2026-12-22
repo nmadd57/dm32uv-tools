@@ -219,3 +219,37 @@ describe("channel APRS report channel", () => {
     expect(rec(c, 3).get(0x20)).toBe(200);
   });
 });
+
+describe("analog call keys", () => {
+  const doc = () => cp().export();
+  const rows = (d: Doc) => (d.one_key as Record<string, Doc[]>).analog_call;
+  const applied = (d: Doc) => { const c = cp(); c.apply(d); return c; };
+
+  it("decodes the fictional entries and the factory dump in [type][id] order", () => {
+    expect(rows(doc()).map((r) => [r.call_type, r.call_id])).toEqual([["dtmf", 3], ["two_tone", 1], ["five_tone", 32], ["off", 0]]);
+    const c = cp(); const p = c.img.page(0x04);
+    [1, 1, 2, 1, 3, 1, 0, 0].forEach((b, i) => p.set(0x120 + i, b));
+    expect(rows(c.export()).map((r) => [r.call_type, r.call_id])).toEqual([["dtmf", 1], ["two_tone", 1], ["five_tone", 1], ["off", 0]]);
+  });
+
+  it.each([["dtmf", 1, 16], ["two_tone", 2, 32], ["five_tone", 3, 32]])("stores %s and refuses an ID past %i", (typ, raw, mx) => {
+    const d = doc(); Object.assign(rows(d)[3], { call_type: typ, call_id: mx });
+    const c = applied(d); const p = c.img.page(0x04);
+    expect([p.get(0x126), p.get(0x127)]).toEqual([raw, mx]);
+    const bad = c.export(); rows(bad)[3].call_id = mx + 1;
+    expect(() => c.apply(bad)).toThrow(PlanError);
+    expect([p.get(0x126), p.get(0x127)]).toEqual([raw, mx]);
+  });
+
+  it("an off row needs ID 0, and only changed rows are checked", () => {
+    const d = doc(); rows(d)[3].call_id = 1;
+    expect(() => applied(d)).toThrow(PlanError);
+    const c = cp(); const p = c.img.page(0x04); p.set(0x126, 0); p.set(0x127, 9);
+    const e = c.export(); rows(e)[0].call_id = 4; c.apply(e);
+    expect([p.get(0x126), p.get(0x127)]).toEqual([0, 9]);
+  });
+
+  it.each([-1, 256, true, "1", 1.5, null])("refuses the ID %s", (v) => {
+    const d = doc(); rows(d)[0].call_id = v; expect(() => applied(d)).toThrow(PlanError);
+  });
+});

@@ -1443,7 +1443,9 @@ fun SettingsScreen(m: AppModel) {
     }
 }
 
-private fun okTitle(t: String) = if (t == "one_touch_call") "One touch call" else "Fun+"
+/** The largest stored-item number an analog call key can point at, by call type. */
+private val AC_ID_MAX = mapOf("off" to 0, "dtmf" to 16, "two_tone" to 32, "five_tone" to 32)
+private fun okTitle(t: String) = when (t) { "one_touch_call" -> "One touch call"; "analog_call" -> "Analog call"; else -> "Fun+" }
 private val OK_HELP = mapOf(
     "call_type" to "What this one-touch key does: nothing (off), an analog call, or a digital (DMR) call.",
     "call_object" to "Who the key calls: the contact or ID number the radio uses. One touch call takes up to 65535, Fun+ up to 255.",
@@ -1451,13 +1453,14 @@ private val OK_HELP = mapOf(
     "sms" to "The number of the canned message to send, for a message call.",
     "operate_mode" to "Call places a call; menu opens a radio menu.",
     "menu_select" to "The menu this Fun+ key opens when its operate mode is menu.",
-    "call_way" to "Off, analog or digital, for a Fun+ key that places a call.")
+    "call_way" to "Off, analog or digital, for a Fun+ key that places a call.",
+    "call_id" to "For an analog call key: which stored item to send, counting from 1 (0 = none). DTMF has 16 codes, Two Tone and Five Tone special calls 32 each. It must be 0 when the call type is off.")
 
 @Composable
 private fun OneKeyGroup(m: AppModel) {
     val one = m.doc!!["one_key"].obj()
-    Group("One-key operation", "One Touch Call and Fun+ keys") {
-        Text("One Touch Call places a call with one key; Fun+ opens a menu or places a call from the keypad. Only the fields of an entry are edited: the radio's other bytes are left alone. The Analog Call table is not editable because the notes are unclear about its layout.",
+    Group("One-key operation", "One Touch Call, Fun+ and Analog Call keys") {
+        Text("One Touch Call places a call with one key; Fun+ opens a menu or places a call from the keypad. Only the fields of an entry are edited: the radio's other bytes are left alone. Analog Call keys send a stored DTMF code, Two Tone encode entry or Five Tone special call: pick the type, then the number (1-based) of the stored item. Changing the type clears the number, as in the vendor software.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         one.keys.forEach { t ->
             val info = Codeplug.oneKeyFieldInfo(t)
@@ -1468,10 +1471,16 @@ private fun OneKeyGroup(m: AppModel) {
                         info.forEach { f ->
                             val label = f.key.replace('_', ' ')
                             val choices = f.choices
-                            val set = { v: Any? -> m.edit { d -> val l = ArrayList<Any?>(d["one_key"].obj()[t].arr()); l[i] = LinkedHashMap<String, Any?>(l[i].obj()).also { it[f.key] = v }; d["one_key"].obj()[t] = l }; Unit }
+                            val set = { v: Any? -> m.edit { d ->
+                                val l = ArrayList<Any?>(d["one_key"].obj()[t].arr())
+                                l[i] = LinkedHashMap<String, Any?>(l[i].obj()).also {
+                                    it[f.key] = v
+                                    if (t == "analog_call" && f.key == "call_type") it["call_id"] = 0      // changing the type clears the stored-item number, as in the vendor software
+                                }
+                                d["one_key"].obj()[t] = l }; Unit }
                             if (choices != null) InlineChoice(label, OK_HELP[f.key], row[f.key].toString(), choices.map { it to it.replace('_', ' ') }) { set(it) }
                             else {
-                                val max = f.max ?: 0
+                                val max = if (t == "analog_call") (AC_ID_MAX[row["call_type"].toString()] ?: f.max ?: 0) else (f.max ?: 0)
                                 InlineText(m, "$label (0-$max)", OK_HELP[f.key], row[f.key].toString(), KeyboardType.Number,
                                     check = { v -> val n = v.trim().toIntOrNull(); if (n != null && n in 0..max) null else "$label must be a whole number from 0 to $max." }) { set(it.trim().toInt()) }
                             }
