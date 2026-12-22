@@ -257,6 +257,27 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
     if (!acBack) await page.waitForTimeout(100);
   }
   check(acBack, `${name}: undo restores Analog Contacts (saw ${acSeen})`);
+  // Digital Emergency: a bad retry count is refused, a valid one applies, add a system, then undo both
+  const deGroup = "details.grp:has(> summary .t:text-is('Digital Emergency'))";
+  await page.locator(deGroup + " > summary").click();
+  await page.locator(deGroup + " summary:has(.t:text-is('Systems'))").click();
+  await page.locator(deGroup + " summary:has(.t:text-is('System 1'))").click();
+  const deOne = deGroup + " details.grp:has(> summary .t:text-is('System 1'))";
+  const deRetries = page.locator(deOne + " label.f:has-text('Retries') input");
+  await deRetries.fill("16");
+  check((await page.locator(deOne + " .err-text").count()) > 0, `${name}: Digital Emergency refuses 16 retries`);
+  await deRetries.fill("9");
+  check((await page.locator(deOne + " .err-text").count()) === 0 && (await deRetries.inputValue()) === "9", `${name}: Digital Emergency takes 9 retries`);
+  await page.locator(deGroup + " button:has-text('Add system')").click();
+  check((await page.locator(deGroup + " > summary").innerText()).includes("4 systems"), `${name}: Digital Emergency counts the added system`);
+  for (let i = 0; i < 2; i++) await page.click("button:has-text('Undo')");
+  let deBack = false, deSeen = "";
+  for (let i = 0; i < 40 && !deBack; i++) {
+    deSeen = `${await deRetries.inputValue()} / ${(await page.locator(deGroup + " > summary").innerText()).replace(/\s+/g, " ")}`;
+    deBack = deSeen.startsWith("7 /") && deSeen.includes("3 systems");
+    if (!deBack) await page.waitForTimeout(100);
+  }
+  check(deBack, `${name}: undo restores Digital Emergency (saw ${deSeen})`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

@@ -57,6 +57,13 @@ export const MD_COUNT = 0xa90, MD_CONTACTS = 0xaa0, MD_CSIZE = 20, MD_CMAX = 64,
 export const MD_TYPES = new Map<number, string>([[0, "private"], [1, "group"], [2, "all"]]);
 export const AC_BLOCK = 0x06, AC_COUNT = 0x1ff, AC_BASE = 0x200, AC_SIZE = 32, AC_MAX = 64, AC_ID_MAX = 99999;
 export const AC_KEYS = ["contacts"];
+// Digital emergency systems: block 0x10, 8 entries of 20 bytes from 0x000. The same block holds the analog emergency list (no editor in the
+// vendor software, layout unconfirmed) and the encryption keys (from 0x300): none of those bytes is ever read or written here.
+export const DE_BLOCK = 0x10, DE_BASE = 0x000, DE_SIZE = 20, DE_MAX = 8, DE_NAME = 10;
+export const DE_KEYS = ["systems"];
+export const DE_ALARM_TYPES = new Map<number, string>([[0, "none"], [1, "only_whistle"], [2, "normal"], [3, "secret"], [4, "secret_with_voice"], [5, "alarm_whistle"]]);
+export const DE_ALARM_MODES = new Map<number, string>([[1, "emergency_alarm"], [2, "alarm_call"], [3, "emergency_call"]]);
+const DE_FIELDS = ["name", "alarm_type", "alarm_mode", "revert_channel", "retries", "hot_mic", "alarm_call_number", "rx_duration", "auto_emergency_call"];
 export const MD_KEYS = ["personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts"];
 // Two Tone (block 0x03; layout mapped offline against the vendor software, see docs/site/data-structures.md)
 export const TT_BLOCK = 0x03, TT_COUNT = 0x001, TT_FLAGS = 0x03f, TT_RESET = 0x040, TT_DEC = 0x041, TT_ENC = 0x220, TT_ENC_SIZE = 40, TT_ENC_MAX = 32;
@@ -177,7 +184,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -1046,9 +1053,9 @@ export class Codeplug {
   }
 
   // ================================================================ MDC1200
-  private mdName(p: Page, o: number): string {
+  private mdName(p: Page, o: number, len = 16): string {
     let out = "";
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < len; i++) {
       const c = p.get(o + i);
       if (c === 0x00 || c === 0xff) break;
       out += c >= 0x20 && c <= 0x7e ? String.fromCharCode(c) : "?";
@@ -1221,6 +1228,113 @@ export class Codeplug {
     });
     if (v.length < cur.length) for (let i = v.length; i < cur.length; i++) p.put(AC_BASE + i * AC_SIZE, new Uint8Array(21).fill(0xff));
     if (v.length !== cur.length) p.set(AC_COUNT, v.length);
+    if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
+  }
+
+  // ----- Digital emergency systems (block 0x10, 20-byte entries from 0x000, at most 8, no count byte: an entry is in use when its
+  // 20 bytes are not all 0x00 or all 0xFF, and the list runs from the first slot to the last used one)
+  private deBlank(p: Page, i: number): boolean {
+    const o = DE_BASE + i * DE_SIZE;
+    const b = Array.from({ length: DE_SIZE }, (_, k) => p.get(o + k));
+    return b.every((x) => x === 0) || b.every((x) => x === 0xff);
+  }
+
+  decodeDigitalEmergency(): Doc {
+    if (!this.img.has(DE_BLOCK)) return {};
+    const p = this.img.page(DE_BLOCK);
+    let last = -1;
+    for (let i = 0; i < DE_MAX; i++) if (!this.deBlank(p, i)) last = i;
+    const systems: Doc[] = [];
+    for (let i = 0; i <= last; i++) {
+      if (this.deBlank(p, i)) {
+        systems.push({ name: "", alarm_type: "none", alarm_mode: "emergency_call", revert_channel: 0, retries: 5, hot_mic: 10, alarm_call_number: 1, rx_duration: 10, auto_emergency_call: false, slot: "unused" });
+        continue;
+      }
+      const o = DE_BASE + i * DE_SIZE;
+      const t = p.get(o + 0x0a), m = p.get(o + 0x0b);
+      systems.push({
+        name: this.mdName(p, o, DE_NAME),
+        alarm_type: DE_ALARM_TYPES.get(t) ?? `raw:${t}`,
+        alarm_mode: DE_ALARM_MODES.get(m) ?? `raw:${m}`,
+        revert_channel: p.get(o + 0x0c) | (p.get(o + 0x0d) << 8),
+        retries: p.get(o + 0x0e) >= 1 && p.get(o + 0x0e) <= 15 ? p.get(o + 0x0e) : `raw:${p.get(o + 0x0e)}`,
+        hot_mic: p.get(o + 0x10) <= 11 ? (p.get(o + 0x10) + 1) * 10 : `raw:${p.get(o + 0x10)}`,
+        alarm_call_number: p.get(o + 0x12) >= 1 ? p.get(o + 0x12) : `raw:${p.get(o + 0x12)}`,
+        rx_duration: p.get(o + 0x13) <= 11 ? (p.get(o + 0x13) + 1) * 10 : `raw:${p.get(o + 0x13)}`,
+        auto_emergency_call: (p.get(o + 0x11) & 1) === 1,
+      });
+    }
+    return { systems };
+  }
+
+  /** Make the emergency system list equal `de`; only changed fields are written and a refused edit changes nothing. */
+  applyDigitalEmergency(de: Doc) {
+    const extra = Object.keys(de).filter((k) => !DE_KEYS.includes(k));
+    if (extra.length) throw new PlanError(`digital_emergency: unknown field(s) ${JSON.stringify(extra.sort())}`);
+    if (Object.keys(de).length === 0) return;
+    if (!this.img.has(DE_BLOCK)) throw new PlanError("this image has no emergency block (0x10)");
+    const cur = this.decodeDigitalEmergency().systems as Doc[];
+    const v = de.systems;
+    const isObj = (e: unknown): e is Doc => e !== null && typeof e === "object" && !Array.isArray(e);
+    if (Array.isArray(v)) v.forEach((e, i) => {
+      if (!isObj(e)) return;
+      for (const f of ["revert_channel", "retries", "hot_mic", "alarm_call_number", "rx_duration"])
+        if (typeof e[f] === "boolean") throw new PlanError(`digital_emergency: system ${i + 1} ${f.replace(/_/g, " ")} must be a whole number`);
+      if (has(e, "auto_emergency_call") && typeof e.auto_emergency_call !== "boolean") throw new PlanError(`digital_emergency: system ${i + 1} auto emergency call must be true or false`);
+    });
+    if (same(v, cur)) return;
+    if (!Array.isArray(v) || v.length > DE_MAX) throw new PlanError(`digital_emergency: systems needs 0 to ${DE_MAX} entries`);
+    const nch = this.channelCount();
+    const src = this.img.page(DE_BLOCK);
+    const p = new Page(src.bytes(), 0, PAGE);
+    v.forEach((e, i) => {
+      if (!isObj(e) || !DE_FIELDS.every((f) => has(e, f)) || !Object.keys(e).every((k) => DE_FIELDS.includes(k) || k === "slot"))
+        throw new PlanError(`digital_emergency: system ${i + 1} needs ${DE_FIELDS.join(", ")}`);
+      const was = i < cur.length ? cur[i] : null;
+      const o = DE_BASE + i * DE_SIZE;
+      const fresh = !was || was.slot === "unused";
+      if (fresh) {                                 // a new entry starts as the vendor software creates one
+        p.put(o, new Uint8Array(DE_SIZE));
+        p.set(o + 0x0b, 3); p.set(o + 0x0e, 5); p.set(o + 0x0f, 5); p.set(o + 0x12, 1);
+      }
+      for (const f of DE_FIELDS) {
+        if (!fresh && same(e[f], was![f])) continue;
+        const x = e[f];
+        const lab = `digital_emergency: system ${i + 1} ${f.replace(/_/g, " ")}`;
+        const num = (lo: number, hi: number, text: string) => { if (!isInt(x) || x < lo || x > hi) throw new PlanError(`${lab} must be ${text}`); return x as number; };
+        if (f === "name") {
+          if (typeof x !== "string" || x.length < 1 || x.length > DE_NAME || Array.from(x).some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) > 0x7e || ch.length !== 1))
+            throw new PlanError(`${lab} must be 1 to ${DE_NAME} printable ASCII characters`);
+          if (v.some((g, j) => j !== i && isObj(g) && g.name === x)) throw new PlanError(`${lab} '${x}' is already used`);
+          const nb = new Uint8Array(DE_NAME);
+          for (let j = 0; j < x.length; j++) nb[j] = x.charCodeAt(j);
+          p.put(o, nb);
+        } else if (f === "alarm_type") {
+          const k = Array.from(DE_ALARM_TYPES.entries()).find(([, n]) => n === x);
+          if (!k) throw new PlanError(`${lab} must be one of ${Array.from(DE_ALARM_TYPES.values()).join(", ")}`);
+          p.set(o + 0x0a, k[0]);
+        } else if (f === "alarm_mode") {
+          const k = Array.from(DE_ALARM_MODES.entries()).find(([, n]) => n === x);
+          if (!k) throw new PlanError(`${lab} must be one of ${Array.from(DE_ALARM_MODES.values()).join(", ")}`);
+          p.set(o + 0x0b, k[0]);
+        } else if (f === "revert_channel") {
+          const n = num(0, Math.max(nch, 0), `0 (none) or a channel number from 1 to ${nch}`);
+          if (n !== 0 && !isDigitalMode(this.decodeChannels()[n - 1].mode)) throw new PlanError(`${lab} must be a digital channel`);
+          p.set(o + 0x0c, n & 0xff); p.set(o + 0x0d, n >> 8);
+        } else if (f === "retries") {
+          p.set(o + 0x0e, num(1, 15, "a whole number from 1 to 15"));
+        } else if (f === "hot_mic" || f === "rx_duration") {
+          if (!isInt(x) || x % 10 !== 0 || x < 10 || x > 120) throw new PlanError(`${lab} must be 10 to 120 in steps of 10`);
+          p.set(o + (f === "hot_mic" ? 0x10 : 0x13), x / 10 - 1);
+        } else if (f === "alarm_call_number") {
+          p.set(o + 0x12, num(1, 255, "a whole number from 1 to 255"));
+        } else if (f === "auto_emergency_call") {
+          if (typeof x !== "boolean") throw new PlanError(`${lab} must be true or false`);
+          p.set(o + 0x11, (p.get(o + 0x11) & 0xfe) | (x ? 1 : 0));        // bits 7-1 carry data on real radios: left alone
+        }
+      }
+    });
+    if (v.length < cur.length) for (let i = v.length; i < cur.length; i++) p.put(DE_BASE + i * DE_SIZE, new Uint8Array(DE_SIZE).fill(0xff));
     if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
   }
 
@@ -1699,6 +1813,7 @@ export class Codeplug {
       five_tone: this.decodeFiveTone(),
       mdc1200: this.decodeMdc1200(),
       analog_contacts: this.decodeAnalogContacts(),
+      digital_emergency: this.decodeDigitalEmergency(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -1732,6 +1847,7 @@ export class Codeplug {
     if (has(doc, "five_tone")) this.applyFiveTone(obj(doc.five_tone));
     if (has(doc, "mdc1200")) this.applyMdc1200(obj(doc.mdc1200));
     if (has(doc, "analog_contacts")) this.applyAnalogContacts(obj(doc.analog_contacts));
+    if (has(doc, "digital_emergency")) this.applyDigitalEmergency(obj(doc.digital_emergency));
     if (has(doc, "aprs")) this.applyAprs(obj(doc.aprs));   // last: report channels refer to channel numbers, so the channel list must be final
   }
 

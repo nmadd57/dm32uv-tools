@@ -205,6 +205,16 @@ object Diff {
                 m["analog_contacts"] = flat
             } }
         sections.add(compare("Analog Contacts", "analog_contacts", acItem(left), acItem(right), { _, _ -> "Analog Contacts" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
+        // Digital emergency systems: one item with a line per system
+        fun deItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["digital_emergency"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { d ->
+                val flat = LinkedHashMap<String, Any?>()
+                ((d["systems"] as? List<*>) ?: emptyList<Any?>()).forEachIndexed { i, e -> (e as? Map<*, *>)?.let {
+                    flat["system ${i + 1}"] = if (e["slot"] == "unused") "(unused slot)" else
+                        "${tt(e["name"])}: ${tt(e["alarm_type"])}, ${tt(e["alarm_mode"])}, revert ${tt(e["revert_channel"])}, retries ${tt(e["retries"])}, hot mic ${tt(e["hot_mic"])}, calls ${tt(e["alarm_call_number"])}, rx ${tt(e["rx_duration"])}, auto ${tt(e["auto_emergency_call"])}" } }
+                m["digital_emergency"] = flat
+            } }
+        sections.add(compare("Digital Emergency", "digital_emergency", deItem(left), deItem(right), { _, _ -> "Digital Emergency" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
         // APRS: one item with a line per differing setting
         fun aprsItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
             (doc["aprs"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { m["aprs"] = it.obj() } }

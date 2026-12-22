@@ -164,6 +164,13 @@ class Codeplug(val img: Image) {
         val MD_TYPES: Map<Int, String> = mapOf(0 to "private", 1 to "group", 2 to "all")
         const val AC_BLOCK = 0x06; const val AC_COUNT = 0x1FF; const val AC_BASE = 0x200; const val AC_SIZE = 32; const val AC_MAX = 64; const val AC_ID_MAX = 99999
         val AC_KEYS = listOf("contacts")
+        // Digital emergency systems: block 0x10, 8 entries of 20 bytes from 0x000. The same block holds the analog emergency list (no editor
+        // in the vendor software, layout unconfirmed) and the encryption keys (from 0x300): none of those bytes is ever read or written here.
+        const val DE_BLOCK = 0x10; const val DE_BASE = 0x000; const val DE_SIZE = 20; const val DE_MAX = 8; const val DE_NAME = 10
+        val DE_KEYS = listOf("systems")
+        val DE_ALARM_TYPES = linkedMapOf(0 to "none", 1 to "only_whistle", 2 to "normal", 3 to "secret", 4 to "secret_with_voice", 5 to "alarm_whistle")
+        val DE_ALARM_MODES = linkedMapOf(1 to "emergency_alarm", 2 to "alarm_call", 3 to "emergency_call")
+        private val DE_FIELDS = listOf("name", "alarm_type", "alarm_mode", "revert_channel", "retries", "hot_mic", "alarm_call_number", "rx_duration", "auto_emergency_call")
         val MD_KEYS = listOf("personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts")
 
         private val SIGNALING = mapOf(0 to "none", 1 to "dtmf", 2 to "two_tone", 3 to "five_tone", 4 to "mdc1200")
@@ -268,7 +275,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -1341,9 +1348,9 @@ class Codeplug(val img: Image) {
     }
 
     // ================================================================ MDC1200
-    private fun mdName(p: Page, o: Int): String {
+    private fun mdName(p: Page, o: Int, len: Int = 16): String {
         val sb = StringBuilder()
-        for (i in 0 until 16) {
+        for (i in 0 until len) {
             val c = p[o + i]
             if (c == 0x00 || c == 0xFF) break
             sb.append(if (c in 0x20..0x7E) c.toChar() else '?')
@@ -1526,6 +1533,119 @@ class Codeplug(val img: Image) {
         }
         if (list.size < cur.size) for (i in list.size until cur.size) p.put(AC_BASE + i * AC_SIZE, ByteArray(21) { 0xFF.toByte() })
         if (list.size != cur.size) p[AC_COUNT] = list.size
+        if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
+    }
+
+    // ----- Digital emergency systems (block 0x10, 20-byte entries from 0x000, at most 8, no count byte: an entry is in use when its
+    // 20 bytes are not all 0x00 or all 0xFF, and the list runs from the first slot to the last used one)
+    private fun deBlank(p: Page, i: Int): Boolean {
+        val o = DE_BASE + i * DE_SIZE
+        return (0 until DE_SIZE).all { p[o + it] == 0 } || (0 until DE_SIZE).all { p[o + it] == 0xFF }
+    }
+
+    fun decodeDigitalEmergency(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(DE_BLOCK)) return out
+        val p = img.page(DE_BLOCK)
+        var last = -1
+        for (i in 0 until DE_MAX) if (!deBlank(p, i)) last = i
+        val systems = ArrayList<Any?>()
+        for (i in 0..last) {
+            if (deBlank(p, i)) {
+                systems.add(linkedMapOf<String, Any?>("name" to "", "alarm_type" to "none", "alarm_mode" to "emergency_call", "revert_channel" to 0, "retries" to 5,
+                    "hot_mic" to 10, "alarm_call_number" to 1, "rx_duration" to 10, "auto_emergency_call" to false, "slot" to "unused"))
+                continue
+            }
+            val o = DE_BASE + i * DE_SIZE
+            val t = p[o + 0x0A]; val m = p[o + 0x0B]
+            systems.add(linkedMapOf<String, Any?>(
+                "name" to mdName(p, o, DE_NAME),
+                "alarm_type" to (DE_ALARM_TYPES[t] ?: "raw:$t"),
+                "alarm_mode" to (DE_ALARM_MODES[m] ?: "raw:$m"),
+                "revert_channel" to (p[o + 0x0C] or (p[o + 0x0D] shl 8)),
+                "retries" to (if (p[o + 0x0E] in 1..15) p[o + 0x0E] else "raw:${p[o + 0x0E]}"),
+                "hot_mic" to (if (p[o + 0x10] <= 11) (p[o + 0x10] + 1) * 10 else "raw:${p[o + 0x10]}"),
+                "alarm_call_number" to (if (p[o + 0x12] >= 1) p[o + 0x12] else "raw:${p[o + 0x12]}"),
+                "rx_duration" to (if (p[o + 0x13] <= 11) (p[o + 0x13] + 1) * 10 else "raw:${p[o + 0x13]}"),
+                "auto_emergency_call" to ((p[o + 0x11] and 1) == 1)))
+        }
+        out["systems"] = systems
+        return out
+    }
+
+    fun applyDigitalEmergency(de: Map<String, Any?>) {
+        val extra = de.keys - DE_KEYS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("digital_emergency: unknown field(s) ${extra.sorted()}")
+        if (de.isEmpty()) return
+        if (!img.has(DE_BLOCK)) throw PlanError("this image has no emergency block (0x10)")
+        val cur = decodeDigitalEmergency()["systems"].arr()
+        val v = de["systems"]
+        (v as? List<*>)?.forEachIndexed { i, e ->
+            if (e is Map<*, *>) {
+                for (f in listOf("revert_channel", "retries", "hot_mic", "alarm_call_number", "rx_duration"))
+                    if (e[f] is Boolean) throw PlanError("digital_emergency: system ${i + 1} ${f.replace('_', ' ')} must be a whole number")
+                if (e.containsKey("auto_emergency_call") && e["auto_emergency_call"] !is Boolean) throw PlanError("digital_emergency: system ${i + 1} auto emergency call must be true or false")
+            }
+        }
+        if (same(v, cur)) return
+        val list = v as? List<*>
+        if (list == null || list.size > DE_MAX) throw PlanError("digital_emergency: systems needs 0 to $DE_MAX entries")
+        val nch = channelCount()
+        val src = img.page(DE_BLOCK)
+        val p = Page(src.bytes(), 0, Image.PAGE)
+        for ((i, e) in list.withIndex()) {
+            if (e !is Map<*, *> || !e.keys.containsAll(DE_FIELDS) || !(DE_FIELDS + "slot").containsAll(e.keys.map { it as String }))
+                throw PlanError("digital_emergency: system ${i + 1} needs ${DE_FIELDS.joinToString(", ")}")
+            val was = if (i < cur.size) cur[i].obj() else null
+            val o = DE_BASE + i * DE_SIZE
+            val fresh = was == null || was["slot"] == "unused"
+            if (fresh) {                                 // a new entry starts as the vendor software creates one
+                p.put(o, ByteArray(DE_SIZE))
+                p[o + 0x0B] = 3; p[o + 0x0E] = 5; p[o + 0x0F] = 5; p[o + 0x12] = 1
+            }
+            for (f in DE_FIELDS) {
+                if (!fresh && same(e[f], was!![f])) continue
+                val x = e[f]
+                val lab = "digital_emergency: system ${i + 1} ${f.replace('_', ' ')}"
+                when (f) {
+                    "name" -> {
+                        if (x !is String || x.length !in 1..DE_NAME || x.any { it.code !in 0x20..0x7E }) throw PlanError("$lab must be 1 to $DE_NAME printable ASCII characters")
+                        if (list.withIndex().any { (j, g) -> j != i && g is Map<*, *> && g["name"] == x }) throw PlanError("$lab '$x' is already used")
+                        val nb = ByteArray(DE_NAME)
+                        for ((j, ch) in x.withIndex()) nb[j] = ch.code.toByte()
+                        p.put(o, nb)
+                    }
+                    "alarm_type" -> p[o + 0x0A] = DE_ALARM_TYPES.entries.firstOrNull { it.value == x }?.key ?: throw PlanError("$lab must be one of ${DE_ALARM_TYPES.values.joinToString(", ")}")
+                    "alarm_mode" -> p[o + 0x0B] = DE_ALARM_MODES.entries.firstOrNull { it.value == x }?.key ?: throw PlanError("$lab must be one of ${DE_ALARM_MODES.values.joinToString(", ")}")
+                    "revert_channel" -> {
+                        val n = if (isInt(x)) asInt(x) else null
+                        if (n == null || n !in 0..maxOf(nch, 0)) throw PlanError("$lab must be 0 (none) or a channel number from 1 to $nch")
+                        if (n != 0 && !isDigitalMode(decodeChannels()[n - 1].obj()["mode"])) throw PlanError("$lab must be a digital channel")
+                        p[o + 0x0C] = n and 0xFF; p[o + 0x0D] = n shr 8
+                    }
+                    "retries" -> {
+                        val n = if (isInt(x)) asInt(x) else null
+                        if (n == null || n !in 1..15) throw PlanError("$lab must be a whole number from 1 to 15")
+                        p[o + 0x0E] = n
+                    }
+                    "hot_mic", "rx_duration" -> {
+                        val n = if (isInt(x)) asInt(x) else null
+                        if (n == null || n % 10 != 0 || n !in 10..120) throw PlanError("$lab must be 10 to 120 in steps of 10")
+                        p[o + (if (f == "hot_mic") 0x10 else 0x13)] = n / 10 - 1
+                    }
+                    "alarm_call_number" -> {
+                        val n = if (isInt(x)) asInt(x) else null
+                        if (n == null || n !in 1..255) throw PlanError("$lab must be a whole number from 1 to 255")
+                        p[o + 0x12] = n
+                    }
+                    "auto_emergency_call" -> {
+                        if (x !is Boolean) throw PlanError("$lab must be true or false")
+                        p[o + 0x11] = (p[o + 0x11] and 0xFE) or (if (x) 1 else 0)         // bits 7-1 carry data on real radios: left alone
+                    }
+                }
+            }
+        }
+        if (list.size < cur.size) for (i in list.size until cur.size) p.put(DE_BASE + i * DE_SIZE, ByteArray(DE_SIZE) { 0xFF.toByte() })
         if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
     }
 
@@ -1904,6 +2024,7 @@ class Codeplug(val img: Image) {
         doc["five_tone"] = decodeFiveTone()
         doc["mdc1200"] = decodeMdc1200()
         doc["analog_contacts"] = decodeAnalogContacts()
+        doc["digital_emergency"] = decodeDigitalEmergency()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -1937,6 +2058,7 @@ class Codeplug(val img: Image) {
         if ("five_tone" in doc) applyFiveTone(doc["five_tone"].obj())
         if ("mdc1200" in doc) applyMdc1200(doc["mdc1200"].obj())
         if ("analog_contacts" in doc) applyAnalogContacts(doc["analog_contacts"].obj())
+        if ("digital_emergency" in doc) applyDigitalEmergency(doc["digital_emergency"].obj())
         if ("aprs" in doc) applyAprs(doc["aprs"].obj())      // last: report channels refer to channel numbers, so the channel list must be final
     }
 

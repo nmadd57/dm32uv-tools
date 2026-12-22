@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { Codeplug, DE_BASE, DE_BLOCK, DE_SIZE } from "../src/core/codeplug";
+import { docs as diffDocs } from "../src/core/diff";
+import { removeChannels } from "../src/core/ops";
+import { Doc, PlanError } from "../src/core/util";
+import { image } from "./vectors";
+
+const cp = () => new Codeplug(image());
+const page = (c: Codeplug) => c.img.page(DE_BLOCK).bytes();
+const systems = (c: Codeplug) => c.decodeDigitalEmergency().systems as Doc[];
+const edit = (c: Codeplug, rows: unknown): Codeplug => { c.applyDigitalEmergency({ systems: rows } as Doc); return c; };
+const fresh = (name: string): Doc => ({ name, alarm_type: "none", alarm_mode: "emergency_call", revert_channel: 0, retries: 5, hot_mic: 10, alarm_call_number: 1, rx_duration: 10, auto_emergency_call: false });
+const copyOf = (rows: Doc[]): Doc[] => rows.map((r) => ({ ...r }));
+const changed = (a: Uint8Array, b: Uint8Array) => Array.from(a.keys()).filter((i) => a[i] !== b[i]);
+function refused(c: Codeplug, rows: unknown) {
+  const before = Array.from(page(c));
+  expect(() => edit(c, rows)).toThrow(PlanError);
+  expect(Array.from(page(c))).toEqual(before);
+}
+
+describe("digital emergency systems", () => {
+  it("decodes the fictional systems", () => {
+    const s = systems(cp());
+    expect(s.map((e) => e.name)).toEqual(["Sys 1", "Field team", "Quiet"]);
+    expect(s[0]).toMatchObject({ hot_mic: 40, rx_duration: 60, alarm_call_number: 5, auto_emergency_call: true });
+    expect(s[1].hot_mic).toBe(120);
+    expect(s[2].alarm_call_number).toBe(255);
+  });
+
+  it("stores the vendor bytes for each field", () => {
+    const p = page(cp());
+    expect(Array.from(p.slice(0, 5))).toEqual(Array.from("Sys 1").map((ch) => ch.charCodeAt(0)));
+    expect([p[0x0a], p[0x0b], p[0x0e], p[0x10], p[0x11] & 1, p[0x12], p[0x13]]).toEqual([2, 2, 7, 3, 1, 5, 5]);
+  });
+
+  it("a round trip changes nothing", () => {
+    const c = cp(); const before = page(c);
+    c.applyDigitalEmergency(c.decodeDigitalEmergency());
+    expect(Array.from(page(c))).toEqual(Array.from(before));
+  });
+
+  it("a one-field edit touches one byte", () => {
+    const c = cp(); const before = page(c);
+    const rows = copyOf(systems(c)); rows[1].retries = 9;
+    edit(c, rows);
+    expect(changed(before, page(c))).toEqual([DE_SIZE + 0x0e]);
+  });
+
+  it("never touches the keys or the analog region", () => {
+    const c = cp();
+    const p = c.img.page(DE_BLOCK);
+    p.put(0x300, Uint8Array.from({ length: 48 }, (_, i) => i)); p.put(0x0ac, Uint8Array.from({ length: 36 }, (_, i) => i));
+    const rows = copyOf(systems(c)); rows.push({ ...rows[0], name: "Another" }); rows.shift();
+    edit(c, rows);
+    const q = page(c);
+    expect(Array.from(q.slice(0x300, 0x330))).toEqual(Array.from({ length: 48 }, (_, i) => i));
+    expect(Array.from(q.slice(0x0ac, 0x0d0))).toEqual(Array.from({ length: 36 }, (_, i) => i));
+  });
+
+  it("keeps the other bits of the flag byte", () => {
+    const c = cp();
+    c.img.page(DE_BLOCK).set(DE_BASE + 0x11, 0xfe);
+    const rows = copyOf(systems(c)); expect(rows[0].auto_emergency_call).toBe(false);
+    rows[0].auto_emergency_call = true;
+    edit(c, rows);
+    expect(c.img.page(DE_BLOCK).get(DE_BASE + 0x11)).toBe(0xff);
+  });
+
+  it("adds with the vendor defaults and blanks a removed slot", () => {
+    const c = cp();
+    edit(c, [...copyOf(systems(c)), fresh("Sys 4")]);
+    expect(Array.from(page(c).slice(3 * DE_SIZE, 4 * DE_SIZE))).toEqual([...Array.from("Sys 4").map((ch) => ch.charCodeAt(0)), 0, 0, 0, 0, 0, 0, 3, 0, 0, 5, 5, 0, 0, 1, 0]);
+    const rows = copyOf(systems(c)); rows.splice(2, 1);
+    edit(c, rows);
+    expect(systems(c).length).toBe(3);
+    expect(Array.from(page(c).slice(3 * DE_SIZE, 4 * DE_SIZE))).toEqual(new Array(DE_SIZE).fill(0xff));
+  });
+
+  it("refuses a ninth system", () => {
+    const c = cp();
+    edit(c, [...copyOf(systems(c)), ...Array.from({ length: 5 }, (_, i) => fresh(`X${i}`))]);
+    refused(c, [...copyOf(systems(c)), fresh("Nine")]);
+  });
+
+  it("refuses bad values and changes nothing", () => {
+    const cases: Array<[string, unknown]> = [["name", ""], ["name", "ELEVENCHARS"], ["name", "Quiet"], ["name", "\u00e9"], ["alarm_type", "loud"], ["alarm_mode", "x"],
+      ["revert_channel", 999], ["revert_channel", true], ["revert_channel", 40], ["retries", 0], ["retries", 16], ["retries", true], ["hot_mic", 5], ["hot_mic", 15], ["hot_mic", 130],
+      ["alarm_call_number", 0], ["alarm_call_number", 256], ["rx_duration", 0], ["rx_duration", 125], ["auto_emergency_call", 1]];
+    for (const [f, v] of cases) { const c = cp(); const rows = copyOf(systems(c)); rows[0][f] = v; refused(c, rows); }
+  });
+
+  it("the revert channel must be a digital channel", () => {
+    const c = cp();
+    const analog = c.decodeChannels().find((ch) => ch.mode === "analog")!.number;
+    const rows = copyOf(systems(c)); rows[1].revert_channel = analog;
+    refused(c, rows);
+  });
+
+  it("keeps values the vendor cannot produce until they change", () => {
+    const c = cp();
+    c.img.page(DE_BLOCK).set(DE_BASE + 0x0e, 0);
+    const rows = copyOf(systems(c)); expect(rows[0].retries).toBe("raw:0");
+    rows[0].name = "Renamed";
+    edit(c, rows);
+    expect(c.img.page(DE_BLOCK).get(DE_BASE + 0x0e)).toBe(0);
+  });
+
+  it("never writes the unmapped byte", () => {
+    const c = cp();
+    c.img.page(DE_BLOCK).set(DE_BASE + 0x0f, 0x77);
+    const rows = copyOf(systems(c)); rows[0].retries = 3; rows[0].hot_mic = 90; rows[0].alarm_call_number = 9;
+    edit(c, rows);
+    expect(c.img.page(DE_BLOCK).get(DE_BASE + 0x0f)).toBe(0x77);
+  });
+
+  it("removing a channel resets the revert channel", () => {
+    const doc = cp().export();
+    const first = ((doc.digital_emergency as Doc).systems as Doc[])[0].revert_channel as number;
+    expect(first).toBeGreaterThan(0);
+    removeChannels(doc, [first]);
+    const s = (doc.digital_emergency as Doc).systems as Doc[];
+    expect(s[0].revert_channel).toBe(0);
+    expect(s[2].revert_channel).toBe(1);
+  });
+
+  it("the compare lists the changed system", () => {
+    const a = cp(); const b = cp();
+    const rows = copyOf(systems(b)); rows[0].retries = 2;
+    edit(b, rows);
+    const s = diffDocs(a.export(), b.export()).sections.find((x) => x.key === "digital_emergency")!;
+    expect(s.items.length).toBe(1);
+    expect(s.items[0].fields.some((f) => f.field.startsWith("system"))).toBe(true);
+  });
+});

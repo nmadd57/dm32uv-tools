@@ -24,7 +24,7 @@ from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
 # not understood are never written.
-WRITABLE = (set(range(0x12, 0x45)) | {0x03, 0x04, 0x06, 0x0A, 0x0F, 0x11} | set(range(0x5C, 0x65)) | {0x65, 0x66, 0x67})
+WRITABLE = (set(range(0x12, 0x45)) | {0x03, 0x04, 0x06, 0x0A, 0x0F, 0x10, 0x11} | set(range(0x5C, 0x65)) | {0x65, 0x66, 0x67})
 PROTECTED = {0x02}
 
 
@@ -467,6 +467,54 @@ def cmd_ac_set(a):
             del x["contacts"][n - 1]
         return x
     _ac_show(edit(a, go))
+
+
+def _de_show(x):
+    for i, e in enumerate(x["systems"], 1):
+        if e.get("slot") == "unused":
+            print(f"  system {i}: (unused slot)")
+            continue
+        print(f"  system {i}: {e['name']:10s} type {e['alarm_type']}, mode {e['alarm_mode']}, revert channel {e['revert_channel'] or 'none'}, "
+              f"retries {e['retries']}, hot mic {e['hot_mic']} s, alarm calls {e['alarm_call_number']}, rx {e['rx_duration']} s, "
+              f"auto call {'on' if e['auto_emergency_call'] else 'off'}")
+    print(f"{len(x['systems'])} of {codeplug.DE_MAX} emergency systems")
+
+
+def cmd_de_show(a):
+    x = Codeplug(load(a.image)).decode_digital_emergency()
+    if not x:
+        sys.exit("error: this image has no emergency block (0x10)")
+    _de_show(x)
+
+
+def cmd_de_set(a):
+    """Digital emergency systems."""
+    def go(d):
+        x = ops._digital_emergency(d)
+        s = x["systems"]
+        if a.add:
+            s.append({"name": a.add, "alarm_type": "none", "alarm_mode": "emergency_call", "revert_channel": 0, "retries": 5, "hot_mic": 10,
+                      "alarm_call_number": 1, "rx_duration": 10, "auto_emergency_call": False})
+        if a.remove:
+            for n in sorted(set(a.remove), reverse=True):
+                if not 1 <= n <= len(s):
+                    sys.exit(f"error: there is no emergency system {n}")
+                del s[n - 1]
+        changes = {"name": a.name, "alarm_type": a.alarm_type, "alarm_mode": a.alarm_mode, "revert_channel": a.revert_channel, "retries": a.retries,
+                   "hot_mic": a.hot_mic, "alarm_call_number": a.alarm_calls, "rx_duration": a.rx_duration,
+                   "auto_emergency_call": None if a.auto_call is None else a.auto_call == "on"}
+        todo = {k: v for k, v in changes.items() if v is not None}
+        if todo:
+            if a.system is None:
+                sys.exit("error: say which system with --system N")
+            if not 1 <= a.system <= len(s):
+                sys.exit(f"error: there is no emergency system {a.system}")
+            s[a.system - 1].update(todo)
+            s[a.system - 1].pop("slot", None)
+        if not (a.add or a.remove or todo):
+            sys.exit("error: nothing to change (see dm32 emergency set --help)")
+        return x
+    _de_show(edit(a, go))
 
 
 def cmd_aprs_show(a):
@@ -1370,6 +1418,22 @@ def main(argv=None):
     s.add_argument("--contact", action="append", metavar="N=NAME,ID", help="set contact N (1..64, the next free number adds one); NAME 1-16 printable ASCII characters, ID 1 to 99999; names and IDs must be unique; repeatable")
     s.add_argument("--contact-rm", action="append", type=int, metavar="N", help="remove contact N (at least one must remain); repeatable")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ac_set)
+    de = sub.add_parser("emergency", help="digital emergency systems").add_subparsers(dest="decmd", required=True)
+    s = de.add_parser("show", help="print the emergency systems"); s.add_argument("image"); s.set_defaults(f=cmd_de_show)
+    s = de.add_parser("set", help="change the emergency systems (dry run unless -o)"); s.add_argument("image")
+    s.add_argument("--add", metavar="NAME", help="add a system (up to 8) with the vendor software's defaults")
+    s.add_argument("--remove", action="append", type=int, metavar="N", help="remove system N; repeatable")
+    s.add_argument("--system", type=int, metavar="N", help="the system the options below change")
+    s.add_argument("--name", metavar="NAME", help="1 to 10 printable ASCII characters, unique")
+    s.add_argument("--alarm-type", choices=list(codeplug.DE_ALARM_TYPES.values()))
+    s.add_argument("--alarm-mode", choices=list(codeplug.DE_ALARM_MODES.values()))
+    s.add_argument("--revert-channel", type=int, metavar="N", help="0 (none) or the number of a digital channel")
+    s.add_argument("--retries", type=int, metavar="N", help="1 to 15")
+    s.add_argument("--hot-mic", type=int, metavar="SECONDS", help="10 to 120 in steps of 10")
+    s.add_argument("--alarm-calls", type=int, metavar="N", help="alarm call number, 1 to 255")
+    s.add_argument("--rx-duration", type=int, metavar="SECONDS", help="10 to 120 in steps of 10")
+    s.add_argument("--auto-call", choices=["on", "off"], help="auto emergency call")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_de_set)
     apr = sub.add_parser("aprs", help="APRS beacon, position and digital report settings").add_subparsers(dest="apcmd", required=True)
     s = apr.add_parser("show", help="print the APRS settings"); s.add_argument("image"); s.set_defaults(f=cmd_aprs_show)
     s = apr.add_parser("set", help="change APRS settings (dry run unless -o)"); s.add_argument("image")

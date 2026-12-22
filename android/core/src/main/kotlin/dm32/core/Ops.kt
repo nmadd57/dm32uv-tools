@@ -91,6 +91,12 @@ object Ops {
                 a["report_channels"] = ArrayList<Any?>(rc.map { c -> val n = asInt(c) ?: 0; if (n == 0) 0 else (newnum[n] ?: 0) })
             }
         }
+        ((doc["digital_emergency"] as? Map<*, *>)?.get("systems") as? List<*>)?.forEach { e ->      // emergency revert channels: a removed channel becomes "none" (0)
+            (e as? MutableMap<String, Any?>)?.let { m ->
+                val n = if (isInt(m["revert_channel"])) asInt(m["revert_channel"]) else null
+                if (n != null && n != 0) m["revert_channel"] = newnum[n] ?: 0
+            }
+        }
         renumber(doc)
         return removed
     }

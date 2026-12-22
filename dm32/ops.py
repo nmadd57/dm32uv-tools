@@ -103,6 +103,13 @@ def _mdc1200(doc):
 
 
 # ------------------------------------------------------------------ Analog Contacts
+def _digital_emergency(doc):
+    d = doc.get("digital_emergency")
+    if not d:
+        raise PlanError("this image has no emergency block (0x10)")
+    return d
+
+
 def _analog_contacts(doc):
     d = doc.get("analog_contacts")
     if not d:
@@ -223,6 +230,10 @@ def remove_channels(doc, numbers):
     rc = (doc.get("aprs") or {}).get("report_channels")        # APRS report channels: a removed channel becomes "current channel" (0)
     if rc:
         doc["aprs"]["report_channels"] = [newnum.get(c, 0) if c else 0 for c in rc]
+    for e in (doc.get("digital_emergency") or {}).get("systems", []):     # emergency revert channels: a removed channel becomes "none" (0)
+        c = e.get("revert_channel")
+        if isinstance(c, int) and not isinstance(c, bool) and c:
+            e["revert_channel"] = newnum.get(c, 0)
     _renumber(doc)
     return removed
 

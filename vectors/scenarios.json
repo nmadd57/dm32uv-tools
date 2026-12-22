@@ -15924,6 +15924,2471 @@
      }
     }
    ]
+  },
+  {
+   "name": "de_type_0",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_type_1",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_type_2",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "normal",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_type_3",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_type_4",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_type_5",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "alarm_whistle",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_mode_emergency_alarm",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_mode_alarm_call",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_mode_emergency_call",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_retries_1",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 1,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_retries_2",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 2,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_retries_8",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 8,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_retries_14",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 14,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_retries_15",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 15,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_hot_mic_10",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_rx_10",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_hot_mic_20",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 20,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_rx_20",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 20,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_hot_mic_50",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 50,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_rx_50",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 50,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_hot_mic_110",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 110,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_rx_110",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 110,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_hot_mic_120",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 120,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_rx_120",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_calls_1",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 1,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_calls_2",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 2,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_calls_100",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 100,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_calls_254",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 254,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_calls_255",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 255,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_auto_True",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_auto_False",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_revert_0",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_revert_1",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 1,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_revert_2",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 2,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_revert_29",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 29,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_name_0",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "A",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_name_1",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "ABCDEFGHIJ",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_name_2",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "A B,-z_/#~",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_name_3",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": " lead",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_name_4",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "xxxxxxxxxx",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_add_one",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Sys 4",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_add_full",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Fill 0",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Fill 1",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Fill 2",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Fill 3",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Fill 4",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_add_configured",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Extra",
+        "alarm_type": "secret",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 3,
+        "hot_mic": 70,
+        "alarm_call_number": 12,
+        "rx_duration": 30,
+        "auto_emergency_call": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_remove_first",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_remove_middle",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_remove_last",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_keep_one",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_remove_all",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_replace_all",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "New 1",
+        "alarm_type": "normal",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "New 2",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_swap_two",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_all_fields_at_once",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Everything",
+        "alarm_type": "alarm_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 120,
+        "alarm_call_number": 77,
+        "rx_duration": 90,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_grow_then_shrink",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Tmp",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    },
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_remove_channel_resets_revert",
+   "steps": [
+    {
+     "op": "remove_channels",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -31594,6 +34059,1990 @@
        {
         "name": "Bad",
         "id": 0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_count9",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "N0",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "N1",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "N2",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "N3",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "N4",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "N5",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "N6",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "N7",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "N8",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_not_list",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": "no"
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_none",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_not_object",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       "X"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_name_empty",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_name_long",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "AAAAAAAAAAA",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_name_unicode",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "caf\u00e9",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_name_control",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "a\tb",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_name_number",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": 5,
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_dup_name",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Quiet",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_dup_new",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "none",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 10,
+        "alarm_call_number": 1,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_type_unknown",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "loud",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_type_number",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": 2,
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_mode_unknown",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "x",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_mode_number",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": 3,
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_revert_negative",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": -1,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_revert_big",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 9999,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_revert_float",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 1.5,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_revert_true",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": true,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_revert_text",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": "2",
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_revert_analog",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 5,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_retries_zero",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 0,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_retries_16",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 16,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_retries_float",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 5.5,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_retries_true",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": true,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_retries_text",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": "5",
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_hot_5",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 5,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_hot_15",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 15,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_hot_130",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 130,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_hot_zero",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 0,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_rx_125",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 125,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_rx_130",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 130,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_rx_zero",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 0,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_calls_zero",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 0,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_calls_256",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 256,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_calls_float",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 2.5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_auto_number",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": 1
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_auto_text",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": "yes"
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_auto_none",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": null
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_extra_key",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true,
+        "volume": 3
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_missing_key",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "X"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_second_bad",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 99,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 7,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Field team",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 10,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
+       }
+      ],
+      "side": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "de_bad_late_system_undoes_early_one",
+   "steps": [
+    {
+     "update": [
+      "digital_emergency"
+     ],
+     "values": {
+      "systems": [
+       {
+        "name": "Sys 1",
+        "alarm_type": "normal",
+        "alarm_mode": "alarm_call",
+        "revert_channel": 1,
+        "retries": 9,
+        "hot_mic": 40,
+        "alarm_call_number": 5,
+        "rx_duration": 60,
+        "auto_emergency_call": true
+       },
+       {
+        "name": "Changed",
+        "alarm_type": "secret_with_voice",
+        "alarm_mode": "emergency_call",
+        "revert_channel": 0,
+        "retries": 5,
+        "hot_mic": 120,
+        "alarm_call_number": 1,
+        "rx_duration": 120,
+        "auto_emergency_call": false
+       },
+       {
+        "name": "Quiet",
+        "alarm_type": "only_whistle",
+        "alarm_mode": "emergency_alarm",
+        "revert_channel": 2,
+        "retries": 15,
+        "hot_mic": 7,
+        "alarm_call_number": 255,
+        "rx_duration": 10,
+        "auto_emergency_call": false
        }
       ]
      }

@@ -12,7 +12,7 @@ object Writer {
     val PROTECTED = setOf(0x02)
 
     /** Blocks an edit may touch: channels, tx-contact tables, talk groups, settings, rx groups, scan lists, zones, radio ids. */
-    val WRITABLE: Set<Int> = (0x12..0x44).toSet() + setOf(0x03, 0x04, 0x06, 0x0A, 0x0F, 0x11) + (0x5C..0x64).toSet() + setOf(0x65, 0x66, 0x67)
+    val WRITABLE: Set<Int> = (0x12..0x44).toSet() + setOf(0x03, 0x04, 0x06, 0x0A, 0x0F, 0x10, 0x11) + (0x5C..0x64).toSet() + setOf(0x65, 0x66, 0x67)
 
     class Progress(val step: String, val done: Int, val total: Int)
 

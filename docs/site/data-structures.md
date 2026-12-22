@@ -213,3 +213,28 @@ The analog quick-call list shares block `0x06` with DTMF and MDC1200. Mapped off
 A **contact** entry is a 16-byte ASCII name (zero-terminated when shorter than 16, with no terminator when exactly 16), then the ID as five bytes holding one decimal digit each, most significant digit first, padded with `0xFF` (so 7 is `07 ff ff ff ff`, and 12345 is `01 02 03 04 05`), then eleven bytes the vendor software leaves at `0xFF` and the radio holds at `0x00`. The vendor software limits the ID to 1 to 99999 (typing 0 gives 1), the name to 16 characters, and it refuses a name or an ID that another contact already has ("ID already exists", "The name already exists"). Deleting a contact shifts the later ones up, lowers the count and leaves the vacated entry as `0xFF` in the name and ID. The software leaves stale bytes after a short name's terminator; we zero-fill a name. A real radio's stale name bytes after the terminator are never read. We write only the name and the five ID bytes of an entry we change, and a count change, so the eleven trailing bytes are never touched.
 
 **Not settled.** A non-ASCII character in a name (typing an accented letter in the vendor software added nothing), and whether an empty name is refused or silently reverted: we refuse an empty name.
+
+## Digital emergency systems (block 0x10, from 0x000)
+
+Block `0x10` holds three unrelated things: the digital emergency systems from `0x000`, an analog emergency list (around `0x0AC`), and the encryption keys from `0x300`. This tool reads and writes only `0x000` to `0x09F`. The rest of the block is carried through a write unchanged, keys included, so a write of block `0x10` sends the whole page back exactly as the radio gave it.
+
+There is **no count byte**. Eight 20-byte entries start at `0x000`; an entry is in use when its 20 bytes are not all `0x00` and not all `0xFF`. The vendor software treats the used entries as a list: a new entry is created in the next slot, and deleting one moves the later entries up and fills the vacated slot with `0xFF`.
+
+| Offset | Size | Field |
+|---|---|---|
+| `+0x00` | 10 | Name, ASCII, zero-padded, at most 10 characters (a longer name is cut) |
+| `+0x0A` | 1 | Alarm type: 0 None, 1 Only Whistle, 2 Normal, 3 Secret, 4 Secret With Voice, 5 Alarm Whistle |
+| `+0x0B` | 1 | Alarm mode: 1 Emergency Alarm, 2 Alarm Call, 3 Emergency Call |
+| `+0x0C` | 2 | Revert channel, little-endian: 0 for none, otherwise the **absolute channel number** (1-based). Only digital channels are listed |
+| `+0x0E` | 1 | Retries, 1 to 15, stored as the number |
+| `+0x0F` | 1 | Not changed by any vendor control (5 by default). Never written |
+| `+0x10` | 1 | **HOT MIC duration**, 0 to 11 for 10 to 120 seconds: `(raw + 1) * 10` |
+| `+0x11` | 1 | Bit 0 is the **Auto Emergency Call** switch. Bits 7 to 1 carry data on a real radio (it holds `0xFF` where the vendor software writes `0x01`), so only bit 0 is changed |
+| `+0x12` | 1 | **Alarm Call Number**, 1 to 255, stored as the number |
+| `+0x13` | 1 | **RX Duration Time**, 0 to 11 for 10 to 120 seconds: `(raw + 1) * 10` |
+
+A new entry created in the vendor software is the name `Sys N`, type 0, mode 3, no revert channel, retries 5, `+0x0F` = 5, hot mic raw 0, flags 0, alarm call number 1, RX duration raw 0.
+
+**Mapped by changing one control at a time in the vendor software and comparing saved files.** The field names in the older protocol notes were shifted against the vendor software's labels: what those notes call "Emergency Calls Number" at `+0x10` is the vendor's HOT MIC Duration, and the old "RX Duration" at `+0x12` is the Alarm Call Number. Both mappings agree on the bytes; this page uses the vendor's labels. Which control the vendor software enables depends on the alarm type and mode (Retries only for the Emergency Alarm and Alarm Call modes, the others when an alarm type is chosen), but every value is stored whichever controls are enabled, and this tool does not enforce those rules.
+
+**Not settled.** The byte at `+0x0F`. The analog emergency list: the vendor software has no page for it, so its layout cannot be confirmed from saved files and this tool leaves it alone. The per-channel emergency fields (Emergency Indicator, Emergency Ack and the system a channel uses) are not edited yet.

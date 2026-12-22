@@ -184,6 +184,21 @@ export function docs(left: Doc, right: Doc): DiffResult {
     return m;
   };
   sections.push(compare("Analog Contacts", "analog_contacts", acItem(left), acItem(right), () => "Analog Contacts", (a, b) => fields(a, b, id, id)));
+  // Digital emergency systems: one item with a line per system
+  const deItem = (doc: Doc) => {
+    const m = new Map<string, Rec>(); const d = doc.digital_emergency as Rec | undefined;
+    if (d && Object.keys(d).length) {
+      const flat: Rec = {};
+      const t = (x: unknown) => (x === undefined || x === null ? "-" : String(x));
+      (Array.isArray(d.systems) ? d.systems : []).forEach((e: Rec, i: number) => {
+        flat[`system ${i + 1}`] = e.slot === "unused" ? "(unused slot)"
+          : `${t(e.name)}: ${t(e.alarm_type)}, ${t(e.alarm_mode)}, revert ${t(e.revert_channel)}, retries ${t(e.retries)}, hot mic ${t(e.hot_mic)}, calls ${t(e.alarm_call_number)}, rx ${t(e.rx_duration)}, auto ${t(e.auto_emergency_call)}`;
+      });
+      m.set("digital_emergency", flat);
+    }
+    return m;
+  };
+  sections.push(compare("Digital Emergency", "digital_emergency", deItem(left), deItem(right), () => "Digital Emergency", (a, b) => fields(a, b, id, id)));
   // APRS: one item with a line per differing setting; report channels are shown by channel name, like zone members
   const aprsItem = (doc: Doc) => { const m = new Map<string, Rec>(); const a = doc.aprs as Rec | undefined; if (a && Object.keys(a).length) m.set("aprs", a); return m; };
   const aprsResolve = (doc: Doc) => (k: string, v: unknown) => (k === "report_channels" && Array.isArray(v) ? v.map((n) => ((asInt(n) ?? 0) === 0 ? "current" : channelName(doc, n))) : v);

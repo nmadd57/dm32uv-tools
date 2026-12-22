@@ -80,6 +80,8 @@ export function removeChannels(doc: Doc, numbers: number[]): string[] {
   }
   const ap = doc.aprs as Doc | undefined;                        // APRS report channels: a removed channel becomes "current channel" (0)
   if (ap && Array.isArray(ap.report_channels)) ap.report_channels = (ap.report_channels as number[]).map((c) => (c ? (newnum.get(c) ?? 0) : 0));
+  const de = doc.digital_emergency as Doc | undefined;           // emergency revert channels: a removed channel becomes "none" (0)
+  if (de && Array.isArray(de.systems)) for (const e of de.systems as Doc[]) if (typeof e.revert_channel === "number" && e.revert_channel) e.revert_channel = newnum.get(e.revert_channel) ?? 0;
   renumber(doc);
   return removed;
 }

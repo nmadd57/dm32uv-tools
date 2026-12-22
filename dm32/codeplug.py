@@ -130,6 +130,12 @@ MD_COUNT, MD_CONTACTS, MD_CSIZE, MD_CMAX = 0xA90, 0xAA0, 20, 64
 MD_PERSONAL_MAX, MD_GROUP_MAX = 0xDEEE, 0xEEE
 MD_TYPES = {0: "private", 1: "group", 2: "all"}
 AC_BLOCK, AC_COUNT, AC_BASE, AC_SIZE, AC_MAX, AC_ID_MAX = 0x06, 0x1FF, 0x200, 32, 64, 99999
+# Digital emergency systems: block 0x10, 8 entries of 20 bytes from 0x000. The same block holds the analog emergency list (no editor in
+# the vendor software, layout unconfirmed) and the encryption keys (from 0x300): none of those bytes is ever read or written here.
+DE_BLOCK, DE_BASE, DE_SIZE, DE_MAX, DE_NAME = 0x10, 0x000, 20, 8, 10
+DE_KEYS = ("systems",)
+DE_ALARM_TYPES = {0: "none", 1: "only_whistle", 2: "normal", 3: "secret", 4: "secret_with_voice", 5: "alarm_whistle"}
+DE_ALARM_MODES = {1: "emergency_alarm", 2: "alarm_call", 3: "emergency_call"}
 AC_KEYS = ("contacts",)
 MD_KEYS = ("personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts")
 
@@ -1144,6 +1150,126 @@ class Codeplug:
             p[:] = saved
             raise
 
+    # ================================================================ Digital emergency systems
+    def _de_entry(self, p, i):
+        return bytes(p[DE_BASE + i * DE_SIZE:DE_BASE + (i + 1) * DE_SIZE])
+
+    def decode_digital_emergency(self):
+        """Digital emergency systems (block 0x10, 20-byte entries from 0x000, at most 8, no count byte: an entry is in use when its 20 bytes
+        are not all 0x00 or all 0xFF, and the list is the used entries from the first slot to the last used one)."""
+        if not self.img.has(DE_BLOCK):
+            return {}
+        p = bytes(self.img.page(DE_BLOCK))
+        used = [i for i in range(DE_MAX) if self._de_entry(p, i) not in (b"\x00" * DE_SIZE, b"\xff" * DE_SIZE)]
+        out = []
+        for i in range((used[-1] + 1) if used else 0):
+            e = self._de_entry(p, i)
+            if e in (b"\x00" * DE_SIZE, b"\xff" * DE_SIZE):       # a gap inside the list keeps its place, as an unused slot
+                out.append({"name": "", "alarm_type": "none", "alarm_mode": "emergency_call", "revert_channel": 0, "retries": 5,
+                            "hot_mic": 10, "alarm_call_number": 1, "rx_duration": 10, "auto_emergency_call": False, "slot": "unused"})
+                continue
+            t, m = e[0x0A], e[0x0B]
+            out.append({
+                "name": self._md_name(e[:DE_NAME]),
+                "alarm_type": DE_ALARM_TYPES.get(t, f"raw:{t}"),
+                "alarm_mode": DE_ALARM_MODES.get(m, f"raw:{m}"),
+                "revert_channel": e[0x0C] | (e[0x0D] << 8),
+                "retries": e[0x0E] if 1 <= e[0x0E] <= 15 else f"raw:{e[0x0E]}",
+                "hot_mic": (e[0x10] + 1) * 10 if e[0x10] <= 11 else f"raw:{e[0x10]}",
+                "alarm_call_number": e[0x12] if e[0x12] >= 1 else f"raw:{e[0x12]}",
+                "rx_duration": (e[0x13] + 1) * 10 if e[0x13] <= 11 else f"raw:{e[0x13]}",
+                "auto_emergency_call": bool(e[0x11] & 1),
+            })
+        return {"systems": out}
+
+    def apply_digital_emergency(self, doc):
+        """Make the emergency system list equal `doc`; only changed fields are written, a refused edit changes nothing."""
+        if not isinstance(doc, dict):
+            raise PlanError("digital_emergency must be an object")
+        extra = set(doc) - set(DE_KEYS)
+        if extra:
+            raise PlanError(f"digital_emergency: unknown field(s) {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(DE_BLOCK):
+            raise PlanError("this image has no emergency block (0x10)")
+        cur = self.decode_digital_emergency()["systems"]
+        v = doc["systems"]
+        for i, e in enumerate(v if isinstance(v, list) else []):        # 1 == True in Python: check the types before the unchanged shortcut
+            if isinstance(e, dict):
+                for f in ("revert_channel", "retries", "hot_mic", "alarm_call_number", "rx_duration"):
+                    if isinstance(e.get(f), bool):
+                        raise PlanError(f"digital_emergency: system {i + 1} {f.replace('_', ' ')} must be a whole number")
+                if "auto_emergency_call" in e and not isinstance(e["auto_emergency_call"], bool):
+                    raise PlanError(f"digital_emergency: system {i + 1} auto emergency call must be true or false")
+        if v == cur:
+            return
+        if not isinstance(v, list) or len(v) > DE_MAX:
+            raise PlanError(f"digital_emergency: systems needs 0 to {DE_MAX} entries")
+        nch = self.channel_count() if self.img.has(0x12) else 0
+        fields = ("name", "alarm_type", "alarm_mode", "revert_channel", "retries", "hot_mic", "alarm_call_number", "rx_duration", "auto_emergency_call")
+        p = self.img.page(DE_BLOCK)
+        saved = bytes(p)
+        try:
+            for i, e in enumerate(v):
+                if not isinstance(e, dict) or not set(fields) <= set(e) <= set(fields) | {"slot"}:
+                    raise PlanError(f"digital_emergency: system {i + 1} needs {', '.join(fields)}")
+                was = cur[i] if i < len(cur) else None
+                o = DE_BASE + i * DE_SIZE
+                fresh = was is None or was.get("slot") == "unused"
+                if fresh:                                # a new entry starts as the vendor software creates one
+                    p[o:o + DE_SIZE] = bytes(DE_NAME) + bytes([0, 3, 0, 0, 5, 5, 0, 0, 1, 0])
+                    p[o + 0x0A] = 0
+                for f in fields:
+                    if not fresh and e[f] == was[f] and type(e[f]) is type(was[f]):
+                        continue
+                    x = e[f]
+                    lab = f"digital_emergency: system {i + 1} {f.replace('_', ' ')}"
+                    if f == "name":
+                        if not isinstance(x, str) or not 1 <= len(x) <= DE_NAME or not all(0x20 <= ord(c) <= 0x7E for c in x):
+                            raise PlanError(f"{lab} must be 1 to {DE_NAME} printable ASCII characters")
+                        if any(j != i and isinstance(g, dict) and g.get("name") == x for j, g in enumerate(v)):
+                            raise PlanError(f"{lab} {x!r} is already used")
+                        p[o:o + DE_NAME] = x.encode("ascii").ljust(DE_NAME, b"\x00")
+                    elif f == "alarm_type":
+                        inv = {n: k for k, n in DE_ALARM_TYPES.items()}
+                        if x not in inv:
+                            raise PlanError(f"{lab} must be one of {', '.join(inv)}")
+                        p[o + 0x0A] = inv[x]
+                    elif f == "alarm_mode":
+                        inv = {n: k for k, n in DE_ALARM_MODES.items()}
+                        if x not in inv:
+                            raise PlanError(f"{lab} must be one of {', '.join(inv)}")
+                        p[o + 0x0B] = inv[x]
+                    elif f == "revert_channel":
+                        if isinstance(x, bool) or not isinstance(x, int) or not 0 <= x <= max(nch, 0):
+                            raise PlanError(f"{lab} must be 0 (none) or a channel number from 1 to {nch}")
+                        if x and self.decode_channels()[x - 1].get("mode") not in ("digital", "fixed_digital"):
+                            raise PlanError(f"{lab} must be a digital channel")
+                        p[o + 0x0C], p[o + 0x0D] = x & 0xFF, x >> 8
+                    elif f == "retries":
+                        if isinstance(x, bool) or not isinstance(x, int) or not 1 <= x <= 15:
+                            raise PlanError(f"{lab} must be a whole number from 1 to 15")
+                        p[o + 0x0E] = x
+                    elif f in ("hot_mic", "rx_duration"):
+                        if isinstance(x, bool) or not isinstance(x, int) or x % 10 or not 10 <= x <= 120:
+                            raise PlanError(f"{lab} must be 10 to 120 in steps of 10")
+                        p[o + (0x10 if f == "hot_mic" else 0x13)] = x // 10 - 1
+                    elif f == "alarm_call_number":
+                        if isinstance(x, bool) or not isinstance(x, int) or not 1 <= x <= 255:
+                            raise PlanError(f"{lab} must be a whole number from 1 to 255")
+                        p[o + 0x12] = x
+                    elif f == "auto_emergency_call":
+                        if not isinstance(x, bool):
+                            raise PlanError(f"{lab} must be true or false")
+                        p[o + 0x11] = (p[o + 0x11] & 0xFE) | int(x)        # bits 7-1 carry data on real radios: left alone
+            for i in range(len(v), len(cur)):            # a removed entry reads as never used: 0xFF over its 20 bytes
+                o = DE_BASE + i * DE_SIZE
+                p[o:o + DE_SIZE] = b"\xff" * DE_SIZE
+        except Exception:
+            p[:] = saved
+            raise
+
     # ================================================================ APRS
     def decode_aprs(self):
         """APRS settings; empty when the image has no settings block. Position fields are the text the radio stores."""
@@ -1912,6 +2038,7 @@ class Codeplug:
             "five_tone": self.decode_five_tone(),
             "mdc1200": self.decode_mdc1200(),
             "analog_contacts": self.decode_analog_contacts(),
+            "digital_emergency": self.decode_digital_emergency(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -1921,7 +2048,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -1963,6 +2090,8 @@ class Codeplug:
             self.apply_mdc1200(doc["mdc1200"])
         if "analog_contacts" in doc:
             self.apply_analog_contacts(doc["analog_contacts"])
+        if "digital_emergency" in doc:
+            self.apply_digital_emergency(doc["digital_emergency"])
         if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
             self.apply_aprs(doc["aprs"])
 
