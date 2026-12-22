@@ -162,6 +162,8 @@ class Codeplug(val img: Image) {
         const val MD_COUNT = 0xA90; const val MD_CONTACTS = 0xAA0; const val MD_CSIZE = 20; const val MD_CMAX = 64
         const val MD_PERSONAL_MAX = 0xDEEE; const val MD_GROUP_MAX = 0xEEE
         val MD_TYPES: Map<Int, String> = mapOf(0 to "private", 1 to "group", 2 to "all")
+        const val AC_BLOCK = 0x06; const val AC_COUNT = 0x1FF; const val AC_BASE = 0x200; const val AC_SIZE = 32; const val AC_MAX = 64; const val AC_ID_MAX = 99999
+        val AC_KEYS = listOf("contacts")
         val MD_KEYS = listOf("personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts")
 
         private val SIGNALING = mapOf(0 to "none", 1 to "dtmf", 2 to "two_tone", 3 to "five_tone", 4 to "mdc1200")
@@ -266,7 +268,7 @@ class Codeplug(val img: Image) {
         private val CH_KEYS = CH_FIELDS.map { it.key }.toSet()
         private val REF_KEYS = setOf("rx_group", "scan_list")
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -1460,6 +1462,73 @@ class Codeplug(val img: Image) {
         if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
     }
 
+    // ================================================================ Analog Contacts
+    /**
+     * The analog quick-call list (block 0x06, count at 0x1FF, 32-byte entries from 0x200): name[16], then the ID as up to five
+     * decimal digit bytes, most significant first, 0xFF padded. A stored ID that is not that shape reads as raw:HEX.
+     */
+    fun decodeAnalogContacts(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(AC_BLOCK)) return out
+        val p = img.page(AC_BLOCK)
+        val n = if (p[AC_COUNT] != 0xFF) p[AC_COUNT] else 0
+        val contacts = ArrayList<Any?>()
+        for (i in 0 until minOf(n, AC_MAX)) {
+            val o = AC_BASE + i * AC_SIZE
+            var k = 0
+            while (k < 5 && p[o + 16 + k] <= 9) k++
+            var value = 0
+            for (j in 0 until k) value = value * 10 + p[o + 16 + j]
+            var restFf = true
+            for (j in k until 5) if (p[o + 16 + j] != 0xFF) restFf = false
+            val ok = k > 0 && restFf && p[o + 16] != 0 && value >= 1
+            contacts.add(linkedMapOf<String, Any?>("name" to mdName(p, o),
+                "id" to (if (ok) value else "raw:" + (0 until 5).joinToString("") { "%02x".format(p[o + 16 + it]) })))
+        }
+        out["contacts"] = contacts
+        return out
+    }
+
+    /** Make the analog contact list equal `ac`; only changed entries are written and a refused edit changes nothing. */
+    fun applyAnalogContacts(ac: Map<String, Any?>) {
+        val extra = ac.keys - AC_KEYS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("analog_contacts: unknown field(s) ${extra.sorted()}")
+        if (ac.isEmpty()) return
+        if (!img.has(AC_BLOCK)) throw PlanError("this image has no analog contact block (0x06)")
+        val cur = decodeAnalogContacts()["contacts"].arr()
+        val v = ac["contacts"]
+        if (v is List<*> && v.any { it is Map<*, *> && it["id"] is Boolean }) throw PlanError("analog_contacts: an id must be a whole number from 1 to $AC_ID_MAX")
+        if (same(v, cur)) return
+        val list = v as? List<*>
+        if (list == null || list.size !in 1..AC_MAX) throw PlanError("analog_contacts: contacts needs 1 to $AC_MAX entries")
+        val src = img.page(AC_BLOCK)
+        val p = Page(src.bytes(), 0, Image.PAGE)
+        for ((i, e) in list.withIndex()) {
+            if (e !is Map<*, *> || e.keys != setOf("name", "id")) throw PlanError("analog_contacts: contact ${i + 1} needs name and id")
+            val was = if (i < cur.size) cur[i].obj() else null
+            if (was != null && same(e, was)) continue
+            val o = AC_BASE + i * AC_SIZE
+            if (was == null || e["name"] != was["name"]) {
+                val n = e["name"]
+                if (n !is String || n.length !in 1..16 || n.any { it.code !in 0x20..0x7E }) throw PlanError("analog_contacts: contact ${i + 1} name must be 1 to 16 printable ASCII characters")
+                if (list.withIndex().any { (j, f) -> j != i && f is Map<*, *> && f["name"] == n }) throw PlanError("analog_contacts: contact ${i + 1} name '$n' is already used")
+                val nb = ByteArray(16)
+                for ((j, ch) in n.withIndex()) nb[j] = ch.code.toByte()
+                p.put(o, nb)
+            }
+            if (was == null || !same(e["id"], was["id"])) {
+                val cid = if (isInt(e["id"])) asInt(e["id"]) else null
+                if (cid == null || cid !in 1..AC_ID_MAX) throw PlanError("analog_contacts: contact ${i + 1} id must be a whole number from 1 to $AC_ID_MAX")
+                if (list.withIndex().any { (j, f) -> j != i && f is Map<*, *> && isInt(f["id"]) && asInt(f["id"]) == cid }) throw PlanError("analog_contacts: contact ${i + 1} id $cid is already used")
+                val digits = cid.toString()
+                p.put(o + 16, ByteArray(5) { k -> if (k < digits.length) (digits[k] - '0').toByte() else 0xFF.toByte() })
+            }
+        }
+        if (list.size < cur.size) for (i in list.size until cur.size) p.put(AC_BASE + i * AC_SIZE, ByteArray(21) { 0xFF.toByte() })
+        if (list.size != cur.size) p[AC_COUNT] = list.size
+        if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
+    }
+
     // ================================================================ APRS
     /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
     fun decodeAprs(): Doc {
@@ -1834,6 +1903,7 @@ class Codeplug(val img: Image) {
         doc["two_tone"] = decodeTwoTone()
         doc["five_tone"] = decodeFiveTone()
         doc["mdc1200"] = decodeMdc1200()
+        doc["analog_contacts"] = decodeAnalogContacts()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -1866,6 +1936,7 @@ class Codeplug(val img: Image) {
         if ("two_tone" in doc) applyTwoTone(doc["two_tone"].obj())
         if ("five_tone" in doc) applyFiveTone(doc["five_tone"].obj())
         if ("mdc1200" in doc) applyMdc1200(doc["mdc1200"].obj())
+        if ("analog_contacts" in doc) applyAnalogContacts(doc["analog_contacts"].obj())
         if ("aprs" in doc) applyAprs(doc["aprs"].obj())      // last: report channels refer to channel numbers, so the channel list must be final
     }
 

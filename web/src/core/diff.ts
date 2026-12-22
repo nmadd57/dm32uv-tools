@@ -172,6 +172,18 @@ export function docs(left: Doc, right: Doc): DiffResult {
     return m;
   };
   sections.push(compare("MDC1200", "mdc1200", mdItem(left), mdItem(right), () => "MDC1200", (a, b) => fields(a, b, id, id)));
+  // Analog Contacts: one item with a line per contact
+  const acItem = (doc: Doc) => {
+    const m = new Map<string, Rec>(); const d = doc.analog_contacts as Rec | undefined;
+    if (d && Object.keys(d).length) {
+      const flat: Rec = {};
+      const t = (x: unknown) => (x === undefined || x === null ? "-" : String(x));
+      (Array.isArray(d.contacts) ? d.contacts : []).forEach((e: Rec, i: number) => { flat[`contact ${i + 1}`] = `${t(e.name)}: ${t(e.id)}`; });
+      m.set("analog_contacts", flat);
+    }
+    return m;
+  };
+  sections.push(compare("Analog Contacts", "analog_contacts", acItem(left), acItem(right), () => "Analog Contacts", (a, b) => fields(a, b, id, id)));
   // APRS: one item with a line per differing setting; report channels are shown by channel name, like zone members
   const aprsItem = (doc: Doc) => { const m = new Map<string, Rec>(); const a = doc.aprs as Rec | undefined; if (a && Object.keys(a).length) m.set("aprs", a); return m; };
   const aprsResolve = (doc: Doc) => (k: string, v: unknown) => (k === "report_channels" && Array.isArray(v) ? v.map((n) => ((asInt(n) ?? 0) === 0 ? "current" : channelName(doc, n))) : v);

@@ -109,7 +109,6 @@ git-ignored `.private-terms` file, to run before publishing anything.
 ## Not done yet
 
 See `docs/site/cps-features.md` for the full map of what the vendor software edits and what we cover.
-Missing: the Analog Call key table, the Analog Contacts
-list, Five Tone side tone and first delay time (they share a byte), the DTMF Special Call code, emergency systems, encryption keys, CSV for scan lists and talk groups, and the
+Missing: the Analog Call key table, Five Tone side tone and first delay time (they share a byte), the DTMF Special Call code, emergency systems, encryption keys, CSV for scan lists and talk groups, and the
 contact list's flag byte and its "packed" variant. Firmware flashing is shelved. The apps' USB layer and camera scanning could not be tested without
 hardware: treat the first real write from a phone as unverified, and keep a backup.

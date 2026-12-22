@@ -102,6 +102,14 @@ def _mdc1200(doc):
     return d
 
 
+# ------------------------------------------------------------------ Analog Contacts
+def _analog_contacts(doc):
+    d = doc.get("analog_contacts")
+    if not d:
+        raise PlanError("this image has no analog contact block (0x06)")
+    return d
+
+
 # ------------------------------------------------------------------ APRS
 def _aprs(doc):
     a = doc.get("aprs")

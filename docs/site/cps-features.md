@@ -37,8 +37,7 @@ How to read the status column:
 | Two Tone | Timing, tone frequencies A to D, decode table and up to 32 encode entries | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio. The vendor list's "Long A to C" decode formats are not supported |
 | Five Tone | Self ID, decode standard and response, timing, eight message codes, PTT ID start and end, 32 special calls | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio. Side tone and first delay time are not editable: the vendor software stores both in one byte and it is not known which is which |
 | MDC1200 | Personal and group ID, PTT beep tone and ID decode, pre-carrier, bit sync, auto reset and PTT ID pause, a table of 1 to 64 contacts (private, group or all-call) | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio. Called "BDC1200" in the vendor menus |
-| Analog Contacts | The analog quick-call contact list | Not yet |
-| Analog contacts | Names for analog calls | Not yet |
+| Analog Contacts | The analog quick-call list: 1 to 64 contacts, each a name (1 to 16 plain characters) and a number (1 to 99999), unique among the contacts | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio |
 
 ## Tools menu
 
@@ -66,7 +65,7 @@ How to read the status column:
 
 The best value for the effort, roughly in order:
 
-1. **The Analog Contacts list,** the last analog signalling table.
+1. **Emergency systems and the Analog Call key table.**
 2. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
 
 Call recordings and the voice and font download are only worth attempting after capturing the vendor software's serial traffic for them. See [methodology](#/docs/methodology).

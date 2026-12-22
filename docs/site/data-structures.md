@@ -200,3 +200,16 @@ MDC1200 shares block `0x06` with DTMF. The vendor software calls it "BDC1200" in
 A **contact** entry is a 16-byte ASCII name (zero-terminated when shorter than 16, with no terminator when exactly 16), the ID as a little-endian 16-bit value, one padding byte and a type byte (0 private, 1 group, 2 all). A private ID is 0001 to DEEE (typed as four hex digits; the vendor software resets it to 0001 when a contact changes to private). A group ID is `Exxx`, so E000 to EFFF: the first digit is fixed, and typing `F123` gives `E123`. An all-call is always `EFFF` and its ID cannot be edited. The vendor software leaves stale bytes after a short name's terminator and writes `00 E0 FF 00` into the entry it vacates when a contact is deleted; we zero-fill a name and blank vacated entries the way we do for the other lists.
 
 **Not settled.** The settings group ID accepts up to EEE while a group contact's ID accepts up to EFFF; the cause is not known. The upper bits of `0xA25` and the padding byte of a contact entry are not understood and are left alone.
+
+## Analog Contacts (block 0x06, from 0x200)
+
+The analog quick-call list shares block `0x06` with DTMF and MDC1200. Mapped offline: contacts were added, edited and deleted in the vendor software's Analog Contacts page and the saved files compared page by page. Only page `0xE` (block `0x06`) changed, and only between `0x1FF` and `0x9FF`.
+
+| Offset | Size | Meaning |
+|---|---|---|
+| `0x1FF` | 1 | Contact count, 1 to 64 (the vendor software will not delete the last contact). This settles the spec's open question about this byte: it counts these contacts, not talk groups |
+| `0x200` | 32 each | Contact entries, up to 64, so the list ends at `0x9FF` |
+
+A **contact** entry is a 16-byte ASCII name (zero-terminated when shorter than 16, with no terminator when exactly 16), then the ID as five bytes holding one decimal digit each, most significant digit first, padded with `0xFF` (so 7 is `07 ff ff ff ff`, and 12345 is `01 02 03 04 05`), then eleven bytes the vendor software leaves at `0xFF` and the radio holds at `0x00`. The vendor software limits the ID to 1 to 99999 (typing 0 gives 1), the name to 16 characters, and it refuses a name or an ID that another contact already has ("ID already exists", "The name already exists"). Deleting a contact shifts the later ones up, lowers the count and leaves the vacated entry as `0xFF` in the name and ID. The software leaves stale bytes after a short name's terminator; we zero-fill a name. A real radio's stale name bytes after the terminator are never read. We write only the name and the five ID bytes of an entry we change, and a count change, so the eleven trailing bytes are never touched.
+
+**Not settled.** A non-ASCII character in a name (typing an accented letter in the vendor software added nothing), and whether an empty name is refused or silently reverted: we refuse an empty name.

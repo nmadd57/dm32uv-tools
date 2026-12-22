@@ -197,6 +197,14 @@ object Diff {
                 m["mdc1200"] = flat
             } }
         sections.add(compare("MDC1200", "mdc1200", mdItem(left), mdItem(right), { _, _ -> "MDC1200" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
+        // Analog Contacts: one item with a line per contact
+        fun acItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["analog_contacts"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { d ->
+                val flat = LinkedHashMap<String, Any?>()
+                ((d["contacts"] as? List<*>) ?: emptyList<Any?>()).forEachIndexed { i, e -> (e as? Map<*, *>)?.let { flat["contact ${i + 1}"] = "${tt(e["name"])}: ${tt(e["id"])}" } }
+                m["analog_contacts"] = flat
+            } }
+        sections.add(compare("Analog Contacts", "analog_contacts", acItem(left), acItem(right), { _, _ -> "Analog Contacts" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
         // APRS: one item with a line per differing setting
         fun aprsItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
             (doc["aprs"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { m["aprs"] = it.obj() } }

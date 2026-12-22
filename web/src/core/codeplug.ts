@@ -55,6 +55,8 @@ export const DT_KEYS = ["side_tone", "pre_carrier", "first_digit", "send_duratio
 export const MD_BLOCK = 0x06, MD_PERSONAL = 0xa20, MD_GROUP = 0xa22, MD_PRE = 0xa24, MD_FLAGS = 0xa25, MD_SYNC = 0xa26, MD_RESET = 0xa27, MD_PAUSE = 0xa28;
 export const MD_COUNT = 0xa90, MD_CONTACTS = 0xaa0, MD_CSIZE = 20, MD_CMAX = 64, MD_PERSONAL_MAX = 0xdeee, MD_GROUP_MAX = 0xeee;
 export const MD_TYPES = new Map<number, string>([[0, "private"], [1, "group"], [2, "all"]]);
+export const AC_BLOCK = 0x06, AC_COUNT = 0x1ff, AC_BASE = 0x200, AC_SIZE = 32, AC_MAX = 64, AC_ID_MAX = 99999;
+export const AC_KEYS = ["contacts"];
 export const MD_KEYS = ["personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts"];
 // Two Tone (block 0x03; layout mapped offline against the vendor software, see docs/site/data-structures.md)
 export const TT_BLOCK = 0x03, TT_COUNT = 0x001, TT_FLAGS = 0x03f, TT_RESET = 0x040, TT_DEC = 0x041, TT_ENC = 0x220, TT_ENC_SIZE = 40, TT_ENC_MAX = 32;
@@ -175,7 +177,7 @@ const CH_FIELDS: ChField[] = [
 const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -1160,6 +1162,68 @@ export class Codeplug {
     if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
   }
 
+  // ================================================================ Analog Contacts
+  /** The analog quick-call list (block 0x06, count at 0x1FF, 32-byte entries from 0x200): name[16], then the ID as up to five
+   *  decimal digit bytes, most significant first, 0xFF padded. A stored ID that is not that shape reads as raw:HEX. */
+  decodeAnalogContacts(): Doc {
+    if (!this.img.has(AC_BLOCK)) return {};
+    const p = this.img.page(AC_BLOCK);
+    const n = p.get(AC_COUNT) !== 0xff ? p.get(AC_COUNT) : 0;
+    const contacts = Array.from({ length: Math.min(n, AC_MAX) }, (_, i) => {
+      const o = AC_BASE + i * AC_SIZE;
+      let k = 0;
+      while (k < 5 && p.get(o + 16 + k) <= 9) k++;
+      let value = 0;
+      for (let j = 0; j < k; j++) value = value * 10 + p.get(o + 16 + j);
+      let restFf = true;
+      for (let j = k; j < 5; j++) if (p.get(o + 16 + j) !== 0xff) restFf = false;
+      const ok = k > 0 && restFf && p.get(o + 16) !== 0 && value >= 1;
+      return { name: this.mdName(p, o), id: ok ? value : `raw:${Array.from({ length: 5 }, (_, j) => p.get(o + 16 + j).toString(16).padStart(2, "0")).join("")}` };
+    });
+    return { contacts };
+  }
+
+  /** Make the analog contact list equal `ac`; only changed entries are written and a refused edit changes nothing. */
+  applyAnalogContacts(ac: Doc) {
+    const extra = Object.keys(ac).filter((k) => !AC_KEYS.includes(k));
+    if (extra.length) throw new PlanError(`analog_contacts: unknown field(s) ${JSON.stringify(extra.sort())}`);
+    if (Object.keys(ac).length === 0) return;
+    if (!this.img.has(AC_BLOCK)) throw new PlanError("this image has no analog contact block (0x06)");
+    const cur = this.decodeAnalogContacts().contacts as Doc[];
+    const v = ac.contacts;
+    if (Array.isArray(v) && v.some((e) => e !== null && typeof e === "object" && typeof (e as Doc).id === "boolean")) throw new PlanError(`analog_contacts: an id must be a whole number from 1 to ${AC_ID_MAX}`);
+    if (same(v, cur)) return;
+    if (!Array.isArray(v) || v.length < 1 || v.length > AC_MAX) throw new PlanError(`analog_contacts: contacts needs 1 to ${AC_MAX} entries`);
+    const src = this.img.page(AC_BLOCK);
+    const p = new Page(src.bytes(), 0, PAGE);
+    const isObj = (e: unknown): e is Doc => e !== null && typeof e === "object" && !Array.isArray(e);
+    v.forEach((e, i) => {
+      if (!isObj(e) || Object.keys(e).length !== 2 || !has(e, "name") || !has(e, "id")) throw new PlanError(`analog_contacts: contact ${i + 1} needs name and id`);
+      const was = i < cur.length ? cur[i] : null;
+      if (was && same(e, was)) return;
+      const o = AC_BASE + i * AC_SIZE;
+      if (!was || e.name !== was.name) {
+        const n = e.name;
+        if (typeof n !== "string" || n.length < 1 || n.length > 16 || Array.from(n).some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) > 0x7e || ch.length !== 1))
+          throw new PlanError(`analog_contacts: contact ${i + 1} name must be 1 to 16 printable ASCII characters`);
+        if (v.some((f, j) => j !== i && isObj(f) && f.name === n)) throw new PlanError(`analog_contacts: contact ${i + 1} name '${n}' is already used`);
+        const nb = new Uint8Array(16);
+        for (let j = 0; j < n.length; j++) nb[j] = n.charCodeAt(j);
+        p.put(o, nb);
+      }
+      if (!was || !same(e.id, was.id)) {
+        const cid = e.id;
+        if (!isInt(cid) || cid < 1 || cid > AC_ID_MAX) throw new PlanError(`analog_contacts: contact ${i + 1} id must be a whole number from 1 to ${AC_ID_MAX}`);
+        if (v.some((f, j) => j !== i && isObj(f) && f.id === cid)) throw new PlanError(`analog_contacts: contact ${i + 1} id ${cid} is already used`);
+        const digits = String(cid);
+        p.put(o + 16, Uint8Array.from({ length: 5 }, (_, k) => (k < digits.length ? digits.charCodeAt(k) - 48 : 0xff)));
+      }
+    });
+    if (v.length < cur.length) for (let i = v.length; i < cur.length; i++) p.put(AC_BASE + i * AC_SIZE, new Uint8Array(21).fill(0xff));
+    if (v.length !== cur.length) p.set(AC_COUNT, v.length);
+    if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
+  }
+
   // ================================================================ APRS
   /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
   decodeAprs(): Doc {
@@ -1634,6 +1698,7 @@ export class Codeplug {
       two_tone: this.decodeTwoTone(),
       five_tone: this.decodeFiveTone(),
       mdc1200: this.decodeMdc1200(),
+      analog_contacts: this.decodeAnalogContacts(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -1666,6 +1731,7 @@ export class Codeplug {
     if (has(doc, "two_tone")) this.applyTwoTone(obj(doc.two_tone));
     if (has(doc, "five_tone")) this.applyFiveTone(obj(doc.five_tone));
     if (has(doc, "mdc1200")) this.applyMdc1200(obj(doc.mdc1200));
+    if (has(doc, "analog_contacts")) this.applyAnalogContacts(obj(doc.analog_contacts));
     if (has(doc, "aprs")) this.applyAprs(obj(doc.aprs));   // last: report channels refer to channel numbers, so the channel list must be final
   }
 

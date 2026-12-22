@@ -47,6 +47,10 @@ The **One-key operation** group at the bottom of the Settings tab has a group fo
 
 The collapsible **VFO A / VFO B** group at the top of the Channels tab lists the radio's two free-tuning channels. Tap one to change its mode (analog or digital), RX and TX frequency, tones, power and bandwidth. A VFO has no name, and the talk group of a digital VFO is set on the radio, not here. A blank TX frequency means no transmit. Switching a VFO to digital resets its color code to 1 and its time slot to TS1. VFO edits go through Review & write like any other edit, and the top-bar Undo reverts them.
 
+### Analog Contacts
+
+The collapsible **Analog Contacts** group on the Settings tab sits below MDC1200. A nested **Contacts** group holds 1 to 64 contacts, each with a name of up to 16 plain characters and a number from 1 to 99999. Names must differ from each other and so must numbers; a duplicate shows a message and is not applied. **Add contact** picks the next free number and a new name, and **Remove** asks first and keeps at least one contact. A number the radio holds that this app does not recognise is shown as it is and kept unless you change it. Edits show in Review & write and the top-bar Undo reverts them.
+
 ### MDC1200
 
 The collapsible **MDC1200** group on the Settings tab sits below Five Tone (the vendor software calls it BDC1200). It holds the personal ID (four hex digits, 0001 to DEEE) and the group ID (three hex digits, 000 to EEE), both shown in capitals, the PTT beep tone and PTT ID decode switches, and the pre-carrier, bit sync length, auto reset and PTT ID pause lists. A nested **Contacts** group holds 1 to 64 contacts, each with a name of up to 16 plain characters, a type (private, group or all) and an ID. Changing a contact's type puts in the usual ID for it (0001, E001 or EFFF), an all-call's ID is fixed at EFFF, and **Add contact** picks the next free group ID. Values the radio holds that the vendor software cannot produce show as "(radio value N)" and are kept unless you change that field. Edits show in Review & write and the top-bar Undo reverts them.

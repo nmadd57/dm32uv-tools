@@ -5,6 +5,7 @@ import { edit, useStore } from "../store";
 import { AprsGroup } from "./aprs";
 import { DtmfGroup } from "./dtmf";
 import { FiveToneGroup } from "./fivetone";
+import { AnalogContactsGroup } from "./analogcontacts";
 import { Mdc1200Group } from "./mdc1200";
 import { TwoToneGroup } from "./twotone";
 import { Draft, numNorm, whole } from "./inline";
@@ -36,6 +37,7 @@ export function Settings() {
       <TwoToneGroup />
       <FiveToneGroup />
       <Mdc1200Group />
+      <AnalogContactsGroup />
       {other.length > 0 && <Group title="Other" sub="settings this app does not group yet">{other.map(control)}</Group>}
     </div>
   );

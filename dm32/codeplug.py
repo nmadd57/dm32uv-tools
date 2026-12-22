@@ -129,6 +129,8 @@ MD_BLOCK, MD_PERSONAL, MD_GROUP, MD_PRE, MD_FLAGS, MD_SYNC, MD_RESET, MD_PAUSE =
 MD_COUNT, MD_CONTACTS, MD_CSIZE, MD_CMAX = 0xA90, 0xAA0, 20, 64
 MD_PERSONAL_MAX, MD_GROUP_MAX = 0xDEEE, 0xEEE
 MD_TYPES = {0: "private", 1: "group", 2: "all"}
+AC_BLOCK, AC_COUNT, AC_BASE, AC_SIZE, AC_MAX, AC_ID_MAX = 0x06, 0x1FF, 0x200, 32, 64, 99999
+AC_KEYS = ("contacts",)
 MD_KEYS = ("personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts")
 
 SIGNALING = {0: "none", 1: "dtmf", 2: "two_tone", 3: "five_tone", 4: "mdc1200"}
@@ -1067,6 +1069,81 @@ class Codeplug:
             p[:] = saved
             raise
 
+    # ================================================================ Analog Contacts
+    def decode_analog_contacts(self):
+        """The analog quick-call list (block 0x06, count at 0x1FF, 32-byte entries from 0x200): name[16], then the ID as up to
+        five decimal digit bytes, most significant first, 0xFF padded. A stored ID that is not that shape reads as raw:HEX."""
+        if not self.img.has(AC_BLOCK):
+            return {}
+        p = bytes(self.img.page(AC_BLOCK))
+        n = p[AC_COUNT] if p[AC_COUNT] != 0xFF else 0
+        out = []
+        for i in range(min(n, AC_MAX)):
+            o = AC_BASE + i * AC_SIZE
+            digits = []
+            for b in p[o + 16:o + 21]:
+                if b > 9:
+                    break
+                digits.append(b)
+            rest = p[o + 16 + len(digits):o + 21]
+            value = int("".join(map(str, digits))) if digits else 0
+            ok = digits and all(b == 0xFF for b in rest) and digits[0] != 0 and value >= 1
+            out.append({"name": self._md_name(p[o:o + 16]), "id": value if ok else f"raw:{p[o + 16:o + 21].hex()}"})
+        return {"contacts": out}
+
+    def apply_analog_contacts(self, doc):
+        """Make the analog contact list equal `doc`; only changed entries are written, a refused edit changes nothing."""
+        if not isinstance(doc, dict):
+            raise PlanError("analog_contacts must be an object")
+        extra = set(doc) - set(AC_KEYS)
+        if extra:
+            raise PlanError(f"analog_contacts: unknown field(s) {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(AC_BLOCK):
+            raise PlanError("this image has no analog contact block (0x06)")
+        cur = self.decode_analog_contacts()["contacts"]
+        v = doc["contacts"]
+        if isinstance(v, list) and any(isinstance(e, dict) and isinstance(e.get("id"), bool) for e in v):
+            raise PlanError(f"analog_contacts: an id must be a whole number from 1 to {AC_ID_MAX}")
+        if v == cur:
+            return
+        if not isinstance(v, list) or not 1 <= len(v) <= AC_MAX:
+            raise PlanError(f"analog_contacts: contacts needs 1 to {AC_MAX} entries")
+        p = self.img.page(AC_BLOCK)
+        saved = bytes(p)
+        try:
+            for i, e in enumerate(v):
+                if not isinstance(e, dict) or set(e) != {"name", "id"}:
+                    raise PlanError(f"analog_contacts: contact {i + 1} needs name and id")
+                was = cur[i] if i < len(cur) else None
+                if was is not None and _same(e, was):
+                    continue
+                o = AC_BASE + i * AC_SIZE
+                if was is None or e["name"] != was["name"]:
+                    n = e["name"]
+                    if not isinstance(n, str) or not 1 <= len(n) <= 16 or not all(0x20 <= ord(c) <= 0x7E for c in n):
+                        raise PlanError(f"analog_contacts: contact {i + 1} name must be 1 to 16 printable ASCII characters")
+                    if any(j != i and isinstance(f, dict) and f.get("name") == n for j, f in enumerate(v)):
+                        raise PlanError(f"analog_contacts: contact {i + 1} name {n!r} is already used")
+                    p[o:o + 16] = n.encode("ascii").ljust(16, b"\x00")
+                if was is None or e["id"] != was["id"] or isinstance(e["id"], bool):
+                    cid = e["id"]
+                    if isinstance(cid, bool) or not isinstance(cid, int) or not 1 <= cid <= AC_ID_MAX:
+                        raise PlanError(f"analog_contacts: contact {i + 1} id must be a whole number from 1 to {AC_ID_MAX}")
+                    if any(j != i and isinstance(f, dict) and f.get("id") == cid for j, f in enumerate(v)):
+                        raise PlanError(f"analog_contacts: contact {i + 1} id {cid} is already used")
+                    p[o + 16:o + 21] = bytes(int(c) for c in str(cid)).ljust(5, b"\xff")
+            if len(v) < len(cur):                       # a removed entry reads as never used: all 0xFF in name and id
+                for i in range(len(v), len(cur)):
+                    o = AC_BASE + i * AC_SIZE
+                    p[o:o + 21] = b"\xff" * 21
+            if len(v) != len(cur):
+                p[AC_COUNT] = len(v)
+        except Exception:
+            p[:] = saved
+            raise
+
     # ================================================================ APRS
     def decode_aprs(self):
         """APRS settings; empty when the image has no settings block. Position fields are the text the radio stores."""
@@ -1834,6 +1911,7 @@ class Codeplug:
             "two_tone": self.decode_two_tone(),
             "five_tone": self.decode_five_tone(),
             "mdc1200": self.decode_mdc1200(),
+            "analog_contacts": self.decode_analog_contacts(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -1843,7 +1921,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -1883,6 +1961,8 @@ class Codeplug:
             self.apply_five_tone(doc["five_tone"])
         if "mdc1200" in doc:
             self.apply_mdc1200(doc["mdc1200"])
+        if "analog_contacts" in doc:
+            self.apply_analog_contacts(doc["analog_contacts"])
         if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
             self.apply_aprs(doc["aprs"])
 

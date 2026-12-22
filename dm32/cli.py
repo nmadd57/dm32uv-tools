@@ -19,7 +19,7 @@ from .codeplug import Codeplug, PlanError, SPEC_NOTES
 from .codec import CodecError
 from .image import Image, ImageError, SENTINEL
 from .link import Radio, LinkError
-from . import bands, contacts, csvlists, ops, share, transfer, vault
+from . import bands, codeplug, contacts, csvlists, ops, share, transfer, vault
 from .transfer import write_pages
 
 # Logical block ids this tool is allowed to write. Calibration (0x02) and anything
@@ -430,6 +430,43 @@ def cmd_md_set(a):
             del x["contacts"][n - 1]
         return x
     _md_show(edit(a, go))
+
+
+def _ac_show(x):
+    for i, c in enumerate(x["contacts"], 1):
+        print(f"  contact {i:2d}: {c['name'] or '-':16s} {c['id']}")
+    print(f"{len(x['contacts'])} of {codeplug.AC_MAX} contacts")
+
+
+def cmd_ac_show(a):
+    x = Codeplug(load(a.image)).decode_analog_contacts()
+    if not x:
+        sys.exit("error: this image has no analog contact block (0x06)")
+    _ac_show(x)
+
+
+def cmd_ac_set(a):
+    """Analog contact list."""
+    def go(d):
+        x = ops._analog_contacts(d)
+        if not (a.contact or a.contact_rm):
+            sys.exit("error: nothing to change (see dm32 analog-contacts set --help)")
+        for item in a.contact or []:
+            n, _, rest = item.partition("=")
+            name, _, cid = rest.rpartition(",")
+            if not (n.isdigit() and "=" in item and "," in rest and cid.isdigit() and 1 <= int(n) <= len(x["contacts"]) + 1):
+                sys.exit(f"error: --contact takes N=NAME,ID with N 1..{len(x['contacts']) + 1} and a whole-number ID, not {item!r}")
+            e = {"name": name, "id": int(cid)}
+            if int(n) == len(x["contacts"]) + 1:
+                x["contacts"].append(e)
+            else:
+                x["contacts"][int(n) - 1] = e
+        for n in sorted(set(a.contact_rm or []), reverse=True):
+            if not 1 <= n <= len(x["contacts"]):
+                sys.exit(f"error: there is no contact {n}")
+            del x["contacts"][n - 1]
+        return x
+    _ac_show(edit(a, go))
 
 
 def cmd_aprs_show(a):
@@ -1327,6 +1364,12 @@ def main(argv=None):
     s.add_argument("--contact", action="append", metavar="N=NAME,TYPE,ID", help="set contact N (1..64, the next free number adds one); TYPE private (ID 0001-DEEE), group (E000-EFFF) or all (EFFF); repeatable")
     s.add_argument("--contact-rm", action="append", type=int, metavar="N", help="remove contact N (at least one must remain); repeatable")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_md_set)
+    ac = sub.add_parser("analog-contacts", help="the analog quick-call contact list (name and ID)").add_subparsers(dest="accmd", required=True)
+    s = ac.add_parser("show", help="print the analog contacts"); s.add_argument("image"); s.set_defaults(f=cmd_ac_show)
+    s = ac.add_parser("set", help="change the analog contacts (dry run unless -o)"); s.add_argument("image")
+    s.add_argument("--contact", action="append", metavar="N=NAME,ID", help="set contact N (1..64, the next free number adds one); NAME 1-16 printable ASCII characters, ID 1 to 99999; names and IDs must be unique; repeatable")
+    s.add_argument("--contact-rm", action="append", type=int, metavar="N", help="remove contact N (at least one must remain); repeatable")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_ac_set)
     apr = sub.add_parser("aprs", help="APRS beacon, position and digital report settings").add_subparsers(dest="apcmd", required=True)
     s = apr.add_parser("show", help="print the APRS settings"); s.add_argument("image"); s.set_defaults(f=cmd_aprs_show)
     s = apr.add_parser("set", help="change APRS settings (dry run unless -o)"); s.add_argument("image")

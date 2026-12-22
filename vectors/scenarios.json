@@ -14659,6 +14659,1271 @@
      }
     }
    ]
+  },
+  {
+   "name": "ac_vendor_example",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Zed",
+        "id": 7
+       },
+       {
+        "name": "ABCDEFGHIJKLMNOP",
+        "id": 12345
+       },
+       {
+        "name": "ZYXWVUTSRQPONMLK",
+        "id": 98765
+       },
+       {
+        "name": "AContacts 4",
+        "id": 1
+       },
+       {
+        "name": "AContacts 5",
+        "id": 99999
+       },
+       {
+        "name": "AContacts 6",
+        "id": 65535
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_0_1",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 1
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_1_2",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 2
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_2_9",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 9
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_3_10",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 10
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_4_99",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_5_100",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 100
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_6_999",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_7_1000",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 1000
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_8_9999",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 9999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_9_10000",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 10000
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_10_12345",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 12345
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_11_65535",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 65535
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_12_65536",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 65536
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_13_99998",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99998
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_id_14_99999",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_name_0",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "A",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_name_1",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Zed",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_name_2",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "ABCDEFGHIJKLMNOP",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_name_3",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "A B,-z_/#~",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_name_4",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": " lead",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_name_5",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "trail ",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_name_6",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "xxxxxxxxxxxxxxxx",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_add_one",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       },
+       {
+        "name": "Added",
+        "id": 5
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_add_max_id",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       },
+       {
+        "name": "Added",
+        "id": 99998
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_add_to_sixty_four",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       },
+       {
+        "name": "Filler 0",
+        "id": 1000
+       },
+       {
+        "name": "Filler 1",
+        "id": 1001
+       },
+       {
+        "name": "Filler 2",
+        "id": 1002
+       },
+       {
+        "name": "Filler 3",
+        "id": 1003
+       },
+       {
+        "name": "Filler 4",
+        "id": 1004
+       },
+       {
+        "name": "Filler 5",
+        "id": 1005
+       },
+       {
+        "name": "Filler 6",
+        "id": 1006
+       },
+       {
+        "name": "Filler 7",
+        "id": 1007
+       },
+       {
+        "name": "Filler 8",
+        "id": 1008
+       },
+       {
+        "name": "Filler 9",
+        "id": 1009
+       },
+       {
+        "name": "Filler 10",
+        "id": 1010
+       },
+       {
+        "name": "Filler 11",
+        "id": 1011
+       },
+       {
+        "name": "Filler 12",
+        "id": 1012
+       },
+       {
+        "name": "Filler 13",
+        "id": 1013
+       },
+       {
+        "name": "Filler 14",
+        "id": 1014
+       },
+       {
+        "name": "Filler 15",
+        "id": 1015
+       },
+       {
+        "name": "Filler 16",
+        "id": 1016
+       },
+       {
+        "name": "Filler 17",
+        "id": 1017
+       },
+       {
+        "name": "Filler 18",
+        "id": 1018
+       },
+       {
+        "name": "Filler 19",
+        "id": 1019
+       },
+       {
+        "name": "Filler 20",
+        "id": 1020
+       },
+       {
+        "name": "Filler 21",
+        "id": 1021
+       },
+       {
+        "name": "Filler 22",
+        "id": 1022
+       },
+       {
+        "name": "Filler 23",
+        "id": 1023
+       },
+       {
+        "name": "Filler 24",
+        "id": 1024
+       },
+       {
+        "name": "Filler 25",
+        "id": 1025
+       },
+       {
+        "name": "Filler 26",
+        "id": 1026
+       },
+       {
+        "name": "Filler 27",
+        "id": 1027
+       },
+       {
+        "name": "Filler 28",
+        "id": 1028
+       },
+       {
+        "name": "Filler 29",
+        "id": 1029
+       },
+       {
+        "name": "Filler 30",
+        "id": 1030
+       },
+       {
+        "name": "Filler 31",
+        "id": 1031
+       },
+       {
+        "name": "Filler 32",
+        "id": 1032
+       },
+       {
+        "name": "Filler 33",
+        "id": 1033
+       },
+       {
+        "name": "Filler 34",
+        "id": 1034
+       },
+       {
+        "name": "Filler 35",
+        "id": 1035
+       },
+       {
+        "name": "Filler 36",
+        "id": 1036
+       },
+       {
+        "name": "Filler 37",
+        "id": 1037
+       },
+       {
+        "name": "Filler 38",
+        "id": 1038
+       },
+       {
+        "name": "Filler 39",
+        "id": 1039
+       },
+       {
+        "name": "Filler 40",
+        "id": 1040
+       },
+       {
+        "name": "Filler 41",
+        "id": 1041
+       },
+       {
+        "name": "Filler 42",
+        "id": 1042
+       },
+       {
+        "name": "Filler 43",
+        "id": 1043
+       },
+       {
+        "name": "Filler 44",
+        "id": 1044
+       },
+       {
+        "name": "Filler 45",
+        "id": 1045
+       },
+       {
+        "name": "Filler 46",
+        "id": 1046
+       },
+       {
+        "name": "Filler 47",
+        "id": 1047
+       },
+       {
+        "name": "Filler 48",
+        "id": 1048
+       },
+       {
+        "name": "Filler 49",
+        "id": 1049
+       },
+       {
+        "name": "Filler 50",
+        "id": 1050
+       },
+       {
+        "name": "Filler 51",
+        "id": 1051
+       },
+       {
+        "name": "Filler 52",
+        "id": 1052
+       },
+       {
+        "name": "Filler 53",
+        "id": 1053
+       },
+       {
+        "name": "Filler 54",
+        "id": 1054
+       },
+       {
+        "name": "Filler 55",
+        "id": 1055
+       },
+       {
+        "name": "Filler 56",
+        "id": 1056
+       },
+       {
+        "name": "Filler 57",
+        "id": 1057
+       },
+       {
+        "name": "Filler 58",
+        "id": 1058
+       },
+       {
+        "name": "Filler 59",
+        "id": 1059
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_remove_first",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_remove_middle",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_remove_last",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_keep_one",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_replace_all",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "New 1",
+        "id": 11
+       },
+       {
+        "name": "New 2",
+        "id": 22
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_swap_two",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_rename_and_renumber",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 102
+       },
+       {
+        "name": "Unit 7",
+        "id": 8
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_grow_then_shrink",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       },
+       {
+        "name": "Tmp",
+        "id": 5
+       },
+       {
+        "name": "Tmp2",
+        "id": 6
+       }
+      ]
+     }
+    },
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       }
+      ]
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -29580,6 +30845,757 @@
        }
       ],
       "ptt_id_pause": 76
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_empty",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_count65",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "N0",
+        "id": 1
+       },
+       {
+        "name": "N1",
+        "id": 2
+       },
+       {
+        "name": "N2",
+        "id": 3
+       },
+       {
+        "name": "N3",
+        "id": 4
+       },
+       {
+        "name": "N4",
+        "id": 5
+       },
+       {
+        "name": "N5",
+        "id": 6
+       },
+       {
+        "name": "N6",
+        "id": 7
+       },
+       {
+        "name": "N7",
+        "id": 8
+       },
+       {
+        "name": "N8",
+        "id": 9
+       },
+       {
+        "name": "N9",
+        "id": 10
+       },
+       {
+        "name": "N10",
+        "id": 11
+       },
+       {
+        "name": "N11",
+        "id": 12
+       },
+       {
+        "name": "N12",
+        "id": 13
+       },
+       {
+        "name": "N13",
+        "id": 14
+       },
+       {
+        "name": "N14",
+        "id": 15
+       },
+       {
+        "name": "N15",
+        "id": 16
+       },
+       {
+        "name": "N16",
+        "id": 17
+       },
+       {
+        "name": "N17",
+        "id": 18
+       },
+       {
+        "name": "N18",
+        "id": 19
+       },
+       {
+        "name": "N19",
+        "id": 20
+       },
+       {
+        "name": "N20",
+        "id": 21
+       },
+       {
+        "name": "N21",
+        "id": 22
+       },
+       {
+        "name": "N22",
+        "id": 23
+       },
+       {
+        "name": "N23",
+        "id": 24
+       },
+       {
+        "name": "N24",
+        "id": 25
+       },
+       {
+        "name": "N25",
+        "id": 26
+       },
+       {
+        "name": "N26",
+        "id": 27
+       },
+       {
+        "name": "N27",
+        "id": 28
+       },
+       {
+        "name": "N28",
+        "id": 29
+       },
+       {
+        "name": "N29",
+        "id": 30
+       },
+       {
+        "name": "N30",
+        "id": 31
+       },
+       {
+        "name": "N31",
+        "id": 32
+       },
+       {
+        "name": "N32",
+        "id": 33
+       },
+       {
+        "name": "N33",
+        "id": 34
+       },
+       {
+        "name": "N34",
+        "id": 35
+       },
+       {
+        "name": "N35",
+        "id": 36
+       },
+       {
+        "name": "N36",
+        "id": 37
+       },
+       {
+        "name": "N37",
+        "id": 38
+       },
+       {
+        "name": "N38",
+        "id": 39
+       },
+       {
+        "name": "N39",
+        "id": 40
+       },
+       {
+        "name": "N40",
+        "id": 41
+       },
+       {
+        "name": "N41",
+        "id": 42
+       },
+       {
+        "name": "N42",
+        "id": 43
+       },
+       {
+        "name": "N43",
+        "id": 44
+       },
+       {
+        "name": "N44",
+        "id": 45
+       },
+       {
+        "name": "N45",
+        "id": 46
+       },
+       {
+        "name": "N46",
+        "id": 47
+       },
+       {
+        "name": "N47",
+        "id": 48
+       },
+       {
+        "name": "N48",
+        "id": 49
+       },
+       {
+        "name": "N49",
+        "id": 50
+       },
+       {
+        "name": "N50",
+        "id": 51
+       },
+       {
+        "name": "N51",
+        "id": 52
+       },
+       {
+        "name": "N52",
+        "id": 53
+       },
+       {
+        "name": "N53",
+        "id": 54
+       },
+       {
+        "name": "N54",
+        "id": 55
+       },
+       {
+        "name": "N55",
+        "id": 56
+       },
+       {
+        "name": "N56",
+        "id": 57
+       },
+       {
+        "name": "N57",
+        "id": 58
+       },
+       {
+        "name": "N58",
+        "id": 59
+       },
+       {
+        "name": "N59",
+        "id": 60
+       },
+       {
+        "name": "N60",
+        "id": 61
+       },
+       {
+        "name": "N61",
+        "id": 62
+       },
+       {
+        "name": "N62",
+        "id": 63
+       },
+       {
+        "name": "N63",
+        "id": 64
+       },
+       {
+        "name": "N64",
+        "id": 65
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_not_list",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": "no"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_none",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_name_empty",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "",
+        "id": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_name_long",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "AAAAAAAAAAAAAAAAA",
+        "id": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_name_unicode",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "caf\u00e9",
+        "id": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_name_control",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "a\tb",
+        "id": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_name_number",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": 5,
+        "id": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_id_zero",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "id": 0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_id_negative",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "id": -1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_id_big",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "id": 100000
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_id_float",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "id": 1.5
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_id_text",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "id": "5"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_id_none",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "id": null
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_id_true",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "id": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_dup_name",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "A",
+        "id": 1
+       },
+       {
+        "name": "A",
+        "id": 2
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_dup_id",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "A",
+        "id": 1
+       },
+       {
+        "name": "B",
+        "id": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_dup_with_old",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Zed",
+        "id": 101
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_extra_key",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X",
+        "id": 1,
+        "type": "group"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_missing_key",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "X"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_not_object",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       "X"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_second_bad",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "OK",
+        "id": 1
+       },
+       {
+        "name": "BBBBBBBBBBBBBBBBB",
+        "id": 2
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_third_dup",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "A",
+        "id": 1
+       },
+       {
+        "name": "B",
+        "id": 2
+       },
+       {
+        "name": "A",
+        "id": 3
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_unknown_field",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Dispatch",
+        "id": 101
+       },
+       {
+        "name": "Unit 7",
+        "id": 7
+       },
+       {
+        "name": "Everyone",
+        "id": 99999
+       },
+       {
+        "name": "Night shift",
+        "id": 4444
+       }
+      ],
+      "side": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "ac_bad_late_contact_undoes_early_one",
+   "steps": [
+    {
+     "update": [
+      "analog_contacts"
+     ],
+     "values": {
+      "contacts": [
+       {
+        "name": "Changed",
+        "id": 5
+       },
+       {
+        "name": "OK",
+        "id": 6
+       },
+       {
+        "name": "Bad",
+        "id": 0
+       }
+      ]
      }
     }
    ]

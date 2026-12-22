@@ -236,6 +236,27 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
     if (!mdBack) await page.waitForTimeout(100);
   }
   check(mdBack, `${name}: undo restores MDC1200 (saw ${mdSeen})`);
+  // Analog Contacts: a duplicate number is refused, a valid one applies, add a contact, then undo
+  const acGroup = "details.grp:has(> summary .t:text-is('Analog Contacts'))";
+  await page.locator(acGroup + " > summary").click();
+  await page.locator(acGroup + " summary:has(.t:text-is('Contacts'))").click();
+  await page.locator(acGroup + " summary:has(.t:text-is('Contact 2'))").click();
+  const acTwo = acGroup + " details.grp:has(> summary .t:text-is('Contact 2'))";
+  const acNum = page.locator(acTwo + " label.f:has-text('Number') input");
+  await acNum.fill("101");
+  check((await page.locator(acTwo + " .err-text").count()) > 0, `${name}: Analog Contacts refuses a number another contact has`);
+  await acNum.fill("8");
+  check((await page.locator(acTwo + " .err-text").count()) === 0 && (await acNum.inputValue()) === "8", `${name}: Analog Contacts takes a free number`);
+  await page.locator(acGroup + " button:has-text('Add contact')").click();
+  check((await page.locator(acGroup + " > summary").innerText()).includes("5 contacts"), `${name}: Analog Contacts counts the added contact`);
+  for (let i = 0; i < 2; i++) await page.click("button:has-text('Undo')");
+  let acBack = false, acSeen = "";
+  for (let i = 0; i < 40 && !acBack; i++) {
+    acSeen = `${await acNum.inputValue()} / ${(await page.locator(acGroup + " > summary").innerText()).replace(/\s+/g, " ")}`;
+    acBack = acSeen.startsWith("7 /") && acSeen.includes("4 contacts");
+    if (!acBack) await page.waitForTimeout(100);
+  }
+  check(acBack, `${name}: undo restores Analog Contacts (saw ${acSeen})`);
   await page.click("a[href='#/contacts']");
   check(await page.locator("ul.list li").count() > 0, `${name}: contacts listed`);
   await page.locator("ul.list input[type=checkbox]").first().check();

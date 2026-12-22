@@ -64,6 +64,11 @@ def _mdc1200():
                          {"name": "Everyone", "type": "all", "id": "EFFF"}, {"name": "Night shift", "type": "group", "id": "E123"}]}
 
 
+def _analog_contacts():
+    """A fictional analog contact list: four contacts with distinct names and IDs, the largest ID included."""
+    return {"contacts": [{"name": "Dispatch", "id": 101}, {"name": "Unit 7", "id": 7}, {"name": "Everyone", "id": 99999}, {"name": "Night shift", "id": 4444}]}
+
+
 def _five_tone():
     """A fictional Five Tone setup: all eight message codes, both PTT IDs and three special calls; the rest stays as created."""
     funcs = ["squelch", "all_call", "emergency_alarm", "stun", "kill", "wake_up", "group_call", "squelch"]
@@ -150,6 +155,7 @@ def _document():
                                 {"name": "Gamma", "type": "dual", "first": 321.7, "second": 928.1}]},
         "five_tone": _five_tone(),
         "mdc1200": _mdc1200(),
+        "analog_contacts": _analog_contacts(),
         "aprs": {"send_interval": 120, "fixed_beacon": True, "latitude": "10.500000", "latitude_dir": "N", "longitude": "20.250000", "longitude_dir": "E",
                  "repeater_delay": 300, "call_type": "group", "upload_id": 2400001, "report_channels": [2, 5, 0, 0, 0, 0, 0, 0]},
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],
