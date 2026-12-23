@@ -249,3 +249,33 @@ A new entry created in the vendor software is the name `Sys N`, type 0, mode 3, 
 **Not settled.** The byte at `+0x0F`. The analog emergency list: the vendor software has no page for it, so its layout cannot be confirmed from saved files and this tool leaves it alone.
 
 **Per-channel emergency fields.** They share byte `0x1B` of the channel record: bit 7 is Emergency Indicator, bit 6 is Emergency Ack, and bits 4-0 are the emergency system, stored as the 1-based position in this list (0 means none). Saved vendor files confirm it: indicator alone gave `0x80`, indicator with the first or second system gave `0x81` and `0x82`, and indicator, ack and the first system gave `0xC1`. Only a digital channel has a system. Bit 5 is unknown and is never changed. Removing a system sets the channels that used it to none and moves channels on later systems up. The tool refuses a system number beyond the list, and `check` reports a channel whose stored number is beyond it.
+
+## Encryption keys (block 0x10, from 0x300)
+
+The keys share block `0x10` with the emergency systems. Eight entries of 44 bytes (`0x2C`) start at `0x300`, so entry *n* (1-based) begins at `0x300 + (n - 1) * 0x2C` and the last one ends at `0x45F`. **Mapped offline** by choosing each type in the vendor software's Digital Encrypt Systems dialog, typing keys and comparing saved files.
+
+| Offset | Size | Field |
+|---|---|---|
+| `+0x00` | 1 | Entry ID, 1 to 8. The vendor dialog's "Encryption ID" list sets this byte. An empty slot has `0x00` here |
+| `+0x01` | 10 | Name, ASCII, zero-padded, at most 10 characters (an 11th typed character is dropped) |
+| `+0x0B` | 1 | Type: 0 None, 1 Custom, 2 ARC4, 3 AES128, 4 AES256 |
+| `+0x0C` | 32 | Key bytes, placed as described below |
+
+**Key placement depends on the type.** The key is typed as hex digits and stored as bytes, two digits per byte.
+
+| Type | Longest key | Placement |
+|---|---|---|
+| AES256 | 64 digits (32 bytes) | **Right-aligned** in the 32-byte field, so it ends at `+0x2B`; the bytes before it are `0x00` |
+| AES128 | 32 digits (16 bytes) | **Right-aligned** within the first 16 bytes, so it ends at `+0x1B` |
+| ARC4 | 10 digits (5 bytes) | **Left-aligned** from `+0x0C` |
+| Custom | 14 digits (7 bytes) | **Left-aligned** from `+0x0C` |
+
+A key with an odd number of digits gets a leading `0` digit. Anything typed beyond the longest key is dropped. Choosing the type None clears the key bytes. A full-length key fills its field exactly, so the alignment only shows on a shorter key.
+
+**Quirk of the vendor dialog.** Its Key Value field starts out holding a `1` once a type is chosen, and typing appends after it. A key left alone is therefore stored as the single byte `0x01` at the end of the field. This tool never uses that default.
+
+**Empty slots.** A fresh vendor file has all-`0x00` entries after the used ones. Real radios also hold erased slots whose bytes are `0xFF` after the ID byte, so an empty slot is one whose ID byte is `0x00`, whatever follows it. Both fills must be kept as they are unless the slot is edited.
+
+**Not settled.** What the vendor software does to a channel that uses an entry when that entry is deleted, and whether the channel's key number (record byte `0x2A`) counts the entry ID or the slot position. They agree in every file seen, because each entry's ID equals its position, and this tool keeps it that way.
+
+**Handling.** Keys are secrets. The design rule for this tool is that no export, share, preset or log carries key bytes.
