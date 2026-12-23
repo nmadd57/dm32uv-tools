@@ -215,6 +215,26 @@ object Diff {
                 m["digital_emergency"] = flat
             } }
         sections.add(compare("Digital Emergency", "digital_emergency", deItem(left), deItem(right), { _, _ -> "Digital Emergency" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
+        // Encryption keys: one item with a line per key slot. A pending key is only ever shown as "new key", never its value.
+        fun ekItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
+            (doc["encryption_keys"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { d ->
+                val flat = LinkedHashMap<String, Any?>()
+                ((d["keys"] as? List<*>) ?: emptyList<Any?>()).forEachIndexed { i, e -> (e as? Map<*, *>)?.let {
+                    flat["key ${i + 1}"] = if (e["slot"] == "unused") "(unused slot)" else {
+                        val state = when {
+                            e.containsKey("key") -> "new key"
+                            e["has_key"] == true -> e["fingerprint"]?.let { fp -> "key $fp" } ?: "key set"
+                            e["has_key"] == false -> "no key"
+                            else -> "key set"
+                        }
+                        val from = if (isInt(e["from"])) asInt(e["from"]) else null
+                        val moved = if (from != null && from != i + 1) ", moved from slot $from" else ""
+                        "${tt(e["name"])}: ${tt(e["type"])}, $state$moved"
+                    }
+                } }
+                m["encryption_keys"] = flat
+            } }
+        sections.add(compare("Encryption Keys", "encryption_keys", ekItem(left), ekItem(right), { _, _ -> "Encryption Keys" }) { a, b -> fields(a, b, { _, v -> v }, { _, v -> v }) })
         // APRS: one item with a line per differing setting
         fun aprsItem(doc: Doc): LinkedHashMap<String, Map<String, Any?>> = LinkedHashMap<String, Map<String, Any?>>().also { m ->
             (doc["aprs"] as? Map<*, *>)?.takeIf { it.isNotEmpty() }?.let { m["aprs"] = it.obj() } }

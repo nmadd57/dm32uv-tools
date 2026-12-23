@@ -6,7 +6,7 @@ package dm32.core
  * `key` of a [ItemChange] is all that is needed. Works on the document only; nothing touches a radio.
  */
 object Revert {
-    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency")
+    val SECTIONS = setOf("channels", "talk_groups", "zones", "scan_lists", "rx_groups", "quick_messages", "settings", "vfo", "one_key", "roaming", "roaming_channels", "roaming_zones", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "encryption_keys")
     fun supported(section: String) = section in SECTIONS || section == "contacts"
 
     private fun copy(v: Any?): Any? = when (v) {
@@ -189,6 +189,12 @@ object Revert {
         if (section == "digital_emergency") {                     // the emergency system list goes back as it was
             val r = ref["digital_emergency"] as? Map<*, *> ?: return
             @Suppress("UNCHECKED_CAST") val t = target["digital_emergency"] as? MutableMap<String, Any?> ?: return
+            t.clear(); t.putAll(copy(r) as Map<String, Any?>)
+            return
+        }
+        if (section == "encryption_keys") {                       // the key list goes back as it was (the reference never carries key bytes)
+            val r = ref["encryption_keys"] as? Map<*, *> ?: return
+            @Suppress("UNCHECKED_CAST") val t = target["encryption_keys"] as? MutableMap<String, Any?> ?: return
             t.clear(); t.putAll(copy(r) as Map<String, Any?>)
             return
         }

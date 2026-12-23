@@ -64,6 +64,57 @@ export function addChannel(doc: Doc, name: string, rx: unknown, tx: unknown = nu
 /** Remove channels and renumber; zones and scan lists drop them and follow the renumbering. Returns removed names. */
 /** Remove digital emergency systems (1-based) and keep the channels that use them right: a channel on a removed system goes to none,
  *  and a channel on a later system follows its system up. Returns the removed names. */
+function encKeys(doc: Doc): Doc[] {
+  const d = doc.encryption_keys as Doc | undefined;
+  if (!d || Object.keys(d).length === 0) throw new PlanError("this image has no key block (0x10)");
+  return d.keys as Doc[];
+}
+
+/** Append a key slot (up to 8). `key` is hex digits and is required for every type but none; it stays write-only. */
+export function addEncryptionKey(doc: Doc, name: string, type: string, key?: string | null) {
+  const keys = encKeys(doc);
+  if (keys.length >= 8) throw new PlanError("all 8 key slots are in use");
+  const e: Doc = { name, type };
+  if (key !== undefined && key !== null) e.key = key;
+  keys.push(e);
+}
+
+/** Replace the key of slot `number` (1-based); the type stays as it is. */
+export function setEncryptionKey(doc: Doc, number: number, key: string) {
+  const keys = encKeys(doc);
+  if (!(number >= 1 && number <= keys.length) || keys[number - 1].slot === "unused") throw new PlanError(`no encryption key in slot ${number}`);
+  keys[number - 1].key = key;
+}
+
+/** Remove key slots (1-based). Later keys move up and keep their key bytes (each carries a `from` pointer, never the key itself). A channel that
+ *  used a removed key stops encrypting (key none, encryption off); a channel on a later key follows its key up. Returns the removed names. */
+export function removeEncryptionKeys(doc: Doc, numbers: number[]): string[] {
+  const keys = encKeys(doc);
+  const gone = Array.from(new Set(numbers)).sort((a, b) => a - b);
+  const bad = gone.filter((x) => !(x >= 1 && x <= keys.length) || keys[x - 1].slot === "unused");
+  if (bad.length) throw new PlanError(`no such encryption key slot(s): ${JSON.stringify(bad)}`);
+  const newnum = new Map<number, number>(); let k = 0;
+  for (let old = 1; old <= keys.length; old++) if (!gone.includes(old)) { k++; newnum.set(old, k); }
+  const kept: Doc[] = [];
+  for (let old = 1; old <= keys.length; old++) {
+    if (gone.includes(old)) continue;
+    const e: Doc = { ...keys[old - 1] };
+    if (e.slot !== "unused" && !Object.prototype.hasOwnProperty.call(e, "from")) e.from = old;
+    kept.push(e);
+  }
+  while (kept.length && kept[kept.length - 1].slot === "unused") kept.pop();
+  const removed = gone.map((x) => keys[x - 1].name as string);
+  (doc.encryption_keys as Doc).keys = kept;
+  for (const c of ((doc.channels as Doc[] | undefined) ?? [])) {
+    const v = c.encryption_key;
+    if (typeof v === "number" && Number.isInteger(v) && v) {
+      if (gone.includes(v) || !newnum.has(v)) { c.encryption_key = 0; if (Object.prototype.hasOwnProperty.call(c, "encryption")) c.encryption = false; }
+      else c.encryption_key = newnum.get(v)!;
+    }
+  }
+  return removed;
+}
+
 export function removeEmergencySystems(doc: Doc, numbers: number[]): string[] {
   const dd = doc.digital_emergency as Doc | undefined;
   if (!dd || !Object.keys(dd).length) throw new PlanError("this image has no emergency block (0x10)");

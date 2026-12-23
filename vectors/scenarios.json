@@ -19096,6 +19096,536 @@
      "value": 4
     }
    ]
+  },
+  {
+   "name": "ek_rename",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "name"
+     ],
+     "value": "Alpha 2"
+    }
+   ]
+  },
+  {
+   "name": "ek_rename_all",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "name"
+     ],
+     "value": "A"
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      1,
+      "name"
+     ],
+     "value": "B"
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "name"
+     ],
+     "value": "C"
+    }
+   ]
+  },
+  {
+   "name": "ek_name_ten_chars",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      1,
+      "name"
+     ],
+     "value": "0123456789"
+    }
+   ]
+  },
+  {
+   "name": "ek_replace_aes256_key",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "key"
+     ],
+     "value": "5A4B3C2D1E0F5A4B3C2D1E0F9A8B7C6D5E4F9A8B7C6D5E4F0123456789ABCDEF"
+    }
+   ]
+  },
+  {
+   "name": "ek_replace_aes128_key",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      1,
+      "key"
+     ],
+     "value": "FEDCBA98765432100123456789ABCDEF"
+    }
+   ]
+  },
+  {
+   "name": "ek_replace_arc4_key",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "A1B2C3D4E5"
+    }
+   ]
+  },
+  {
+   "name": "ek_lowercase_key",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "a1b2c3d4e5"
+    }
+   ]
+  },
+  {
+   "name": "ek_same_key_again",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      1,
+      "key"
+     ],
+     "value": "00112233445566778899AABBCCDDEEFF"
+    }
+   ]
+  },
+  {
+   "name": "ek_retype_arc4_to_aes128",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "type"
+     ],
+     "value": "aes128"
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "FEDCBA98765432100123456789ABCDEF"
+    }
+   ]
+  },
+  {
+   "name": "ek_retype_arc4_to_custom",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "type"
+     ],
+     "value": "custom"
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "0A1B2C3D4E5F60"
+    }
+   ]
+  },
+  {
+   "name": "ek_retype_to_none",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "type"
+     ],
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "name": "ek_retype_and_rename",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      1,
+      "type"
+     ],
+     "value": "aes256"
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      1,
+      "key"
+     ],
+     "value": "5A4B3C2D1E0F5A4B3C2D1E0F9A8B7C6D5E4F9A8B7C6D5E4F0123456789ABCDEF"
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      1,
+      "name"
+     ],
+     "value": "Beta 256"
+    }
+   ]
+  },
+  {
+   "name": "ek_add_aes256",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Net Gamma",
+      "type_": "aes256",
+      "key": "5A4B3C2D1E0F5A4B3C2D1E0F9A8B7C6D5E4F9A8B7C6D5E4F0123456789ABCDEF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_add_aes128",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Net Gamma",
+      "type_": "aes128",
+      "key": "FEDCBA98765432100123456789ABCDEF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_add_arc4",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Net Gamma",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_add_custom",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Net Gamma",
+      "type_": "custom",
+      "key": "0A1B2C3D4E5F60"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_add_none",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Plain",
+      "type_": "none"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_add_up_to_eight",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 1",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 2",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 3",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 4",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 5",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_set_key_op",
+   "steps": [
+    {
+     "op": "set_encryption_key",
+     "args": {
+      "number": 2,
+      "key": "FEDCBA98765432100123456789ABCDEF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_set_key_op_last",
+   "steps": [
+    {
+     "op": "set_encryption_key",
+     "args": {
+      "number": 3,
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_first",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_middle",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       2
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_last",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_two",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       1,
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_all",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       1,
+       2,
+       3
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_then_add",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Fresh",
+      "type_": "aes128",
+      "key": "FEDCBA98765432100123456789ABCDEF"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_first_then_rename",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "name"
+     ],
+     "value": "Beta Only"
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_first_then_replace_key",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "key"
+     ],
+     "value": "FEDCBA98765432100123456789ABCDEF"
+    }
+   ]
+  },
+  {
+   "name": "ek_add_then_remove_it",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Temp",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       4
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_remove_twice",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    },
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       1
+      ]
+     }
+    }
+   ]
   }
  ],
  "errors": [
@@ -37296,6 +37826,652 @@
       "call_label"
      ],
      "value": "x"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_name_empty",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "name"
+     ],
+     "value": ""
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_name_eleven",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "name"
+     ],
+     "value": "01234567890"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_name_non_ascii",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "name"
+     ],
+     "value": "Caf\u00e9"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_name_duplicate",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      1,
+      "name"
+     ],
+     "value": "Net Alpha"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_name_number",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "name"
+     ],
+     "value": 5
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_name_none",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "name"
+     ],
+     "value": null
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_type_unknown",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "type"
+     ],
+     "value": "aes512"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_type_number",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "type"
+     ],
+     "value": 4
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_retype_without_key",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "type"
+     ],
+     "value": "aes128"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_retype_arc4_to_custom_without_key",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "type"
+     ],
+     "value": "custom"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_short_aes256",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "key"
+     ],
+     "value": "5A4B3C2D1E0F5A4B3C2D1E0F9A8B7C6D5E4F9A8B7C6D5E4F0123456789ABCD"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_long_aes256",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "key"
+     ],
+     "value": "5A4B3C2D1E0F5A4B3C2D1E0F9A8B7C6D5E4F9A8B7C6D5E4F0123456789ABCDEF00"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_aes128_on_aes256",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "key"
+     ],
+     "value": "FEDCBA98765432100123456789ABCDEF"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_odd_length",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "A1B2C3D4E"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_not_hex",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "G1B2C3D4E5"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_with_space",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "A1B2 C3D4E"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_number",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": 12345
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_none",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": null
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_empty",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": ""
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_for_none_type",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "type"
+     ],
+     "value": "none"
+    },
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "A1B2C3D4E5"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_key_with_0x",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      2,
+      "key"
+     ],
+     "value": "0xA1B2C3D4"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_add_without_key",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Net Gamma",
+      "type_": "aes256"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_add_none_with_key",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Net Gamma",
+      "type_": "none",
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_add_bad_type",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Net Gamma",
+      "type_": "des",
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_add_duplicate_name",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Net Alpha",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_add_empty_name",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_add_long_name",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "ABCDEFGHIJK",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_add_ninth",
+   "steps": [
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 1",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 2",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 3",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 4",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 5",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    },
+    {
+     "op": "add_encryption_key",
+     "args": {
+      "name": "Extra 6",
+      "type_": "arc4",
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_from_zero",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "from"
+     ],
+     "value": 0
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_from_too_big",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "from"
+     ],
+     "value": 9
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_from_text",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "from"
+     ],
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_from_true",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "from"
+     ],
+     "value": true
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_entry_extra_field",
+   "steps": [
+    {
+     "set": [
+      "encryption_keys",
+      "keys",
+      0,
+      "colour"
+     ],
+     "value": "red"
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_too_many_entries",
+   "steps": [
+    {
+     "update": [
+      "encryption_keys"
+     ],
+     "values": {
+      "keys": [
+       {
+        "name": "K0",
+        "type": "none"
+       },
+       {
+        "name": "K1",
+        "type": "none"
+       },
+       {
+        "name": "K2",
+        "type": "none"
+       },
+       {
+        "name": "K3",
+        "type": "none"
+       },
+       {
+        "name": "K4",
+        "type": "none"
+       },
+       {
+        "name": "K5",
+        "type": "none"
+       },
+       {
+        "name": "K6",
+        "type": "none"
+       },
+       {
+        "name": "K7",
+        "type": "none"
+       },
+       {
+        "name": "K8",
+        "type": "none"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_entry_without_type",
+   "steps": [
+    {
+     "update": [
+      "encryption_keys"
+     ],
+     "values": {
+      "keys": [
+       {
+        "name": "Only name"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_keys_not_a_list",
+   "steps": [
+    {
+     "update": [
+      "encryption_keys"
+     ],
+     "values": {
+      "keys": "none"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_unknown_section_field",
+   "steps": [
+    {
+     "update": [
+      "encryption_keys"
+     ],
+     "values": {
+      "extra": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_remove_unknown",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       4
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_remove_zero",
+   "steps": [
+    {
+     "op": "remove_encryption_keys",
+     "args": {
+      "numbers": [
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_set_key_slot",
+   "steps": [
+    {
+     "op": "set_encryption_key",
+     "args": {
+      "number": 4,
+      "key": "A1B2C3D4E5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ek_bad_set_key_zero",
+   "steps": [
+    {
+     "op": "set_encryption_key",
+     "args": {
+      "number": 0,
+      "key": "A1B2C3D4E5"
+     }
     }
    ]
   }

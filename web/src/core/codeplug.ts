@@ -1,6 +1,6 @@
 import { Page, checkAscii, decodeStr, decodeFreq, decodeTone, encodeFreq, encodeStr, encodeTone, getBits, setBits, shiftOf } from "./codec";
 import { Image, PAGE } from "./image";
-import { CodecError, Doc, PlanError, arr, asInt, has, isInt, le, numEq, obj, same, unhex, hex } from "./util";
+import { CodecError, Doc, PlanError, arr, asInt, has, isInt, le, numEq, obj, same, unhex, hex, sha256 } from "./util";
 
 type EnumKind = { t: "enum"; map: Map<number, string>; rev: Map<string, number> };
 type Kind = { t: "bool" } | { t: "int" } | EnumKind;
@@ -63,6 +63,13 @@ export const DE_BLOCK = 0x10, DE_BASE = 0x000, DE_SIZE = 20, DE_MAX = 8, DE_NAME
 export const DE_KEYS = ["systems"];
 export const DE_ALARM_TYPES = new Map<number, string>([[0, "none"], [1, "only_whistle"], [2, "normal"], [3, "secret"], [4, "secret_with_voice"], [5, "alarm_whistle"]]);
 export const DE_ALARM_MODES = new Map<number, string>([[1, "emergency_alarm"], [2, "alarm_call"], [3, "emergency_call"]]);
+// Encryption keys (block 0x10 from 0x300): eight 44-byte entries, ID / name / type / 32 key bytes. A key is a secret: it is never part of a decoded
+// or exported document, only a fingerprint for AES keys, and a new key is written from a write-only "key" field.
+export const EK_BLOCK = 0x10, EK_BASE = 0x300, EK_SIZE = 0x2c, EK_MAX = 8, EK_NAME = 10, EK_KEY = 0x0c;
+export const EK_KEYS = ["keys"];
+export const EK_TYPES = new Map<number, string>([[0, "none"], [1, "custom"], [2, "arc4"], [3, "aes128"], [4, "aes256"]]);
+export const EK_KEYLEN = new Map<string, number>([["custom", 7], ["arc4", 5], ["aes128", 16], ["aes256", 32]]);      // bytes; a key is typed as twice as many hex digits
+const EK_ALLOWED = ["name", "type", "has_key", "fingerprint", "slot", "key", "from"];
 const DE_FIELDS = ["name", "alarm_type", "alarm_mode", "revert_channel", "retries", "hot_mic", "alarm_call_number", "rx_duration", "auto_emergency_call"];
 export const MD_KEYS = ["personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts"];
 // Two Tone (block 0x03; layout mapped offline against the vendor software, see docs/site/data-structures.md)
@@ -189,7 +196,7 @@ const CH_KEYS = new Set(CH_FIELDS.map((f) => f.key));
 const REF_KEYS = new Set(["rx_group", "scan_list"]);
 const CH_MAX: Record<string, number> = { aprs_report_channel: 7 };   // fields whose byte is wider than the values the vendor software offers
 export const CH_ALLOWED = new Set([...CH_KEYS, "number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact"]);
-export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
+export const SECTIONS = ["settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "encryption_keys", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels"];
 
 /** Allowed values of an enumerated channel field (power, bandwidth, timeslot, ...), or null. */
 export function channelChoices(key: string): string[] | null {
@@ -1371,6 +1378,120 @@ export class Codeplug {
     if (!same(Array.from(p.bytes()), Array.from(src.bytes()))) src.put(0, p.bytes());
   }
 
+  // ================================================================ Encryption keys
+  private ekUnused(p: Page, i: number): boolean { const b = p.get(EK_BASE + i * EK_SIZE); return b === 0x00 || b === 0xff; }
+
+  private ekRegion(p: Page, o: number, tname: string): Uint8Array { return p.bytes(o + EK_KEY, EK_KEYLEN.get(tname) ?? (EK_SIZE - EK_KEY)); }
+
+  private static ekHasKey(r: Uint8Array): boolean { return r.some((b) => b !== 0) && r.some((b) => b !== 0xff); }
+
+  /** The key slots, without any key bytes: name, type, whether a key is set, and for AES keys a short fingerprint (a weak key gets none, because a
+   *  fingerprint of a short key would let anyone guess it). Entries run from the first slot to the last used one. */
+  decodeEncryptionKeys(): Doc {
+    if (!this.img.has(EK_BLOCK)) return {};
+    const p = this.img.page(EK_BLOCK);
+    let last = -1;
+    for (let i = 0; i < EK_MAX; i++) if (!this.ekUnused(p, i)) last = i;
+    const keys: Doc[] = [];
+    for (let i = 0; i <= last; i++) {
+      if (this.ekUnused(p, i)) { keys.push({ name: "", type: "none", has_key: false, fingerprint: null, slot: "unused" }); continue; }
+      const o = EK_BASE + i * EK_SIZE;
+      const t = p.get(o + 0x0b);
+      const tname = EK_TYPES.get(t) ?? `raw:${t}`;
+      const region = this.ekRegion(p, o, tname);
+      const has = Codeplug.ekHasKey(region);
+      let fp: string | null = null;
+      if (has && (tname === "aes128" || tname === "aes256")) {
+        const pre = new TextEncoder().encode(`dm32:key:${tname}`);
+        const data = new Uint8Array(pre.length + region.length); data.set(pre, 0); data.set(region, pre.length);
+        fp = hex(sha256(data)).slice(0, 8);
+      }
+      keys.push({ name: this.mdName(p, o + 1, EK_NAME), type: tname, has_key: has, fingerprint: fp });
+    }
+    return { keys };
+  }
+
+  /** The stored key of slot `number` as hex digits (the only function that returns key bytes). */
+  revealEncryptionKey(number: number): string {
+    const p = this.img.page(EK_BLOCK);
+    if (!(number >= 1 && number <= EK_MAX) || this.ekUnused(p, number - 1)) throw new PlanError(`no encryption key in slot ${number}`);
+    const o = EK_BASE + (number - 1) * EK_SIZE;
+    return hex(this.ekRegion(p, o, EK_TYPES.get(p.get(o + 0x0b)) ?? "")).toUpperCase();
+  }
+
+  /** Make the key list equal `ek`. An entry may carry `key` (hex digits, write-only: exactly 14, 10, 32 or 64 digits for custom, arc4, aes128,
+   *  aes256) and `from` (the number of the slot whose key bytes it keeps, used when entries move). Only changed fields are written, a refused
+   *  edit changes nothing. */
+  applyEncryptionKeys(ek: Doc) {
+    const extra = Object.keys(ek).filter((k) => !EK_KEYS.includes(k));
+    if (extra.length) throw new PlanError(`encryption_keys: unknown field(s) ${JSON.stringify(extra.sort())}`);
+    if (Object.keys(ek).length === 0) return;
+    if (!this.img.has(EK_BLOCK)) throw new PlanError("this image has no key block (0x10)");
+    const cur = this.decodeEncryptionKeys().keys as Doc[];
+    const v = ek.keys;
+    const isObj = (e: unknown): e is Doc => e !== null && typeof e === "object" && !Array.isArray(e);
+    if (Array.isArray(v) && v.every((e) => isObj(e) && !has(e, "key") && !has(e, "from")) && same(v, cur)) return;
+    if (!Array.isArray(v) || v.length > EK_MAX) throw new PlanError(`encryption_keys: keys needs 0 to ${EK_MAX} entries`);
+    const src0 = this.img.page(EK_BLOCK);
+    const orig = src0.bytes();
+    const p = new Page(src0.bytes(), 0, PAGE);
+    const names: string[] = [];
+    const inv = new Map(Array.from(EK_TYPES.entries()).map(([k, n]) => [n, k] as [string, number]));
+    v.forEach((e, i) => {
+      const lab = `encryption_keys: key ${i + 1}`;
+      if (!isObj(e) || !has(e, "name") || !has(e, "type") || !Object.keys(e).every((k) => EK_ALLOWED.includes(k))) throw new PlanError(`${lab} needs a name and a type`);
+      let src: number; let was: Doc | null;
+      if (has(e, "from")) {
+        const f = e.from;
+        if (!isInt(f) || f < 1 || f > cur.length || cur[f - 1].slot === "unused") throw new PlanError(`${lab}: 'from' must be the number of a slot that holds a key`);
+        src = f; was = cur[f - 1];
+      } else { src = i + 1; was = i < cur.length ? cur[i] : null; }
+      if (was && !has(e, "key") && !has(e, "from") && same(e, was)) {          // unchanged: not touched (this includes an unused gap)
+        if (typeof e.name === "string" && e.name) names.push(e.name);
+        return;
+      }
+      const fresh = !was || was.slot === "unused";
+      const o = EK_BASE + i * EK_SIZE;
+      if (fresh) { p.put(o, new Uint8Array(EK_SIZE)); p.set(o, i + 1); }
+      else if (src !== i + 1) { const so = EK_BASE + (src - 1) * EK_SIZE; p.put(o, orig.slice(so, so + EK_SIZE)); p.set(o, i + 1); }
+      const name = e.name, tname = e.type;
+      if (fresh || !same(name, was!.name)) {
+        if (typeof name !== "string" || name.length < 1 || name.length > EK_NAME || Array.from(name).some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) > 0x7e || ch.length !== 1))
+          throw new PlanError(`${lab} name must be 1 to ${EK_NAME} printable ASCII characters`);
+        const nb = new Uint8Array(EK_NAME);
+        for (let j = 0; j < name.length; j++) nb[j] = name.charCodeAt(j);
+        p.put(o + 1, nb);
+      }
+      if (typeof name === "string") {
+        if (names.includes(name)) throw new PlanError(`${lab} name '${name}' is already used`);
+        names.push(name);
+      }
+      const key = e.key;
+      if (has(e, "key") && typeof key !== "string") throw new PlanError(`${lab} key must be hex digits`);
+      let touched = key !== undefined && key !== null;
+      if (fresh || !same(tname, was!.type)) {
+        touched = true;
+        const code = typeof tname === "string" ? inv.get(tname) : undefined;
+        if (code === undefined) throw new PlanError(`${lab} type must be one of ${Array.from(inv.keys()).join(", ")}`);
+        p.set(o + 0x0b, code);
+        p.put(o + EK_KEY, new Uint8Array(EK_SIZE - EK_KEY));                    // a new type never keeps the old key
+        if (tname !== "none" && (key === undefined || key === null)) throw new PlanError(`${lab} needs a key for type ${tname}`);
+      }
+      if (key !== undefined && key !== null) {
+        const n = EK_KEYLEN.get(tname as string);
+        if (tname === "none" || n === undefined) throw new PlanError(`${lab}: a key needs a type of custom, arc4, aes128 or aes256`);
+        const k = key as string;
+        if (k.length !== 2 * n || !/^[0-9a-fA-F]*$/.test(k)) throw new PlanError(`${lab} key must be exactly ${2 * n} hex digits for ${tname}`);
+        const kb = new Uint8Array(EK_SIZE - EK_KEY);
+        kb.set(unhex(k), 0);
+        p.put(o + EK_KEY, kb);
+      }
+      if (touched && typeof tname === "string" && EK_KEYLEN.has(tname) && !Codeplug.ekHasKey(this.ekRegion(p, o, tname))) throw new PlanError(`${lab} has no key`);
+    });
+    if (v.length < cur.length) for (let i = v.length; i < cur.length; i++) p.put(EK_BASE + i * EK_SIZE, new Uint8Array(EK_SIZE));
+    if (!same(Array.from(p.bytes()), Array.from(orig))) src0.put(0, p.bytes());
+  }
+
   // ================================================================ APRS
   /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
   decodeAprs(): Doc {
@@ -1847,6 +1968,7 @@ export class Codeplug {
       mdc1200: this.decodeMdc1200(),
       analog_contacts: this.decodeAnalogContacts(),
       digital_emergency: this.decodeDigitalEmergency(),
+      encryption_keys: this.decodeEncryptionKeys(),
       radio_ids: this.decodeRadioIds(),
       quick_messages: this.decodeQuickMessages(),
       talk_groups: this.decodeTalkGroups(),
@@ -1881,6 +2003,7 @@ export class Codeplug {
     if (has(doc, "mdc1200")) this.applyMdc1200(obj(doc.mdc1200));
     if (has(doc, "analog_contacts")) this.applyAnalogContacts(obj(doc.analog_contacts));
     if (has(doc, "digital_emergency")) this.applyDigitalEmergency(obj(doc.digital_emergency));
+    if (has(doc, "encryption_keys")) this.applyEncryptionKeys(obj(doc.encryption_keys));
     if (has(doc, "aprs")) this.applyAprs(obj(doc.aprs));   // last: report channels refer to channel numbers, so the channel list must be final
   }
 
@@ -1904,6 +2027,11 @@ export class Codeplug {
     for (const c of this.decodeChannels()) {
       const es = (c.emergency_system as number | undefined) ?? 0;
       if (es > nde) probs.push(`channel ${c.number} '${c.name}': emergency system ${es} does not exist (only ${nde} emergency systems)`);
+    }
+    const nek = ((this.decodeEncryptionKeys().keys as Doc[] | undefined) ?? []).length;
+    for (const c of this.decodeChannels()) {
+      const ek = (c.encryption_key as number | undefined) ?? 0;
+      if (ek > nek && isDigitalMode(c.mode)) probs.push(`channel ${c.number} '${c.name}': encryption key ${ek} does not exist (only ${nek} key slots)`);
     }
     (this.decodeAprs().report_channels as number[] | undefined)?.forEach((n, i) => {
       if (n > nch) probs.push(`APRS report channel ${i + 1}: channel ${n} does not exist (only ${nch} channels)`);

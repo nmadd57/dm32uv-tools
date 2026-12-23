@@ -8,6 +8,7 @@ untouched, and an unedited export -> apply cycle reproduces the image exactly.
 Layouts follow infamy/DM32-Protocol-Spec. Fields the spec marks DERIVED are
 labelled in SPEC_NOTES and surfaced by `dm32 check`.
 """
+import hashlib
 import re
 
 from .codec import (shift_of, CodecError, decode_freq, encode_freq, decode_tone, encode_tone,
@@ -138,6 +139,12 @@ AC_BLOCK, AC_COUNT, AC_BASE, AC_SIZE, AC_MAX, AC_ID_MAX = 0x06, 0x1FF, 0x200, 32
 # the vendor software, layout unconfirmed) and the encryption keys (from 0x300): none of those bytes is ever read or written here.
 DE_BLOCK, DE_BASE, DE_SIZE, DE_MAX, DE_NAME = 0x10, 0x000, 20, 8, 10
 DE_KEYS = ("systems",)
+# Encryption keys (block 0x10 from 0x300): eight 44-byte entries, ID / name / type / 32 key bytes. The key itself is a secret: it is never part of
+# a decoded or exported document, only a fingerprint for AES keys, and a new key is written from a write-only "key" field.
+EK_BLOCK, EK_BASE, EK_SIZE, EK_MAX, EK_NAME, EK_KEY = 0x10, 0x300, 0x2C, 8, 10, 0x0C
+EK_KEYS = ("keys",)
+EK_TYPES = {0: "none", 1: "custom", 2: "arc4", 3: "aes128", 4: "aes256"}
+EK_KEYLEN = {"custom": 7, "arc4": 5, "aes128": 16, "aes256": 32}        # bytes; a key is typed as exactly twice as many hex digits
 DE_ALARM_TYPES = {0: "none", 1: "only_whistle", 2: "normal", 3: "secret", 4: "secret_with_voice", 5: "alarm_whistle"}
 DE_ALARM_MODES = {1: "emergency_alarm", 2: "alarm_call", 3: "emergency_call"}
 AC_KEYS = ("contacts",)
@@ -1287,6 +1294,140 @@ class Codeplug:
             p[:] = saved
             raise
 
+    # ================================================================ Encryption keys
+    def _ek_entry(self, p, i):
+        return bytes(p[EK_BASE + i * EK_SIZE:EK_BASE + (i + 1) * EK_SIZE])
+
+    @staticmethod
+    def _ek_region(e, tname):
+        n = EK_KEYLEN.get(tname)
+        return bytes(e[EK_KEY:EK_KEY + n]) if n else bytes(e[EK_KEY:])
+
+    @staticmethod
+    def _ek_unused(e):
+        return e[0] in (0x00, 0xFF)
+
+    def decode_encryption_keys(self):
+        """The key slots, without any key bytes: name, type, whether a key is set, and for AES keys a short fingerprint (a weak key gets none,
+        because a fingerprint of a short key would let anyone guess it). Entries run from the first slot to the last used one."""
+        if not self.img.has(EK_BLOCK):
+            return {}
+        p = bytes(self.img.page(EK_BLOCK))
+        used = [i for i in range(EK_MAX) if not self._ek_unused(self._ek_entry(p, i))]
+        out = []
+        for i in range((used[-1] + 1) if used else 0):
+            e = self._ek_entry(p, i)
+            if self._ek_unused(e):
+                out.append({"name": "", "type": "none", "has_key": False, "fingerprint": None, "slot": "unused"})
+                continue
+            t = e[0x0B]
+            tname = EK_TYPES.get(t, f"raw:{t}")
+            region = self._ek_region(e, tname)
+            has = any(b != 0 for b in region) and any(b != 0xFF for b in region)
+            fp = hashlib.sha256(b"dm32:key:" + tname.encode() + region).hexdigest()[:8] if has and tname in ("aes128", "aes256") else None
+            out.append({"name": self._md_name(e[1:1 + EK_NAME]), "type": tname, "has_key": has, "fingerprint": fp})
+        return {"keys": out}
+
+    def reveal_encryption_key(self, number):
+        """The stored key of slot `number` as hex digits (the only function that returns key bytes). Raises PlanError for an empty slot."""
+        p = bytes(self.img.page(EK_BLOCK))
+        if not 1 <= number <= EK_MAX or self._ek_unused(self._ek_entry(p, number - 1)):
+            raise PlanError(f"no encryption key in slot {number}")
+        e = self._ek_entry(p, number - 1)
+        return self._ek_region(e, EK_TYPES.get(e[0x0B], "")).hex().upper()
+
+    def apply_encryption_keys(self, doc):
+        """Make the key list equal `doc`. An entry may carry `key` (hex digits, write-only: exactly 14, 10, 32 or 64 digits for custom, arc4,
+        aes128, aes256) and `from` (the number of the slot whose key bytes it keeps, used when entries move). Only changed fields are written,
+        a refused edit changes nothing."""
+        if not isinstance(doc, dict):
+            raise PlanError("encryption_keys must be an object")
+        extra = set(doc) - set(EK_KEYS)
+        if extra:
+            raise PlanError(f"encryption_keys: unknown field(s) {sorted(extra)}")
+        if not doc:
+            return
+        if not self.img.has(EK_BLOCK):
+            raise PlanError("this image has no key block (0x10)")
+        cur = self.decode_encryption_keys()["keys"]
+        v = doc["keys"]
+        if isinstance(v, list) and all(isinstance(e, dict) and not ({"key", "from"} & set(e)) for e in v) and v == cur:
+            return
+        if not isinstance(v, list) or len(v) > EK_MAX:
+            raise PlanError(f"encryption_keys: keys needs 0 to {EK_MAX} entries")
+        allowed = {"name", "type", "has_key", "fingerprint", "slot", "key", "from"}
+        p = self.img.page(EK_BLOCK)
+        saved = bytes(p)
+        names = []
+        try:
+            for i, e in enumerate(v):
+                lab = f"encryption_keys: key {i + 1}"
+                if not isinstance(e, dict) or not {"name", "type"} <= set(e) <= allowed:
+                    raise PlanError(f"{lab} needs a name and a type")
+                if "from" in e:
+                    src = e["from"]
+                    if isinstance(src, bool) or not isinstance(src, int) or not 1 <= src <= len(cur) or cur[src - 1].get("slot") == "unused":
+                        raise PlanError(f"{lab}: 'from' must be the number of a slot that holds a key")
+                    was = cur[src - 1]
+                else:
+                    src = i + 1
+                    was = cur[i] if i < len(cur) else None
+                if was is not None and "key" not in e and "from" not in e and e == was:        # unchanged: not touched (this includes an unused gap)
+                    if e.get("name"):
+                        names.append(e["name"])
+                    continue
+                fresh = was is None or was.get("slot") == "unused"
+                o = EK_BASE + i * EK_SIZE
+                if fresh:
+                    p[o:o + EK_SIZE] = bytes(EK_SIZE)
+                    p[o] = i + 1
+                elif src != i + 1:
+                    so = EK_BASE + (src - 1) * EK_SIZE
+                    p[o:o + EK_SIZE] = saved[so:so + EK_SIZE]
+                    p[o] = i + 1
+                name, tname = e["name"], e["type"]
+                if fresh or name != was["name"]:
+                    if not isinstance(name, str) or not 1 <= len(name) <= EK_NAME or not all(0x20 <= ord(c) <= 0x7E for c in name):
+                        raise PlanError(f"{lab} name must be 1 to {EK_NAME} printable ASCII characters")
+                    p[o + 1:o + 1 + EK_NAME] = name.encode("ascii").ljust(EK_NAME, b"\x00")
+                if isinstance(name, str):
+                    if name in names:
+                        raise PlanError(f"{lab} name {name!r} is already used")
+                    names.append(name)
+                inv = {n: k for k, n in EK_TYPES.items()}
+                key = e.get("key")
+                if "key" in e and not isinstance(key, str):
+                    raise PlanError(f"{lab} key must be hex digits")
+                touched = key is not None
+                if fresh or tname != was["type"]:
+                    touched = True
+                    if tname not in inv:
+                        raise PlanError(f"{lab} type must be one of {', '.join(inv)}")
+                    p[o + 0x0B] = inv[tname]
+                    p[o + EK_KEY:o + EK_SIZE] = bytes(EK_SIZE - EK_KEY)       # a new type never keeps the old key
+                    if tname != "none" and key is None:
+                        raise PlanError(f"{lab} needs a key for type {tname}")
+                if key is not None:
+                    if tname == "none" or tname not in EK_KEYLEN:
+                        raise PlanError(f"{lab}: a key needs a type of custom, arc4, aes128 or aes256")
+                    n = EK_KEYLEN[tname]
+                    if not isinstance(key, str) or len(key) != 2 * n or not all(c in "0123456789abcdefABCDEF" for c in key):
+                        raise PlanError(f"{lab} key must be exactly {2 * n} hex digits for {tname}")
+                    p[o + EK_KEY:o + EK_SIZE] = bytes.fromhex(key) + bytes(EK_SIZE - EK_KEY - n)
+                if touched and tname in EK_KEYLEN and not self.decode_encryption_keys_page(bytes(p), i):
+                    raise PlanError(f"{lab} has no key")
+            for i in range(len(v), len(cur)):
+                p[EK_BASE + i * EK_SIZE:EK_BASE + (i + 1) * EK_SIZE] = bytes(EK_SIZE)
+        except Exception:
+            p[:] = saved
+            raise
+
+    def decode_encryption_keys_page(self, page, i):
+        """Whether slot i of this page image holds a (non-blank) key."""
+        e = self._ek_entry(page, i)
+        region = self._ek_region(e, EK_TYPES.get(e[0x0B], ""))
+        return any(b != 0 for b in region) and any(b != 0xFF for b in region)
+
     # ================================================================ APRS
     def decode_aprs(self):
         """APRS settings; empty when the image has no settings block. Position fields are the text the radio stores."""
@@ -2056,6 +2197,7 @@ class Codeplug:
             "mdc1200": self.decode_mdc1200(),
             "analog_contacts": self.decode_analog_contacts(),
             "digital_emergency": self.decode_digital_emergency(),
+            "encryption_keys": self.decode_encryption_keys(),
             "radio_ids": self.decode_radio_ids(),
             "quick_messages": self.decode_quick_messages(),
             "talk_groups": self.decode_talk_groups(),
@@ -2065,7 +2207,7 @@ class Codeplug:
             "channels": self.decode_channels(names),
         }
 
-    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+    SECTIONS = ("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "encryption_keys", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
     def apply(self, doc):
         """Apply an exported/edited document to the image. Returns nothing; raises PlanError."""
@@ -2110,6 +2252,8 @@ class Codeplug:
             self.apply_analog_contacts(doc["analog_contacts"])
         if "digital_emergency" in doc:
             self.apply_digital_emergency(doc["digital_emergency"])
+        if "encryption_keys" in doc:
+            self.apply_encryption_keys(doc["encryption_keys"])
         if "aprs" in doc:                           # last: report channels refer to channel numbers, so the channel list must be final
             self.apply_aprs(doc["aprs"])
 
@@ -2158,6 +2302,10 @@ class Codeplug:
         for c in self.decode_channels():
             if c.get("emergency_system", 0) > nde:
                 probs.append(f"channel {c['number']} '{c['name']}': emergency system {c['emergency_system']} does not exist (only {nde} emergency systems)")
+        nek = len(self.decode_encryption_keys().get("keys", []))
+        for c in self.decode_channels():
+            if c.get("encryption_key", 0) > nek and c["mode"] in ("digital", "fixed_digital"):
+                probs.append(f"channel {c['number']} '{c['name']}': encryption key {c['encryption_key']} does not exist (only {nek} key slots)")
         ap = self.decode_aprs()
         for i, n in enumerate(ap.get("report_channels", []), 1):
             if n > nch:

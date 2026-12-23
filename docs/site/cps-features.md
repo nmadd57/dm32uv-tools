@@ -33,7 +33,7 @@ How to read the status column:
 | RX group list | Receive groups | Done |
 | Digital emergency systems | Up to 8 alarm setups: name, alarm type and mode, revert channel, retries, hot mic, alarm call number, RX duration, auto call | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio |
 | Analog emergency | Analog alarm setups | No. The vendor software has no page for them, so the layout cannot be confirmed (see [data structures](#/docs/data-structures)) |
-| Digital encrypt | Privacy keys | Layout mapped offline; being built with extra care (keys never in exports, shares or presets) |
+| Digital encrypt | Privacy keys | Yes: eight slots with name, type and key (AES-256, AES-128, ARC4, Custom). Keys are write-only: never in an export, share or comparison, shown only on request. Not tried on a radio |
 | Quick text messages | Canned messages, up to 20 | Done |
 | DTMF | Timing, self ID, PTT ID, stun and kill codes, group code, auto answer and sixteen stored codes | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio. The "Special Call" other-side code is not supported: the vendor software keeps it outside the radio blocks we know |
 | Two Tone | Timing, tone frequencies A to D, decode table and up to 32 encode entries | Yes, on all three. Layout confirmed offline against the vendor software's saved files. Not yet written to a real radio. The vendor list's "Long A to C" decode formats are not supported |
@@ -65,8 +65,8 @@ How to read the status column:
 
 ## Where to go next
 
-The best value for the effort, roughly in order:
+Everything the vendor software edits that its saved files let us map is now built. What is left needs the vendor software's serial traffic or a radio to experiment on:
 
-1. **Encryption keys,** last, because a mistake there is silent and the keys are sensitive.
+1. **Hardware checks.** Writing keys, roaming, APRS, DTMF, Two Tone, Five Tone, MDC1200, analog contacts, emergency systems and per-channel fields to a real radio, one at a time, after a backup.
 
 Call recordings and the voice and font download are only worth attempting after capturing the vendor software's serial traffic for them. See [methodology](#/docs/methodology).

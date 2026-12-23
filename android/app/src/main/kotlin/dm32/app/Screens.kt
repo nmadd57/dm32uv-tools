@@ -1437,6 +1437,7 @@ fun SettingsScreen(m: AppModel) {
             FiveToneGroup(m)
             Mdc1200Group(m)
             AnalogContactsGroup(m)
+            EncryptionKeysGroup(m)
             DigitalEmergencyGroup(m)
             if (other.isNotEmpty()) Group("Other", "settings without a group") { other.forEach { SettingRow(m, it, settings[it]) } }
         }

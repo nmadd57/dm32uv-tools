@@ -92,6 +92,63 @@ object Ops {
         return removed
     }
 
+    private fun encKeys(doc: Doc): MutableList<Any?> {
+        val d = doc["encryption_keys"] as? Map<*, *>
+        if (d == null || d.isEmpty()) throw PlanError("this image has no key block (0x10)")
+        @Suppress("UNCHECKED_CAST")
+        return d["keys"] as MutableList<Any?>
+    }
+
+    /** Append a key slot (up to 8). `key` is hex digits and is required for every type but none; it stays write-only. */
+    fun addEncryptionKey(doc: Doc, name: String, type: String, key: String? = null) {
+        val keys = encKeys(doc)
+        if (keys.size >= 8) throw PlanError("all 8 key slots are in use")
+        val e = linkedMapOf<String, Any?>("name" to name, "type" to type)
+        if (key != null) e["key"] = key
+        keys.add(e)
+    }
+
+    /** Replace the key of slot `number` (1-based); the type stays as it is. */
+    fun setEncryptionKey(doc: Doc, number: Int, key: String) {
+        val keys = encKeys(doc)
+        if (number !in 1..keys.size || keys[number - 1].obj()["slot"] == "unused") throw PlanError("no encryption key in slot $number")
+        @Suppress("UNCHECKED_CAST")
+        (keys[number - 1] as MutableMap<String, Any?>)["key"] = key
+    }
+
+    /** Remove key slots (1-based). Later keys move up and keep their key bytes (each carries a `from` pointer, never the key itself). A channel
+     *  that used a removed key stops encrypting (key none, encryption off); a channel on a later key follows its key up. Returns the removed names. */
+    fun removeEncryptionKeys(doc: Doc, numbers: List<Int>): List<String> {
+        val keys = encKeys(doc)
+        val gone = numbers.toSortedSet()
+        val bad = gone.filter { it !in 1..keys.size || keys[it - 1].obj()["slot"] == "unused" }
+        if (bad.isNotEmpty()) throw PlanError("no such encryption key slot(s): $bad")
+        val newnum = HashMap<Int, Int>(); var k = 0
+        for (old in 1..keys.size) if (old !in gone) { k++; newnum[old] = k }
+        val kept = ArrayList<Any?>()
+        for (old in 1..keys.size) {
+            if (old in gone) continue
+            val e = LinkedHashMap<String, Any?>(keys[old - 1].obj())
+            if (e["slot"] != "unused" && !e.containsKey("from")) e["from"] = old
+            kept.add(e)
+        }
+        while (kept.isNotEmpty() && kept.last().obj()["slot"] == "unused") kept.removeAt(kept.size - 1)
+        val removed = gone.map { keys[it - 1].obj()["name"] as String }
+        @Suppress("UNCHECKED_CAST")
+        (doc["encryption_keys"] as MutableMap<String, Any?>)["keys"] = kept
+        for (c in (doc["channels"] as? List<*>) ?: emptyList<Any?>()) {
+            val m = c as? MutableMap<String, Any?> ?: continue
+            val v = if (isInt(m["encryption_key"])) asInt(m["encryption_key"]) else null
+            if (v != null && v != 0) {
+                if (v in gone || v !in newnum) {
+                    m["encryption_key"] = 0
+                    if (m.containsKey("encryption")) m["encryption"] = false
+                } else m["encryption_key"] = newnum[v]!!
+            }
+        }
+        return removed
+    }
+
     fun removeChannels(doc: Doc, numbers: Collection<Int>): List<String> {
         val nums = numbers.toSortedSet().toList()
         val n = channels(doc).size

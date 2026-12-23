@@ -41,6 +41,9 @@ function dispatch(doc: Doc, op: string, a: Doc) {
       break;
     case "remove_channels": Ops.removeChannels(doc, ints(a.numbers)); break;
     case "remove_emergency_systems": Ops.removeEmergencySystems(doc, ints(a.numbers)); break;
+    case "add_encryption_key": Ops.addEncryptionKey(doc, a.name as string, a.type_ as string, (a.key as string | undefined) ?? null); break;
+    case "set_encryption_key": Ops.setEncryptionKey(doc, a.number as number, a.key as string); break;
+    case "remove_encryption_keys": Ops.removeEncryptionKeys(doc, ints(a.numbers)); break;
     case "find_or_add_talk_group": Ops.findOrAddTalkGroup(doc, a.name, asInt(a.dmr_id)!, a.call_type ?? "group"); break;
     case "remove_talk_group": Ops.removeTalkGroup(doc, a.ref, a.reassign ?? null); break;
     case "import_channels_csv": CsvLists.channelsFromCsv(doc, a.text, !!a.replace); break;

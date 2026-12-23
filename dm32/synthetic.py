@@ -76,6 +76,13 @@ def _digital_emergency(chans):
     ]}
 
 
+def _encryption_keys():
+    """Three fictional keys (made-up bytes), one of each kind a radio shows: AES256, AES128 and ARC4. The `key` fields are write-only inputs."""
+    return {"keys": [{"name": "Net Alpha", "type": "aes256", "key": "A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90"},
+                     {"name": "Net Beta", "type": "aes128", "key": "00112233445566778899AABBCCDDEEFF"},
+                     {"name": "Legacy", "type": "arc4", "key": "1F2E3D4C5B"}]}
+
+
 def _analog_contacts():
     """A fictional analog contact list: four contacts with distinct names and IDs, the largest ID included."""
     return {"contacts": [{"name": "Dispatch", "id": 101}, {"name": "Unit 7", "id": 7}, {"name": "Everyone", "id": 99999}, {"name": "Night shift", "id": 4444}]}
@@ -111,7 +118,7 @@ def _document():
                  emergency_indicator=False, emergency_ack=False, emergency_system=0, aprs_report_channel=0)
         c.update(kw); chans.append(c)
     for i in range(4):
-        em = {"emergency_indicator": True, "emergency_ack": True, "emergency_system": 1, "aprs_report_channel": 2} if i == 0 else {"emergency_indicator": True, "emergency_system": 3, "aprs_report_channel": 7} if i == 1 else {}
+        em = {"emergency_indicator": True, "emergency_ack": True, "emergency_system": 1, "aprs_report_channel": 2} if i == 0 else {"emergency_indicator": True, "emergency_system": 3, "aprs_report_channel": 7} if i == 1 else {"encryption": True, "encryption_key": 1} if i == 2 else {"encryption": True, "encryption_key": 2} if i == 3 else {}
         digital(f"OPS DMR {i + 1}", 451.8125 + i * 0.025, 451.8125 + i * 0.025, 1, cc=1 + i % 2, slot="TS1" if i < 3 else "TS2", rxg=1 + i % 2, **em)
     reps = [(145.45, 144.85, "74.4"), (145.37, 144.77, "136.5"), (147.315, 147.915, "100.0"), (145.41, 144.81, "74.4"),
             (146.655, 146.055, "74.4"), (442.3, 447.3, "74.4"), (442.1, 447.1, "88.5"), (441.95, 446.95, "82.5"),
@@ -174,6 +181,7 @@ def _document():
         "mdc1200": _mdc1200(),
         "analog_contacts": _analog_contacts(),
         "digital_emergency": _digital_emergency(chans),
+        "encryption_keys": _encryption_keys(),
         "aprs": {"send_interval": 120, "fixed_beacon": True, "latitude": "10.500000", "latitude_dir": "N", "longitude": "20.250000", "longitude_dir": "E",
                  "repeater_delay": 300, "call_type": "group", "upload_id": 2400001, "report_channels": [2, 5, 0, 0, 0, 0, 0, 0]},
         "quick_messages": [{"index": 1, "text": "Running late"}, {"index": 2, "text": "Copy that"}, {"index": 3, "text": "Call me when you are free"}],

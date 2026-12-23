@@ -518,6 +518,81 @@ def cmd_de_set(a):
     _de_show(edit(a, go))
 
 
+def _ek_show(x):
+    for i, e in enumerate(x["keys"], 1):
+        if e.get("slot") == "unused":
+            print(f"  key {i}: (unused)")
+            continue
+        fp = f", fingerprint {e['fingerprint']}" if e.get("fingerprint") else ""
+        state = "key set" if e.get("has_key", "key" in e) else ("NO KEY" if e["type"] != "none" else "no key needed")
+        print(f"  key {i}: {e['name']:10s} type {e['type']}, {state}{fp}")
+    print(f"{len(x['keys'])} of {codeplug.EK_MAX} key slots (key bytes are never shown; use 'keys reveal')")
+
+
+def cmd_keys_show(a):
+    x = Codeplug(load(a.image)).decode_encryption_keys()
+    if not x:
+        sys.exit("error: this image has no key block (0x10)")
+    _ek_show(x)
+
+
+def _read_key(a, type_, label="key"):
+    """A key comes from --generate, --key-file (first line) or the DM32_KEY variable, else a hidden prompt: never from an argument."""
+    n = 2 * codeplug.EK_KEYLEN[type_]
+    if getattr(a, "generate", False):
+        import secrets
+        k = secrets.token_hex(n // 2).upper()
+        err(f"generated {type_} {label} (shown once, keep it safe): {k}")
+        return k
+    if getattr(a, "key_file", None):
+        with open(a.key_file) as f:
+            return f.readline().strip()
+    if os.environ.get("DM32_KEY"):
+        return os.environ["DM32_KEY"].strip()
+    import getpass
+    return getpass.getpass(f"{label} for {type_} ({n} hex digits): ").strip()
+
+
+def cmd_keys_set(a):
+    """Encryption key slots: add, replace a key, rename, retype, remove."""
+    def go(d):
+        x = d.get("encryption_keys") or sys.exit("error: this image has no key block (0x10)")
+        s = x["keys"]
+        if a.remove:
+            ops.remove_encryption_keys(d, a.remove)
+            s = x = d["encryption_keys"]; s = x["keys"]
+        if a.add:
+            if not a.type:
+                sys.exit("error: --add needs --type")
+            ops.add_encryption_key(d, a.add, a.type, None if a.type == "none" else _read_key(a, a.type))
+        if a.slot is not None:
+            if not 1 <= a.slot <= len(s) or s[a.slot - 1].get("slot") == "unused":
+                sys.exit(f"error: there is no key in slot {a.slot}")
+            e = s[a.slot - 1]
+            if a.name:
+                e["name"] = a.name
+            if a.type and a.type != e["type"]:
+                e["type"] = a.type
+                if a.type != "none":
+                    e["key"] = _read_key(a, a.type)
+            elif a.new_key:
+                if e["type"] not in codeplug.EK_KEYLEN:
+                    sys.exit("error: this slot has no key type")
+                e["key"] = _read_key(a, e["type"])
+            e.pop("fingerprint", None)
+        if not (a.add or a.remove or a.slot is not None):
+            sys.exit("error: nothing to change (see dm32 keys set --help)")
+        return d["encryption_keys"]
+    _ek_show(edit(a, go))
+
+
+def cmd_keys_reveal(a):
+    try:
+        print(Codeplug(load(a.image)).reveal_encryption_key(a.slot))
+    except PlanError as e:
+        sys.exit(f"error: {e}")
+
+
 def cmd_aprs_show(a):
     x = Codeplug(load(a.image)).decode_aprs()
     if not x:
@@ -1454,6 +1529,18 @@ def main(argv=None):
     s.add_argument("--rx-duration", type=int, metavar="SECONDS", help="10 to 120 in steps of 10")
     s.add_argument("--auto-call", choices=["on", "off"], help="auto emergency call")
     s.add_argument("-o", "--out"); s.set_defaults(f=cmd_de_set)
+    ke = sub.add_parser("keys", help="encryption key slots (key bytes are never printed except by 'reveal')").add_subparsers(dest="kcmd", required=True)
+    s = ke.add_parser("show", help="print the key slots: name, type, whether a key is set, and an AES fingerprint"); s.add_argument("image"); s.set_defaults(f=cmd_keys_show)
+    s = ke.add_parser("set", help="add, replace, rename, retype or remove key slots (dry run unless -o)"); s.add_argument("image")
+    s.add_argument("--add", metavar="NAME", help="add a slot (up to 8); needs --type"); s.add_argument("--remove", action="append", type=int, metavar="N", help="remove slot N; repeatable")
+    s.add_argument("--slot", type=int, metavar="N", help="the slot the options below change")
+    s.add_argument("--name", metavar="NAME", help="1 to 10 printable ASCII characters, unique")
+    s.add_argument("--type", choices=list(codeplug.EK_TYPES.values()), help="none, custom (7 bytes), arc4 (5), aes128 (16), aes256 (32)")
+    s.add_argument("--new-key", action="store_true", help="replace the key of --slot (read as below)")
+    s.add_argument("--generate", action="store_true", help="make a random key with the system's secure generator and print it once on stderr")
+    s.add_argument("--key-file", metavar="FILE", help="read the key (hex digits, first line) from FILE; otherwise DM32_KEY, otherwise a hidden prompt")
+    s.add_argument("-o", "--out"); s.set_defaults(f=cmd_keys_set)
+    s = ke.add_parser("reveal", help="print the stored key of one slot as hex (use deliberately)"); s.add_argument("image"); s.add_argument("slot", type=int); s.set_defaults(f=cmd_keys_reveal)
     apr = sub.add_parser("aprs", help="APRS beacon, position and digital report settings").add_subparsers(dest="apcmd", required=True)
     s = apr.add_parser("show", help="print the APRS settings"); s.add_argument("image"); s.set_defaults(f=cmd_aprs_show)
     s = apr.add_parser("set", help="change APRS settings (dry run unless -o)"); s.add_argument("image")

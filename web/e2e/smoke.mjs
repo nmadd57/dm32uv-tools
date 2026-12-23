@@ -266,6 +266,48 @@ for (const [name, viewport, scheme] of [["mobile-light", { width: 390, height: 8
     if (!acBack) await page.waitForTimeout(100);
   }
   check(acBack, `${name}: undo restores Analog Contacts (saw ${acSeen})`);
+  // Encryption keys: the list shows names, types and fingerprints but never a key; add one with Generate, show it once, remove one, undo both
+  const ekGroup = "details.grp:has(> summary .t:text-is('Encryption keys'))";
+  await page.locator(ekGroup + " > summary").click();
+  check((await page.locator(ekGroup + " > summary").innerText()).includes("3 of 8 slots"), `${name}: Encryption keys lists the three keys`);
+  check((await page.locator(ekGroup + " summary:has(.t:text-is('Key 3'))").count()) === 1, `${name}: Encryption keys has a group per key`);
+  const ekBody0 = (await page.locator("body").innerText()).toLowerCase();
+  check(!ekBody0.includes("a1b2c3d4e5f6") && !ekBody0.includes("00112233445566778899") && !ekBody0.includes("1f2e3d4c5b"), `${name}: no key appears anywhere on the page`);
+  await page.locator(ekGroup + " button:has-text('Add key')").click();
+  const ekDlg = ".dlg";
+  const ekKeyIn = page.locator(ekDlg + " label.f:has-text('Key') input");
+  await page.locator(ekDlg + " label.f:has-text('Name') input").fill("Net Gamma");
+  await ekKeyIn.fill("ABCDEF");
+  check(await page.locator(ekDlg + " button:text-is('Save')").isDisabled(), `${name}: a short key cannot be saved`);
+  await page.locator(ekDlg + " button:has-text('Generate')").click();
+  const ekGen = await ekKeyIn.inputValue();
+  check(/^[0-9A-F]{64}$/.test(ekGen), `${name}: Generate makes 64 hex digits for AES-256`);
+  check((await ekKeyIn.getAttribute("type")) === "password", `${name}: the key field is hidden by default`);
+  await page.locator(ekDlg + " button:text-is('Save')").click();
+  check((await page.locator(ekGroup + " > summary").innerText()).includes("4 of 8 slots"), `${name}: Encryption keys counts the added key`);
+  const ekBody1 = await page.locator("body").innerText();
+  check(!ekBody1.includes(ekGen), `${name}: the new key is not on the page after saving`);
+  const ekFour = ekGroup + " details.grp:has(> summary .t:text-is('Key 4'))";
+  await page.locator(ekFour + " > summary").click();
+  await page.locator(ekFour + " button:has-text('Show key')").click();
+  await page.locator(".dlg button:text-is('Show')").click();
+  check((await page.locator("[data-testid=revealed-key]").innerText()).trim() === ekGen, `${name}: Show key reveals the stored key after a confirmation`);
+  await page.locator(".dlg button:text-is('Hide')").click();
+  check((await page.locator("[data-testid=revealed-key]").count()) === 0 && !(await page.locator("body").innerText()).includes(ekGen), `${name}: Hide removes the key from the page`);
+  const ekOne = ekGroup + " details.grp:has(> summary .t:text-is('Key 1'))";
+  await page.locator(ekOne + " > summary").click();
+  await page.locator(ekOne + " button:text-is('Remove')").click();
+  check((await page.locator(".dlg").innerText()).includes("channel(s) use this key"), `${name}: removing a used key warns about the channels`);
+  await page.locator(".dlg button:text-is('Remove')").click();
+  check((await page.locator(ekGroup + " > summary").innerText()).includes("3 of 8 slots"), `${name}: Encryption keys counts the removal`);
+  for (let i = 0; i < 2; i++) await page.click("button:has-text('Undo')");
+  let ekBack = false, ekSeen = "";
+  for (let i = 0; i < 40 && !ekBack; i++) {
+    ekSeen = (await page.locator(ekGroup + " > summary").innerText()).replace(/\s+/g, " ");
+    ekBack = ekSeen.includes("3 of 8 slots") && (await page.locator(ekGroup + " summary:has(.t:text-is('Key 4'))").count()) === 0;
+    if (!ekBack) await page.waitForTimeout(100);
+  }
+  check(ekBack, `${name}: undo restores the three keys (saw ${ekSeen})`);
   // One-key Analog Call: the group lists four entries with a type list and an ID field
   const akGroup = "details.grp:has(> summary .t:text-is('One-key operation'))";
   await page.locator(akGroup + " summary:has(.t:text-is('Analog call'))").first().click();

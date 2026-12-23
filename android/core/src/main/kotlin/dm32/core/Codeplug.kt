@@ -174,6 +174,13 @@ class Codeplug(val img: Image) {
         val DE_KEYS = listOf("systems")
         val DE_ALARM_TYPES = linkedMapOf(0 to "none", 1 to "only_whistle", 2 to "normal", 3 to "secret", 4 to "secret_with_voice", 5 to "alarm_whistle")
         val DE_ALARM_MODES = linkedMapOf(1 to "emergency_alarm", 2 to "alarm_call", 3 to "emergency_call")
+        // Encryption keys (block 0x10 from 0x300): eight 44-byte entries, ID / name / type / 32 key bytes. A key is a secret: it is never part of a
+        // decoded or exported document, only a fingerprint for AES keys, and a new key is written from a write-only "key" field.
+        const val EK_BLOCK = 0x10; const val EK_BASE = 0x300; const val EK_SIZE = 0x2C; const val EK_MAX = 8; const val EK_NAME = 10; const val EK_KEY = 0x0C
+        val EK_KEYS = listOf("keys")
+        val EK_TYPES = linkedMapOf(0 to "none", 1 to "custom", 2 to "arc4", 3 to "aes128", 4 to "aes256")
+        val EK_KEYLEN = linkedMapOf("custom" to 7, "arc4" to 5, "aes128" to 16, "aes256" to 32)         // bytes; a key is typed as twice as many hex digits
+        private val EK_ALLOWED = setOf("name", "type", "has_key", "fingerprint", "slot", "key", "from")
         private val DE_FIELDS = listOf("name", "alarm_type", "alarm_mode", "revert_channel", "retries", "hot_mic", "alarm_call_number", "rx_duration", "auto_emergency_call")
         val MD_KEYS = listOf("personal_id", "group_id", "ptt_beep_tone", "ptt_id_decode", "pre_carrier", "bit_sync_length", "auto_reset", "ptt_id_pause", "contacts")
 
@@ -281,7 +288,7 @@ class Codeplug(val img: Image) {
         private val REF_KEYS = setOf("rx_group", "scan_list")
         private val CH_MAX = mapOf("aprs_report_channel" to 7)       // fields whose byte is wider than the values the vendor software offers
         val CH_ALLOWED: Set<String> = CH_KEYS + setOf("number", "name", "mode", "rx", "tx", "rx_tone", "tx_tone", "tx_contact")
-        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
+        val SECTIONS = listOf("settings", "vfo", "one_key", "roaming", "aprs", "dtmf", "two_tone", "five_tone", "mdc1200", "analog_contacts", "digital_emergency", "encryption_keys", "radio_ids", "quick_messages", "talk_groups", "rx_groups", "scan_lists", "zones", "channels")
 
         /** What a one-key editor needs per field: its key and either its choices or its largest value. */
         class OneKeyFieldInfo(val key: String, val choices: List<String>?, val max: Int?)
@@ -1665,6 +1672,133 @@ class Codeplug(val img: Image) {
         if (!p.bytes().contentEquals(src.bytes())) src.put(0, p.bytes())
     }
 
+    // ================================================================ Encryption keys
+    private fun ekUnused(p: Page, i: Int): Boolean { val b = p[EK_BASE + i * EK_SIZE]; return b == 0x00 || b == 0xFF }
+
+    private fun ekRegion(p: Page, o: Int, tname: String): ByteArray = p.bytes(o + EK_KEY, EK_KEYLEN[tname] ?: (EK_SIZE - EK_KEY))
+
+    private fun ekHasKey(r: ByteArray): Boolean = r.any { it.toInt() != 0 } && r.any { (it.toInt() and 0xFF) != 0xFF }
+
+    private fun hexUpper(b: ByteArray): String = b.joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+
+    /** The key slots, without any key bytes: name, type, whether a key is set, and for AES keys a short fingerprint (a weak key gets none, because
+     *  a fingerprint of a short key would let anyone guess it). Entries run from the first slot to the last used one. */
+    fun decodeEncryptionKeys(): Doc {
+        val out = LinkedHashMap<String, Any?>()
+        if (!img.has(EK_BLOCK)) return out
+        val p = img.page(EK_BLOCK)
+        var last = -1
+        for (i in 0 until EK_MAX) if (!ekUnused(p, i)) last = i
+        val keys = ArrayList<Any?>()
+        for (i in 0..last) {
+            if (ekUnused(p, i)) {
+                keys.add(linkedMapOf<String, Any?>("name" to "", "type" to "none", "has_key" to false, "fingerprint" to null, "slot" to "unused"))
+                continue
+            }
+            val o = EK_BASE + i * EK_SIZE
+            val t = p[o + 0x0B]
+            val tname = EK_TYPES[t] ?: "raw:$t"
+            val region = ekRegion(p, o, tname)
+            val has = ekHasKey(region)
+            val fp = if (has && (tname == "aes128" || tname == "aes256"))
+                java.security.MessageDigest.getInstance("SHA-256").digest("dm32:key:$tname".toByteArray(Charsets.US_ASCII) + region).joinToString("") { "%02x".format(it.toInt() and 0xFF) }.substring(0, 8)
+            else null
+            keys.add(linkedMapOf<String, Any?>("name" to mdName(p, o + 1, EK_NAME), "type" to tname, "has_key" to has, "fingerprint" to fp))
+        }
+        out["keys"] = keys
+        return out
+    }
+
+    /** The stored key of slot `number` as hex digits (the only function that returns key bytes). */
+    fun revealEncryptionKey(number: Int): String {
+        val p = img.page(EK_BLOCK)
+        if (number !in 1..EK_MAX || ekUnused(p, number - 1)) throw PlanError("no encryption key in slot $number")
+        val o = EK_BASE + (number - 1) * EK_SIZE
+        return hexUpper(ekRegion(p, o, EK_TYPES[p[o + 0x0B]] ?: ""))
+    }
+
+    /** Make the key list equal `ek`. An entry may carry `key` (hex digits, write-only: exactly 14, 10, 32 or 64 digits for custom, arc4, aes128,
+     *  aes256) and `from` (the number of the slot whose key bytes it keeps, used when entries move). Only changed fields are written, a refused
+     *  edit changes nothing. */
+    fun applyEncryptionKeys(ek: Map<String, Any?>) {
+        val extra = ek.keys - EK_KEYS.toSet()
+        if (extra.isNotEmpty()) throw PlanError("encryption_keys: unknown field(s) ${extra.sorted()}")
+        if (ek.isEmpty()) return
+        if (!img.has(EK_BLOCK)) throw PlanError("this image has no key block (0x10)")
+        val cur = decodeEncryptionKeys()["keys"].arr()
+        val v = ek["keys"]
+        if ((v as? List<*>)?.all { it is Map<*, *> && !it.containsKey("key") && !it.containsKey("from") } == true && same(v, cur)) return
+        val list = v as? List<*>
+        if (list == null || list.size > EK_MAX) throw PlanError("encryption_keys: keys needs 0 to $EK_MAX entries")
+        val src0 = img.page(EK_BLOCK)
+        val orig = src0.bytes()
+        val p = Page(src0.bytes(), 0, Image.PAGE)
+        val names = ArrayList<String>()
+        val inv = EK_TYPES.entries.associate { it.value to it.key }
+        for ((i, e) in list.withIndex()) {
+            val lab = "encryption_keys: key ${i + 1}"
+            if (e !is Map<*, *> || !e.keys.containsAll(listOf("name", "type")) || !EK_ALLOWED.containsAll(e.keys.map { it as String }))
+                throw PlanError("$lab needs a name and a type")
+            val src: Int
+            val was: Map<String, Any?>?
+            if (e.containsKey("from")) {
+                val f = e["from"]
+                val n = if (isInt(f)) asInt(f) else null
+                if (n == null || n !in 1..cur.size || cur[n - 1].obj()["slot"] == "unused") throw PlanError("$lab: 'from' must be the number of a slot that holds a key")
+                src = n; was = cur[n - 1].obj()
+            } else {
+                src = i + 1; was = if (i < cur.size) cur[i].obj() else null
+            }
+            if (was != null && !e.containsKey("key") && !e.containsKey("from") && same(e, was)) {     // unchanged: not touched (this includes an unused gap)
+                val nm = e["name"]
+                if (nm is String && nm.isNotEmpty()) names.add(nm)
+                continue
+            }
+            val fresh = was == null || was["slot"] == "unused"
+            val o = EK_BASE + i * EK_SIZE
+            if (fresh) {
+                p.put(o, ByteArray(EK_SIZE)); p[o] = i + 1
+            } else if (src != i + 1) {
+                val so = EK_BASE + (src - 1) * EK_SIZE
+                p.put(o, orig.copyOfRange(so, so + EK_SIZE)); p[o] = i + 1
+            }
+            val name = e["name"]; val tname = e["type"]
+            if (fresh || !same(name, was!!["name"])) {
+                if (name !is String || name.length !in 1..EK_NAME || name.any { it.code !in 0x20..0x7E }) throw PlanError("$lab name must be 1 to $EK_NAME printable ASCII characters")
+                val nb = ByteArray(EK_NAME)
+                for ((j, ch) in name.withIndex()) nb[j] = ch.code.toByte()
+                p.put(o + 1, nb)
+            }
+            if (name is String) {
+                if (name in names) throw PlanError("$lab name '$name' is already used")
+                names.add(name)
+            }
+            val key = e["key"]
+            if (e.containsKey("key") && key !is String) throw PlanError("$lab key must be hex digits")
+            var touched = key != null
+            if (fresh || !same(tname, was!!["type"])) {
+                touched = true
+                val code = if (tname is String) inv[tname] else null
+                if (code == null) throw PlanError("$lab type must be one of ${inv.keys.joinToString(", ")}")
+                p[o + 0x0B] = code
+                p.put(o + EK_KEY, ByteArray(EK_SIZE - EK_KEY))                    // a new type never keeps the old key
+                if (tname != "none" && key == null) throw PlanError("$lab needs a key for type $tname")
+            }
+            if (key != null) {
+                val n = EK_KEYLEN[tname as String]
+                if (tname == "none" || n == null) throw PlanError("$lab: a key needs a type of custom, arc4, aes128 or aes256")
+                val k = key as String
+                if (k.length != 2 * n || !k.all { it in "0123456789abcdefABCDEF" }) throw PlanError("$lab key must be exactly ${2 * n} hex digits for $tname")
+                val kb = ByteArray(EK_SIZE - EK_KEY)
+                for (j in 0 until n) kb[j] = k.substring(2 * j, 2 * j + 2).toInt(16).toByte()
+                p.put(o + EK_KEY, kb)
+            }
+            if (touched && tname is String && EK_KEYLEN.containsKey(tname) && !ekHasKey(ekRegion(p, o, tname))) throw PlanError("$lab has no key")
+        }
+        if (list.size < cur.size) for (i in list.size until cur.size) p.put(EK_BASE + i * EK_SIZE, ByteArray(EK_SIZE))
+        if (!p.bytes().contentEquals(orig)) src0.put(0, p.bytes())
+    }
+
     // ================================================================ APRS
     /** APRS settings; empty when the image has no settings block. Position fields are the text the radio stores. */
     fun decodeAprs(): Doc {
@@ -2041,6 +2175,7 @@ class Codeplug(val img: Image) {
         doc["mdc1200"] = decodeMdc1200()
         doc["analog_contacts"] = decodeAnalogContacts()
         doc["digital_emergency"] = decodeDigitalEmergency()
+        doc["encryption_keys"] = decodeEncryptionKeys()
         doc["radio_ids"] = decodeRadioIds()
         doc["quick_messages"] = decodeQuickMessages()
         doc["talk_groups"] = decodeTalkGroups()
@@ -2075,6 +2210,7 @@ class Codeplug(val img: Image) {
         if ("mdc1200" in doc) applyMdc1200(doc["mdc1200"].obj())
         if ("analog_contacts" in doc) applyAnalogContacts(doc["analog_contacts"].obj())
         if ("digital_emergency" in doc) applyDigitalEmergency(doc["digital_emergency"].obj())
+        if ("encryption_keys" in doc) applyEncryptionKeys(doc["encryption_keys"].obj())
         if ("aprs" in doc) applyAprs(doc["aprs"].obj())      // last: report channels refer to channel numbers, so the channel list must be final
     }
 
@@ -2122,6 +2258,11 @@ class Codeplug(val img: Image) {
         for (c in decodeChannels().map { it.obj() }) {
             val es = asInt(c["emergency_system"]) ?: 0
             if (es > nde) probs.add("channel ${c["number"]} '${c["name"]}': emergency system $es does not exist (only $nde emergency systems)")
+        }
+        val nek = (decodeEncryptionKeys()["keys"] as? List<*>)?.size ?: 0
+        for (c in decodeChannels().map { it.obj() }) {
+            val ek = asInt(c["encryption_key"]) ?: 0
+            if (ek > nek && isDigitalMode(c["mode"])) probs.add("channel ${c["number"]} '${c["name"]}': encryption key $ek does not exist (only $nek key slots)")
         }
         (decodeAprs()["report_channels"] as? List<*>)?.forEachIndexed { i, n ->
             if ((asInt(n) ?: 0) > nch) probs.add("APRS report channel ${i + 1}: channel $n does not exist (only $nch channels)")

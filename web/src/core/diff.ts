@@ -199,6 +199,23 @@ export function docs(left: Doc, right: Doc): DiffResult {
     return m;
   };
   sections.push(compare("Digital Emergency", "digital_emergency", deItem(left), deItem(right), () => "Digital Emergency", (a, b) => fields(a, b, id, id)));
+  // Encryption keys: one item with a line per key slot. A pending key is only ever shown as "new key", never its value.
+  const ekItem = (doc: Doc) => {
+    const m = new Map<string, Rec>(); const d = doc.encryption_keys as Rec | undefined;
+    if (d && Object.keys(d).length) {
+      const flat: Rec = {};
+      const t = (x: unknown) => (x === undefined || x === null ? "-" : String(x));
+      (Array.isArray(d.keys) ? d.keys : []).forEach((e: Rec, i: number) => {
+        if (e.slot === "unused") { flat[`key ${i + 1}`] = "(unused slot)"; return; }
+        const state = Object.prototype.hasOwnProperty.call(e, "key") ? "new key" : e.has_key === true ? (e.fingerprint ? `key ${e.fingerprint}` : "key set") : e.has_key === false ? "no key" : "key set";
+        const from = typeof e.from === "number" && Number.isInteger(e.from) ? e.from : null;
+        flat[`key ${i + 1}`] = `${t(e.name)}: ${t(e.type)}, ${state}${from !== null && from !== i + 1 ? `, moved from slot ${from}` : ""}`;
+      });
+      m.set("encryption_keys", flat);
+    }
+    return m;
+  };
+  sections.push(compare("Encryption Keys", "encryption_keys", ekItem(left), ekItem(right), () => "Encryption Keys", (a, b) => fields(a, b, id, id)));
   // APRS: one item with a line per differing setting; report channels are shown by channel name, like zone members
   const aprsItem = (doc: Doc) => { const m = new Map<string, Rec>(); const a = doc.aprs as Rec | undefined; if (a && Object.keys(a).length) m.set("aprs", a); return m; };
   const aprsResolve = (doc: Doc) => (k: string, v: unknown) => (k === "report_channels" && Array.isArray(v) ? v.map((n) => ((asInt(n) ?? 0) === 0 ? "current" : channelName(doc, n))) : v);

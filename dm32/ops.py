@@ -149,6 +149,68 @@ def remove_emergency_systems(doc, numbers):
     return removed
 
 
+def _keys(doc):
+    d = doc.get("encryption_keys")
+    if not d:
+        raise PlanError("this image has no key block (0x10)")
+    return d["keys"]
+
+
+def add_encryption_key(doc, name, type_, key=None):
+    """Append a key slot (up to 8). `key` is hex digits and is required for every type but none; it stays write-only."""
+    keys = _keys(doc)
+    if len(keys) >= 8:
+        raise PlanError("all 8 key slots are in use")
+    e = {"name": name, "type": type_}
+    if key is not None:
+        e["key"] = key
+    keys.append(e)
+
+
+def set_encryption_key(doc, number, key):
+    """Replace the key of slot `number` (1-based); the type stays as it is."""
+    keys = _keys(doc)
+    if not 1 <= number <= len(keys) or keys[number - 1].get("slot") == "unused":
+        raise PlanError(f"no encryption key in slot {number}")
+    keys[number - 1]["key"] = key
+
+
+def remove_encryption_keys(doc, numbers):
+    """Remove key slots (1-based). Later keys move up and keep their key bytes (each carries a `from` pointer, never the key itself).
+    A channel that used a removed key stops encrypting (key none, encryption off); a channel on a later key follows its key up."""
+    keys = _keys(doc)
+    gone = sorted(set(numbers))
+    bad = [x for x in gone if not 1 <= x <= len(keys) or keys[x - 1].get("slot") == "unused"]
+    if bad:
+        raise PlanError(f"no such encryption key slot(s): {bad}")
+    newnum, k = {}, 0
+    for old in range(1, len(keys) + 1):
+        if old not in gone:
+            k += 1
+            newnum[old] = k
+    kept = []
+    for old in range(1, len(keys) + 1):
+        if old in gone:
+            continue
+        e = dict(keys[old - 1])
+        if e.get("slot") != "unused":
+            e.setdefault("from", old)
+        kept.append(e)
+    while kept and kept[-1].get("slot") == "unused":
+        kept.pop()
+    doc["encryption_keys"]["keys"] = kept
+    for c in doc.get("channels", []):
+        v = c.get("encryption_key")
+        if isinstance(v, int) and not isinstance(v, bool) and v:
+            if v in gone or v not in newnum:
+                c["encryption_key"] = 0
+                if "encryption" in c:
+                    c["encryption"] = False
+            else:
+                c["encryption_key"] = newnum[v]
+    return [keys[x - 1]["name"] for x in gone]
+
+
 def _digital_emergency(doc):
     d = doc.get("digital_emergency")
     if not d:
