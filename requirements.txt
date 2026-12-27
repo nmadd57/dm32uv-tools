@@ -1,5 +1,5 @@
 pyserial>=3.5
-cryptography>=42
+cryptography>=51.0.1
 pyyaml>=6
 segno>=1.6
 pytest>=8
